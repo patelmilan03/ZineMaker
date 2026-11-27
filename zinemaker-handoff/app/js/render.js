@@ -1,0 +1,355 @@
+// Draws one zine page onto a 2D canvas context. The same function paints
+// the editor, thumbnails, the 3D preview and the 300 DPI export, so the
+// printed page matches the screen.
+
+import { TYPE, PAPER_COLOR, INK_COLOR, BACKGROUND } from './config.js';
+import {
+  pageBoxes,
+  resolvePhoto,
+  captionSizePt,
+  fullTextRangePt,
+  titleRangePt,
+  backSizePt,
+} from './layout.js';
+import { fitText, layoutAt } from './textfit.js';
+import { pageRole, zinePageSize, pageBackground } from './model.js';
+
+const FONT_STACK = `"${TYPE.family}", ${TYPE.fallback}`;
+
+// ---------------------------------------------------------------- measuring
+let mctx = null;
+const mcache = new Map();
+function measureWith(bold) {
+  return (text) => {
+    const key = (bold ? 'b' : 'r') + text;
+    let v = mcache.get(key);
+    if (v !== undefined) return v;
+    if (!mctx) mctx = document.createElement('canvas').getContext('2d');
+    mctx.font = `${bold ? 700 : 400} 100px ${FONT_STACK}`;
+    v = mctx.measureText(text).width / 100;
+    if (mcache.size > 4000) mcache.clear();
+    mcache.set(key, v);
+    return v;
+  };
+}
+export const measureRegular = measureWith(false);
+export const measureBold = measureWith(true);
+
+export async function ensureFonts() {
+  try {
+    await Promise.all([
+      document.fonts.load(`400 20px "${TYPE.family}"`),
+      document.fonts.load(`700 20px "${TYPE.family}"`),
+    ]);
+  } catch {}
+  mcache.clear();
+}
+
+// ---------------------------------------------------------------- text layout
+/**
+ * Text layout for a page, in mm. Used both to draw and by the editor to
+ * decide whether more typing still fits.
+ */
+export function pageTextLayout(zine, pageNumber, overrides = {}) {
+  const page = { ...zine.pages[pageNumber - 1], ...overrides };
+  const role = pageRole(zine, pageNumber);
+  const { widthMm: W, heightMm: H } = zinePageSize(zine);
+  const boxes = pageBoxes(role, W, H);
+  const lh = TYPE.lineHeight;
+  if (role === 'cover') {
+    if (!page.title) return null;
+    const r = titleRangePt(W);
+    const t = fitText(page.title, boxes.title, r.min, r.max, 1.12, measureBold, TYPE.title.maxLines);
+    return { ...t, box: boxes.title, bold: true, align: 'left', valign: 'middle' };
+  }
+  if (role === 'text') {
+    if (page.textMode === 'caption' && page.caption) {
+      const t = layoutAt(page.caption, boxes.caption, captionSizePt(W), lh, measureRegular);
+      return { ...t, box: boxes.caption, bold: false, align: 'left', valign: 'bottom' };
+    }
+    if (page.textMode === 'full' && page.body) {
+      const r = fullTextRangePt(W);
+      const t = fitText(page.body, boxes.full, r.min, r.max, lh, measureRegular);
+      return { ...t, box: boxes.full, bold: false, align: 'left', valign: 'top' };
+    }
+    return null;
+  }
+  if (role === 'back') {
+    if (page.backMode !== 'text' || !page.backText) return null;
+    const t = layoutAt(page.backText, boxes.back, backSizePt(W), lh, measureRegular);
+    return { ...t, box: boxes.back, bold: false, align: 'center', valign: 'middle' };
+  }
+  return null;
+}
+
+function drawTextLayout(ctx, t, k, color) {
+  const { box } = t;
+  let top = box.y;
+  if (t.valign === 'bottom') top = box.y + box.h - t.heightMm;
+  if (t.valign === 'middle') top = box.y + (box.h - t.heightMm) / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(box.x * k, (box.y - t.sizeMm) * k, box.w * k, (box.h + 2 * t.sizeMm) * k);
+  ctx.clip();
+  ctx.fillStyle = color;
+  ctx.font = `${t.bold ? 700 : 400} ${t.sizeMm * k}px ${FONT_STACK}`;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = t.align === 'center' ? 'center' : 'left';
+  const x = t.align === 'center' ? box.x + box.w / 2 : box.x;
+  t.lines.forEach((line, i) => {
+    const baseline = top + i * t.lineMm + t.lineMm / 2 + t.sizeMm * 0.3;
+    ctx.fillText(line, x * k, baseline * k);
+  });
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- backgrounds
+/**
+ * Square grid or dot grid across the whole page, centred so the margins
+ * are even. Line and dot sizes are real millimetres; on screen they are
+ * kept at least about one device pixel so they stay visible.
+ */
+export function drawBackground(ctx, bg, W, H, k, target) {
+  if (!bg || bg.pattern === 'none') return;
+  const s = bg.spacingMm;
+  if (!(s > 0) || s * k < 2.5) return; // too dense to read at this size
+  const color = BACKGROUND.colors[bg.color]?.hex || BACKGROUND.colors.grey.hex;
+  const nx = Math.floor(W / s + 1e-6);
+  const ny = Math.floor(H / s + 1e-6);
+  const x0 = (W - nx * s) / 2;
+  const y0 = (H - ny * s) / 2;
+  const screen = target !== 'print';
+  ctx.save();
+  // Fade very dense grids (tiny thumbnails) so they read as texture, not a mesh.
+  const density = Math.min(1, Math.max(0.35, (s * k - 2.5) / 6));
+  ctx.globalAlpha = Math.max(0, Math.min(1, bg.opacity)) * density;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.beginPath();
+  if (bg.pattern === 'squares') {
+    const lw = screen ? Math.max(BACKGROUND.lineMm * k, 0.75) : BACKGROUND.lineMm * k;
+    ctx.lineWidth = lw;
+    const snap = (v) => (screen && lw < 1.5 ? Math.round(v) + 0.5 : v);
+    for (let i = 0; i <= nx; i++) {
+      const x = snap((x0 + i * s) * k);
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H * k);
+    }
+    for (let j = 0; j <= ny; j++) {
+      const y = snap((y0 + j * s) * k);
+      ctx.moveTo(0, y);
+      ctx.lineTo(W * k, y);
+    }
+    ctx.stroke();
+  } else if (bg.pattern === 'dots') {
+    const r = screen ? Math.max((BACKGROUND.dotMm / 2) * k, 0.75) : (BACKGROUND.dotMm / 2) * k;
+    for (let i = 0; i <= nx; i++) {
+      for (let j = 0; j <= ny; j++) {
+        const x = (x0 + i * s) * k;
+        const y = (y0 + j * s) * k;
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+      }
+    }
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- photos
+function drawPhoto(ctx, slot, photo, src, k, matColor = null) {
+  const r = resolvePhoto(slot, photo, src.w, src.h);
+  if (matColor) {
+    // Plain border: clear the grid in a band around the photo as it appears.
+    const b = Math.max(r.clip.x - slot.x, 0.5);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(slot.x * k, slot.y * k, slot.w * k, slot.h * k);
+    ctx.clip();
+    ctx.translate(r.cx * k, r.cy * k);
+    ctx.rotate(r.angle);
+    const mw = (src.w * r.scale + 2 * b) * k;
+    const mh = (src.h * r.scale + 2 * b) * k;
+    ctx.fillStyle = matColor;
+    ctx.fillRect(-mw / 2, -mh / 2, mw, mh);
+    ctx.restore();
+    // Zoomed past the frame, the photo overflows its box, so this band
+    // already covers the whole slot and leaves a plain border round the box.
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(r.clip.x * k, r.clip.y * k, r.clip.w * k, r.clip.h * k);
+  ctx.clip();
+  ctx.translate(r.cx * k, r.cy * k);
+  ctx.rotate(r.angle);
+  const dw = src.w * r.scale * k;
+  const dh = src.h * r.scale * k;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src.img, -dw / 2, -dh / 2, dw, dh);
+  ctx.restore();
+  return r;
+}
+
+function drawEmptySlot(ctx, slot, k, target) {
+  ctx.save();
+  ctx.fillStyle = '#ecebf1';
+  ctx.fillRect(slot.x * k, slot.y * k, slot.w * k, slot.h * k);
+  const lw = Math.max(1, slot.w * k * 0.006);
+  ctx.strokeStyle = '#b9b6c8';
+  ctx.lineWidth = lw;
+  ctx.setLineDash([lw * 5, lw * 4]);
+  ctx.strokeRect(slot.x * k + lw, slot.y * k + lw, slot.w * k - 2 * lw, slot.h * k - 2 * lw);
+  ctx.setLineDash([]);
+  // Simple picture glyph: frame, sun, hill.
+  const s = Math.min(slot.w, slot.h) * k * 0.16;
+  const cx = (slot.x + slot.w / 2) * k;
+  const cy = (slot.y + slot.h / 2) * k - (target === 'screen' ? s * 0.35 : 0);
+  ctx.strokeStyle = '#7d7a90';
+  ctx.lineWidth = Math.max(1, s * 0.08);
+  ctx.lineJoin = 'round';
+  ctx.strokeRect(cx - s, cy - s * 0.75, s * 2, s * 1.5);
+  ctx.beginPath();
+  ctx.arc(cx + s * 0.45, cy - s * 0.25, s * 0.18, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - s, cy + s * 0.55);
+  ctx.lineTo(cx - s * 0.3, cy - s * 0.05);
+  ctx.lineTo(cx + s * 0.2, cy + s * 0.4);
+  ctx.lineTo(cx + s * 0.5, cy + s * 0.15);
+  ctx.lineTo(cx + s, cy + s * 0.55);
+  ctx.stroke();
+  if (target === 'screen') {
+    ctx.fillStyle = '#5d5b6e';
+    ctx.font = `700 ${Math.max(11, s * 0.42)}px Nunito, system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Add photo', cx, cy + s * 1.25);
+  }
+  ctx.restore();
+}
+
+function drawHint(ctx, text, box, k, align = 'left', valign = 'top') {
+  ctx.save();
+  ctx.fillStyle = '#a9a6b8';
+  const size = Math.max(10, Math.min(box.w * k * 0.075, 16));
+  ctx.font = `400 ${size}px ${FONT_STACK}`;
+  ctx.textAlign = align;
+  ctx.textBaseline = valign === 'bottom' ? 'bottom' : valign === 'middle' ? 'middle' : 'top';
+  const x = align === 'center' ? (box.x + box.w / 2) * k : box.x * k;
+  const y = valign === 'bottom' ? (box.y + box.h) * k : valign === 'middle' ? (box.y + box.h / 2) * k : box.y * k;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- test page
+function drawTestPage(ctx, zine, pageNumber, W, H, k) {
+  const role = pageRole(zine, pageNumber);
+  ctx.save();
+  ctx.strokeStyle = '#9a98a8';
+  ctx.lineWidth = Math.max(1, 0.4 * k);
+  ctx.strokeRect(3 * k, 3 * k, (W - 6) * k, (H - 6) * k);
+  ctx.fillStyle = '#1d1c22';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `700 ${W * 0.42 * k}px ${FONT_STACK}`;
+  ctx.fillText(String(pageNumber), (W / 2) * k, (H * 0.48) * k);
+  const label =
+    role === 'cover' ? 'FRONT COVER' : role === 'back' ? 'BACK COVER' : role === 'photo' ? 'photo page' : 'text page';
+  ctx.font = `700 ${W * 0.075 * k}px ${FONT_STACK}`;
+  ctx.fillText(label, (W / 2) * k, (H * 0.74) * k);
+  // "this way up" arrow
+  const ax = (W / 2) * k;
+  const ay = (H * 0.12) * k;
+  const as = W * 0.06 * k;
+  ctx.beginPath();
+  ctx.moveTo(ax, ay - as);
+  ctx.lineTo(ax - as, ay + as * 0.2);
+  ctx.lineTo(ax + as, ay + as * 0.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.font = `400 ${W * 0.05 * k}px ${FONT_STACK}`;
+  ctx.fillText('top', ax, ay + as * 0.95);
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- main
+/**
+ * Draw page `pageNumber` (1-based) of `zine`.
+ * opts.k         px per mm
+ * opts.target    'screen' | 'thumb' | 'print'
+ * opts.getImage  (imageId) => { img, w, h } | null
+ * opts.test      draw the fold-check page instead of content
+ * Returns info the editor needs (resolved photo for DPI badge, text fit).
+ */
+export function drawPage(ctx, zine, pageNumber, opts) {
+  const { k, target = 'screen', getImage, test = false } = opts;
+  const { widthMm: W, heightMm: H } = zinePageSize(zine);
+  const page = zine.pages[pageNumber - 1];
+  const role = pageRole(zine, pageNumber);
+  const boxes = pageBoxes(role, W, H);
+  const info = { role, photo: null, text: null, missingImage: false };
+
+  ctx.save();
+  ctx.fillStyle = target === 'print' ? PAPER_COLOR.print : PAPER_COLOR.screen;
+  ctx.fillRect(0, 0, W * k, H * k);
+
+  if (test) {
+    drawTestPage(ctx, zine, pageNumber, W, H, k);
+    ctx.restore();
+    return info;
+  }
+
+  const bg = pageBackground(zine, pageNumber);
+  drawBackground(ctx, bg, W, H, k, target);
+
+  if (boxes.photo) {
+    const src = page.photo ? getImage?.(page.photo.imageId) : null;
+    if (page.photo && src) {
+      const plainMat = page.photo.mode === 'fit' && bg.pattern !== 'none' && bg.photoMat === 'plain';
+      const matColor = plainMat ? (target === 'print' ? PAPER_COLOR.print : PAPER_COLOR.screen) : null;
+      info.photo = drawPhoto(ctx, boxes.photo, page.photo, src, k, matColor);
+    } else if (page.photo && !src) {
+      info.missingImage = true;
+      if (target !== 'print') {
+        ctx.fillStyle = '#e4e2ec';
+        ctx.fillRect(boxes.photo.x * k, boxes.photo.y * k, boxes.photo.w * k, boxes.photo.h * k);
+      }
+    } else if (target !== 'print') {
+      drawEmptySlot(ctx, boxes.photo, k, target);
+    }
+  }
+
+  const t = pageTextLayout(zine, pageNumber);
+  info.text = t;
+  if (t) drawTextLayout(ctx, t, k, INK_COLOR);
+  else if (target === 'screen') {
+    if (role === 'cover') drawHint(ctx, 'Title', boxes.title, k, 'left', 'middle');
+    if (role === 'text' && page.textMode === 'caption') drawHint(ctx, 'Caption…', boxes.caption, k, 'left', 'bottom');
+    if (role === 'text' && page.textMode === 'full') drawHint(ctx, 'Your text…', boxes.full, k, 'left', 'top');
+    if (role === 'text' && page.textMode === 'blank') drawHint(ctx, 'Blank page', { x: 0, y: 0, w: W, h: H }, k, 'center', 'middle');
+  }
+
+  ctx.restore();
+  return info;
+}
+
+/** Convenience: draw a page into a (new or given) canvas at a pixel width. */
+export function renderPageToCanvas(zine, pageNumber, widthPx, opts = {}, canvas = null) {
+  const { widthMm: W, heightMm: H } = zinePageSize(zine);
+  const k = widthPx / W;
+  const c = canvas || document.createElement('canvas');
+  const cw = Math.max(1, Math.round(W * k));
+  const ch = Math.max(1, Math.round(H * k));
+  if (c.width !== cw) c.width = cw;
+  if (c.height !== ch) c.height = ch;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (opts.rotate180) {
+    ctx.translate(cw, ch);
+    ctx.rotate(Math.PI);
+  }
+  const info = drawPage(ctx, zine, pageNumber, { ...opts, k });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  return { canvas: c, info };
+}

@@ -1,0 +1,11 @@
+{
+  "name": "zinemaker-demo-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node core.test.mjs && node fold.test.mjs"
+  },
+  "devDependencies": {
+    "three": "0.160.0"
+  }
+}

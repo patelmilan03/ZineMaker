@@ -1,0 +1,53 @@
+# ---- Secrets: never commit ------------------------------------------------
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+key.properties
+google-services.json
+GoogleService-Info.plist
+firebase-adminsdk*.json
+*service-account*.json
+*.p12
+*.pem
+*.p8
+
+# ---- Node / web ----------------------------------------------------------
+node_modules/
+web/dist/
+web/coverage/
+web/test-results/
+web/playwright-report/
+*.tsbuildinfo
+
+# ---- Flutter / Dart ------------------------------------------------------
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/build/
+app/coverage/
+app/android/.gradle/
+app/android/local.properties
+app/android/app/debug/
+app/android/app/profile/
+app/android/app/release/
+**/android/captures/
+*.iml
+.idea/
+
+# ---- Firebase emulator ---------------------------------------------------
+firebase/.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# ---- OS / editors --------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+
+# ---- Local Claude Code settings ------------------------------------------
+.claude/settings.local.json

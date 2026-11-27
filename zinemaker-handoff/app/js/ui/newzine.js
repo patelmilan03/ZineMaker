@@ -1,0 +1,224 @@
+// New Zine: choose format, page count and paper.
+import { h, icon, fab } from './dom.js';
+import { miniCardDiagram, bookletCardDiagram, soonDiagram } from '../diagrams.js';
+import { FORMATS, PAPERS, DEFAULT_PAPER, TEXT_LIMITS, BACKGROUND, isProFeature } from '../config.js';
+import { patternSwatch, canUsePattern } from './background.js';
+import { pageSize, sheetSize, sheetCount } from '../imposition.js';
+import { createZine } from '../model.js';
+
+const fmtMm = (v) => (Math.round(v * 10) / 10).toString();
+
+export async function mount(host, params, app) {
+  const choice = { format: 'mini', pageCount: 8, paper: DEFAULT_PAPER, background: 'none' };
+
+  const back = fab('back', 'Back', () => app.go('home', { noFocus: true }), 'icon-btn');
+  const header = h('header', { class: 'bar' }, back, h('h1', { class: 'bar-title', text: 'New zine' }));
+
+  // ---------------------------------------------------------- formats
+  const miniCard = formatCard({
+    key: 'mini',
+    title: 'Mini-zine',
+    text: 'One sheet, 8 small pages. Fold it, make one cut, no staples.',
+    diagram: miniCardDiagram(),
+  });
+  const bookletCard = formatCard({
+    key: 'booklet',
+    title: 'Stapled booklet',
+    text: 'Sheets folded in half and stapled on the fold. Pages come in fours.',
+    diagram: bookletCardDiagram(),
+  });
+
+  function formatCard({ key, title, text, diagram }) {
+    const b = h(
+      'button',
+      { class: 'format-card', type: 'button', 'aria-pressed': 'false', 'data-format': key },
+      h('div', { class: 'diagram', html: diagram }),
+      h(
+        'div',
+        { class: 'format-copy' },
+        h('span', { class: 'format-title' }, h('span', { text: title }), h('span', { class: 'tag free', text: 'Free' })),
+        h('span', { class: 'format-text', text }),
+      ),
+      h('span', { class: 'check', 'aria-hidden': 'true' }, icon('check', 16)),
+    );
+    b.addEventListener('click', () => {
+      choice.format = key;
+      if (key === 'mini') choice.pageCount = 8;
+      sync();
+    });
+    return b;
+  }
+
+  // page counts (booklet only)
+  const countChips = FORMATS.booklet.pageCounts.map((n) => {
+    const feature = `pages.${n}`;
+    const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false' }, h('span', { text: `${n} pages` }));
+    if (isProFeature(feature)) b.appendChild(h('span', { class: 'lock-ic' }, icon('lock', 14)));
+    b.addEventListener('click', () => {
+      if (!app.isAllowed(feature)) return app.openUpgrade();
+      choice.pageCount = n;
+      sync();
+    });
+    b.dataset.n = n;
+    b.dataset.feature = feature;
+    return b;
+  });
+  const countRow = h(
+    'div',
+    { class: 'count-row' },
+    h('p', { class: 'field-label', id: 'count-label', text: 'Pages' }),
+    h('div', { class: 'chips', role: 'group', 'aria-labelledby': 'count-label' }, countChips),
+  );
+
+  const soon = h(
+    'div',
+    { class: 'soon-grid' },
+    [
+      ['accordion', 'Accordion'],
+      ['poster', 'Poster zine'],
+      ['folio', 'Single folio'],
+    ].map(([k, label]) =>
+      h(
+        'div',
+        { class: 'soon-card', 'aria-disabled': 'true' },
+        h('div', { class: 'diagram', html: soonDiagram(k) }),
+        h('span', { class: 'soon-title', text: label }),
+        h('span', { class: 'tag soon', text: 'Soon' }),
+      ),
+    ),
+  );
+
+  // ---------------------------------------------------------- paper
+  const paperChips = Object.values(PAPERS).map((p) => {
+    const feature = `paper.${p.key}`;
+    const b = h(
+      'button',
+      { class: 'chip paper', type: 'button', 'aria-pressed': 'false' },
+      h('span', { class: 'chip-main', text: p.label }),
+      h('span', { class: 'chip-sub', text: p.detail }),
+    );
+    if (isProFeature(feature)) b.appendChild(h('span', { class: 'lock-ic' }, icon('lock', 14)));
+    b.addEventListener('click', () => {
+      if (!app.isAllowed(feature)) return app.openUpgrade();
+      choice.paper = p.key;
+      sync();
+    });
+    b.dataset.paper = p.key;
+    b.dataset.feature = feature;
+    return b;
+  });
+  const sizeNote = h('p', { class: 'note' });
+
+  // ---------------------------------------------------------- paper style
+  const bgChips = Object.values(BACKGROUND.patterns).map((pt) => {
+    const b = h('button', { class: 'chip bg-chip', type: 'button', 'aria-pressed': 'false' }, patternSwatch(pt.key), h('span', { text: pt.label }));
+    if (pt.feature && isProFeature(pt.feature)) b.appendChild(h('span', { class: 'lock-ic' }, icon('lock', 14)));
+    b.dataset.pattern = pt.key;
+    b.dataset.feature = pt.feature || '';
+    b.addEventListener('click', () => {
+      if (!canUsePattern(app, pt.key)) return;
+      choice.background = pt.key;
+      sync();
+    });
+    return b;
+  });
+
+  // ---------------------------------------------------------- name
+  const nameInput = h('input', {
+    class: 'field',
+    id: 'new-name',
+    type: 'text',
+    maxlength: TEXT_LIMITS.title,
+    placeholder: 'Untitled zine',
+    autocomplete: 'off',
+  });
+
+  const create = h('button', { class: 'btn primary wide', type: 'button' }, icon('plus', 18), h('span', { text: 'Create zine' }));
+  create.addEventListener('click', async () => {
+    create.disabled = true;
+    try {
+      const zine = createZine({ ...choice, name: nameInput.value });
+      await app.addZine(zine);
+      app.go('editor', { id: zine.id });
+    } catch (e) {
+      console.error(e);
+      create.disabled = false;
+    }
+  });
+
+  const body = h(
+    'div',
+    { class: 'scroll-area' },
+    h(
+      'div',
+      { class: 'col' },
+      h(
+        'section',
+        { class: 'block', 'aria-labelledby': 'fmt-h' },
+        h('h2', { id: 'fmt-h', text: 'Format' }),
+        h('div', { class: 'format-grid' }, miniCard, bookletCard),
+        countRow,
+        h('h3', { class: 'sub', text: 'More formats coming soon' }),
+        soon,
+      ),
+      h(
+        'section',
+        { class: 'block', 'aria-labelledby': 'paper-h' },
+        h('h2', { id: 'paper-h', text: 'Paper' }),
+        h('div', { class: 'chips wrap', role: 'group', 'aria-labelledby': 'paper-h' }, paperChips),
+        sizeNote,
+      ),
+      h(
+        'section',
+        { class: 'block', 'aria-labelledby': 'bg-h' },
+        h('h2', { id: 'bg-h', text: 'Background' }),
+        h('div', { class: 'chips wrap', role: 'group', 'aria-labelledby': 'bg-h' }, bgChips),
+        h('p', { class: 'note', text: 'Prints faintly behind your pages. You can change it per page later.' }),
+      ),
+      h(
+        'section',
+        { class: 'block', 'aria-labelledby': 'name-h' },
+        h('h2', { id: 'name-h' }, h('label', { for: 'new-name', text: 'Title' })),
+        nameInput,
+        h('p', { class: 'note', text: 'Printed on the cover. You can change it later.' }),
+      ),
+    ),
+  );
+  const footer = h('footer', { class: 'cta-bar' }, create);
+  const screen = h('main', { class: 'screen new light-ui' }, header, body, footer);
+  host.appendChild(screen);
+
+  function sync() {
+    [miniCard, bookletCard].forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.format === choice.format)));
+    countRow.hidden = choice.format !== 'booklet';
+    countChips.forEach((c) => {
+      c.setAttribute('aria-pressed', String(Number(c.dataset.n) === choice.pageCount));
+      c.classList.toggle('locked', !app.isAllowed(c.dataset.feature));
+    });
+    paperChips.forEach((c) => {
+      c.setAttribute('aria-pressed', String(c.dataset.paper === choice.paper));
+      c.classList.toggle('locked', !app.isAllowed(c.dataset.feature));
+    });
+    bgChips.forEach((c) => {
+      c.setAttribute('aria-pressed', String(c.dataset.pattern === choice.background));
+      c.classList.toggle('locked', Boolean(c.dataset.feature) && !app.isAllowed(c.dataset.feature));
+    });
+    const sheet = sheetSize(choice.paper);
+    const page = pageSize(choice.format, choice.paper);
+    const sheets = sheetCount(choice.format, choice.pageCount);
+    const inches = choice.paper === 'letter';
+    const pageText = inches
+      ? `${fmtMm(page.widthMm / 25.4)} × ${fmtMm(page.heightMm / 25.4)} in`
+      : `${fmtMm(page.widthMm)} × ${fmtMm(page.heightMm)} mm`;
+    const sheetText = inches ? '11 × 8.5 in' : `${sheet.widthMm} × ${sheet.heightMm} mm`;
+    sizeNote.textContent = `${sheets} ${sheets === 1 ? 'sheet' : 'sheets'} of ${sheetText}, finished pages ${pageText}.`;
+    create.querySelector('span:last-child').textContent =
+      choice.format === 'mini' ? 'Create mini-zine' : `Create ${choice.pageCount}-page booklet`;
+  }
+  sync();
+
+  return {
+    onProChange: sync,
+    destroy() {},
+  };
+}
