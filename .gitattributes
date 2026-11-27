@@ -1,0 +1,2 @@
+# Shared fixtures are compared byte for byte (D11i): always LF, on every OS.
+shared/fixtures/** text eol=lf

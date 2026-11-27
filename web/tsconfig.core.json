@@ -1,0 +1,9 @@
+{
+  // The core must stay pure (no DOM, no Node APIs) so it ports line for line to Dart (D11j).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["src/core"]
+}
