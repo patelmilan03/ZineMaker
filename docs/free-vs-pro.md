@@ -51,6 +51,7 @@ These are suggestions to react to. Rows already in the table above are left out 
 | Type | Text alignment and size nudge | Free, agreed | Basic control; frustrating to gate |
 | Backgrounds | Lined, kraft and newsprint paper textures | Pro, agreed | Extends the grid-and-dots split already agreed |
 | Decoration | Stickers, stamps, tape doodles | Not chosen; open | The model ZINECORE uses |
+| Templates | Premium template library: curated, striking zine templates (layouts, backgrounds, type treatments) | Pro, agreed, design first | Milan's idea; designs brainstormed in Claude Design, then implemented |
 | Export | "Made with ZineMaker" line on the back cover | Free, on by default, anyone can remove it (agreed) | Growth from every printed copy; must stay small and optional |
 | Export | Pages as images for sharing online | Not chosen; open | Sharing brings people in |
 | Export | Print-shop PDF: single pages, bleed, crop marks | Pro, agreed | For people sending zines to a printer or selling them |
@@ -64,6 +65,7 @@ Every free or Pro change lands here as a row, newest first. Brainstorm rows mark
 
 | Date | Change | Tier |
 |---|---|---|
+| 2026-11-27 | Premium template library (idea, not scheduled): curated, striking zine templates; designs brainstormed in Claude Design and handed over by Milan to implement | Pro |
 | 2026-11-27 | Free limit reduced from 5 to 3 zine creations per account; Drive backup for free users follows (3 zines) | Free |
 | 2026-11-27 | Free: 5 zine creations per Google account, for life (New, Duplicate and import count; samples and Drive restores don't; deleting never gives a creation back). Zines beyond the limit can be edited but 3D preview, PDF export, fold test sheet and Drive backup stay locked until Pro (reverses "Unlimited saved zines"; limit since reduced to 3) | Free |
 | 2026-11-27 | More than the free zine limit (now 3) | Pro |
@@ -152,6 +154,7 @@ Every photo page (and the cover photo) gets a layout picker. Each slot keeps Fil
 2. **Photo looks.** Photocopy (high-contrast threshold), halftone (adjustable dot size), risograph duotone (two inks, slight misregistration), grain. Rendered on the canvas at export resolution. Open: per photo or one look for the whole zine.
 3. **Font pack.** 4–6 OFL-licensed fonts chosen for small print sizes: a second typewriter, a marker hand, a condensed display, a serif. Picked per zine for title and body.
 4. **New formats.** 16-page mini-zine, accordion (concertina strip), poster zine (a poster on one side, pages on the other). Each needs its own imposition function, fold diagram and, later, a 3D folding tutorial. Open: which sheet layout the 16-page mini uses.
+5. **Premium template library.** A curated set of striking zine templates (layouts, backgrounds, type treatments). Designs to be brainstormed in Claude Design; Milan hands over finished designs to implement. Not scheduled to a milestone yet.
 
 ### Pro: print and paper
 
