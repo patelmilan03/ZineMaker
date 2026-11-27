@@ -28,6 +28,23 @@ function loadCss(href: string): Promise<void> {
   });
 }
 
+/**
+ * The demo breaks lines with canvas measureText. With hinted fonts (Chromium
+ * on Linux by default) the 100 px advance is rounded to 60 px = 0.6 em
+ * instead of Courier Prime's 1228/2048 em, so its line breaks would depend
+ * on the OS (exactly what D11e removes). playwright.config.ts turns hinting
+ * off; this check fails fast if the reference ever measures differently.
+ */
+async function checkDemoMeasure(): Promise<void> {
+  await document.fonts.load('400 20px "Courier Prime"');
+  const ctx = document.createElement('canvas').getContext('2d')!;
+  ctx.font = '400 100px "Courier Prime", "Courier New", Courier, monospace';
+  const em = ctx.measureText('M'.repeat(100)).width / 100 / 100;
+  if (Math.abs(em - 1228 / 2048) > 1e-6) {
+    throw new Error(`demo reference measures Courier Prime at ${em} em per character, not 1228/2048 (font hinting?)`);
+  }
+}
+
 async function setup() {
   await loadCss(repoUrl(`${DEMO}/css/fonts.css`));
   await loadScript(repoUrl(`${DEMO}/vendor/pdf-lib.min.js`)); // sets window.PDFLib, so loadPdfLib skips its own loader
@@ -38,6 +55,7 @@ async function setup() {
   // Prove the demo's pdf.js sees the same storage module instance.
   const probe = await images.imageInfo('portrait.png');
   if (!probe) throw new Error('demo images.js does not see the harness storage');
+  await checkDemoMeasure();
   return pdf;
 }
 

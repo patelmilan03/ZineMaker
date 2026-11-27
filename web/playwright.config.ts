@@ -12,8 +12,15 @@ export default defineConfig({
   retries: 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   outputDir: 'test-results',
-  use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${PORT}` },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  use: {
+    ...devices['Desktop Chrome'],
+    baseURL: `http://localhost:${PORT}`,
+    // Unhinted fonts: canvas measureText then returns Courier Prime's true
+    // fractional advance on every OS. Chromium on Linux otherwise rounds it
+    // (0.6 em), which moves the frozen demo's line breaks (see harness/demo.ts).
+    launchOptions: { args: ['--font-render-hinting=none'] },
+  },
+  projects: [{ name: 'chromium' }],
   webServer: {
     command: `npx vite --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}/e2e/ours.html`,
