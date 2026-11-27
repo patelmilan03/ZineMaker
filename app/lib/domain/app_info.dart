@@ -7,4 +7,4 @@ class AppInfo {
   final String version;
 }
 
-const appInfo = AppInfo(name: 'ZineMaker', version: '0.0.0');
+const appInfo = AppInfo(name: 'ZineMaker', version: '0.1.0');
