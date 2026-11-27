@@ -1,0 +1,486 @@
+// Zine data model. Dart port of web/src/core/model.ts (M2).
+// Immutable classes that read and write the same JSON as the web (D13a).
+
+import 'dart:math' as math;
+
+import 'config.dart';
+import 'imposition.dart';
+import 'layout.dart';
+
+enum ZineLayout {
+  photoLeft('photo-left'),
+  textLeft('text-left');
+
+  const ZineLayout(this.key);
+  final String key;
+
+  static ZineLayout parse(String key) =>
+      values.firstWhere((v) => v.key == key, orElse: () => throw ArgumentError('Unknown layout: $key'));
+
+  String toJson() => key;
+}
+
+enum TextMode {
+  caption('caption'),
+  full('full'),
+  blank('blank');
+
+  const TextMode(this.key);
+  final String key;
+
+  static TextMode parse(String key) =>
+      values.firstWhere((v) => v.key == key, orElse: () => throw ArgumentError('Unknown text mode: $key'));
+
+  String toJson() => key;
+}
+
+enum BackMode {
+  blank('blank'),
+  text('text');
+
+  const BackMode(this.key);
+  final String key;
+
+  static BackMode parse(String key) =>
+      values.firstWhere((v) => v.key == key, orElse: () => throw ArgumentError('Unknown back mode: $key'));
+
+  String toJson() => key;
+}
+
+/// A page's background: inherit the zine default, or override the pattern.
+enum PageBackground {
+  inherit('inherit', null),
+  none('none', PatternKey.none),
+  squares('squares', PatternKey.squares),
+  dots('dots', PatternKey.dots);
+
+  const PageBackground(this.key, this.pattern);
+  final String key;
+  final PatternKey? pattern;
+
+  static PageBackground parse(String key) =>
+      values.firstWhere((v) => v.key == key, orElse: () => throw ArgumentError('Unknown page background: $key'));
+
+  String toJson() => key;
+}
+
+class Photo implements PhotoTransform {
+  const Photo({
+    required this.imageId,
+    required this.mode,
+    required this.zoom,
+    required this.quarter,
+    required this.fine,
+    required this.panX,
+    required this.panY,
+  });
+
+  factory Photo.fromJson(Map<String, dynamic> json) => Photo(
+        imageId: json['imageId'] as String,
+        mode: PhotoMode.parse(json['mode'] as String),
+        zoom: (json['zoom'] as num).toDouble(),
+        quarter: (json['quarter'] as num).toDouble(),
+        fine: (json['fine'] as num).toDouble(),
+        panX: (json['panX'] as num).toDouble(),
+        panY: (json['panY'] as num).toDouble(),
+      );
+
+  final String imageId;
+  @override
+  final PhotoMode mode;
+  @override
+  final double zoom;
+  @override
+  final double quarter;
+  @override
+  final double fine;
+  @override
+  final double panX;
+  @override
+  final double panY;
+
+  Photo copyWith({String? imageId}) =>
+      Photo(imageId: imageId ?? this.imageId, mode: mode, zoom: zoom, quarter: quarter, fine: fine, panX: panX, panY: panY);
+
+  Map<String, Object?> toJson() =>
+      {'imageId': imageId, 'mode': mode.key, 'zoom': zoom, 'quarter': quarter, 'fine': fine, 'panX': panX, 'panY': panY};
+}
+
+class Page {
+  const Page({
+    required this.photo,
+    required this.title,
+    required this.textMode,
+    required this.caption,
+    required this.body,
+    required this.backMode,
+    required this.backText,
+    required this.background,
+  });
+
+  factory Page.fromJson(Map<String, dynamic> json) => Page(
+        photo: json['photo'] == null ? null : Photo.fromJson((json['photo'] as Map).cast<String, dynamic>()),
+        title: json['title'] as String,
+        textMode: TextMode.parse(json['textMode'] as String),
+        caption: json['caption'] as String,
+        body: json['body'] as String,
+        backMode: BackMode.parse(json['backMode'] as String),
+        backText: json['backText'] as String,
+        background: PageBackground.parse(json['background'] as String),
+      );
+
+  final Photo? photo; // photo + cover pages
+  final String title; // cover
+  final TextMode textMode;
+  final String caption;
+  final String body;
+  final BackMode backMode; // back cover
+  final String backText;
+  final PageBackground background; // page override
+
+  Page copyWith({
+    Photo? photo,
+    bool clearPhoto = false,
+    String? title,
+    TextMode? textMode,
+    String? caption,
+    String? body,
+    BackMode? backMode,
+    String? backText,
+    PageBackground? background,
+  }) =>
+      Page(
+        photo: clearPhoto ? null : (photo ?? this.photo),
+        title: title ?? this.title,
+        textMode: textMode ?? this.textMode,
+        caption: caption ?? this.caption,
+        body: body ?? this.body,
+        backMode: backMode ?? this.backMode,
+        backText: backText ?? this.backText,
+        background: background ?? this.background,
+      );
+
+  Map<String, Object?> toJson() => {
+        'photo': photo?.toJson(),
+        'title': title,
+        'textMode': textMode.key,
+        'caption': caption,
+        'body': body,
+        'backMode': backMode.key,
+        'backText': backText,
+        'background': background.key,
+      };
+}
+
+/// A zine's stored background settings. Every field may be missing on zines
+/// saved before backgrounds existed (or partly filled ones); defaults fill in.
+class BackgroundOverrides {
+  const BackgroundOverrides({this.pattern, this.spacingMm, this.color, this.opacity, this.photoMat});
+
+  factory BackgroundOverrides.fromJson(Map<String, dynamic> json) => BackgroundOverrides(
+        pattern: json['pattern'] == null ? null : PatternKey.parse(json['pattern'] as String),
+        spacingMm: (json['spacingMm'] as num?)?.toDouble(),
+        color: json['color'] == null ? null : InkKey.parse(json['color'] as String),
+        opacity: (json['opacity'] as num?)?.toDouble(),
+        photoMat: json['photoMat'] == null ? null : PhotoMat.parse(json['photoMat'] as String),
+      );
+
+  factory BackgroundOverrides.of(BackgroundSettings s) =>
+      BackgroundOverrides(pattern: s.pattern, spacingMm: s.spacingMm, color: s.color, opacity: s.opacity, photoMat: s.photoMat);
+
+  final PatternKey? pattern;
+  final double? spacingMm;
+  final InkKey? color;
+  final double? opacity;
+  final PhotoMat? photoMat;
+
+  Map<String, Object?> toJson() => {
+        if (pattern != null) 'pattern': pattern!.key,
+        if (spacingMm != null) 'spacingMm': spacingMm,
+        if (color != null) 'color': color!.key,
+        if (opacity != null) 'opacity': opacity,
+        if (photoMat != null) 'photoMat': photoMat!.key,
+      };
+}
+
+class Zine {
+  const Zine({
+    required this.id,
+    required this.name,
+    required this.nameLinked,
+    required this.format,
+    required this.pageCount,
+    required this.paper,
+    required this.layout,
+    required this.background,
+    required this.pages,
+    required this.createdAt,
+    required this.updatedAt,
+    this.sample,
+  });
+
+  factory Zine.fromJson(Map<String, dynamic> json) => Zine(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        nameLinked: json['nameLinked'] as bool,
+        format: ZineFormat.parse(json['format'] as String),
+        pageCount: json['pageCount'] as int,
+        paper: Paper.parse(json['paper'] as String),
+        layout: ZineLayout.parse(json['layout'] as String),
+        background:
+            json['background'] == null ? null : BackgroundOverrides.fromJson((json['background'] as Map).cast<String, dynamic>()),
+        pages: [for (final p in json['pages'] as List) Page.fromJson((p as Map).cast<String, dynamic>())],
+        createdAt: json['createdAt'] as int,
+        updatedAt: json['updatedAt'] as int,
+        sample: json['sample'] as bool?,
+      );
+
+  final String id;
+  final String name;
+  final bool nameLinked; // name follows the cover title until renamed
+  final ZineFormat format;
+  final int pageCount;
+  final Paper paper;
+  final ZineLayout layout;
+  final BackgroundOverrides? background; // missing on zines made before backgrounds existed
+  final List<Page> pages;
+  final int createdAt;
+  final int updatedAt;
+  final bool? sample;
+
+  Zine copyWith({
+    String? id,
+    String? name,
+    bool? nameLinked,
+    Paper? paper,
+    ZineLayout? layout,
+    BackgroundOverrides? background,
+    bool clearBackground = false,
+    List<Page>? pages,
+    int? createdAt,
+    int? updatedAt,
+  }) =>
+      Zine(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        nameLinked: nameLinked ?? this.nameLinked,
+        format: format,
+        pageCount: pageCount,
+        paper: paper ?? this.paper,
+        layout: layout ?? this.layout,
+        background: clearBackground ? null : (background ?? this.background),
+        pages: pages ?? this.pages,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+        sample: sample,
+      );
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'name': name,
+        'nameLinked': nameLinked,
+        'format': format.key,
+        'pageCount': pageCount,
+        'paper': paper.key,
+        'layout': layout.key,
+        if (background != null) 'background': background!.toJson(),
+        'pages': [for (final p in pages) p.toJson()],
+        'createdAt': createdAt,
+        'updatedAt': updatedAt,
+        if (sample != null) 'sample': sample,
+      };
+}
+
+/// The clock and id source, injectable so tests and fixtures are
+/// deterministic (D11g). Defaults reproduce the demo's behaviour.
+class ModelDeps {
+  const ModelDeps({this.now, this.newId});
+
+  final int Function()? now;
+  final String Function()? newId;
+}
+
+final _random = math.Random();
+
+String uid([String prefix = 'z']) {
+  const digits = '0123456789abcdefghijklmnopqrstuvwxyz';
+  final rnd = String.fromCharCodes(List.generate(6, (_) => digits.codeUnitAt(_random.nextInt(36))));
+  return '$prefix${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}$rnd';
+}
+
+int _nowOf(ModelDeps deps) => (deps.now ?? () => DateTime.now().millisecondsSinceEpoch)();
+String _idOf(ModelDeps deps) => (deps.newId ?? () => uid('z'))();
+
+Page newPage() => const Page(
+      photo: null,
+      title: '',
+      textMode: TextMode.caption,
+      caption: '',
+      body: '',
+      backMode: BackMode.blank,
+      backText: '',
+      background: PageBackground.inherit,
+    );
+
+Photo newPhoto(String imageId) =>
+    Photo(imageId: imageId, mode: PhotoMode.fill, zoom: 1, quarter: 0, fine: 0, panX: 0, panY: 0);
+
+class CreateZineOptions {
+  const CreateZineOptions({required this.format, required this.pageCount, required this.paper, this.name, this.background = PatternKey.none});
+
+  factory CreateZineOptions.fromJson(Map<String, dynamic> json) => CreateZineOptions(
+        format: ZineFormat.parse(json['format'] as String),
+        pageCount: json['pageCount'] as int,
+        paper: Paper.parse(json['paper'] as String),
+        name: json['name'] as String?,
+        background: json['background'] == null ? PatternKey.none : PatternKey.parse(json['background'] as String),
+      );
+
+  final ZineFormat format;
+  final int pageCount;
+  final Paper paper;
+  final String? name;
+  final PatternKey background;
+}
+
+Zine createZine(CreateZineOptions options, [ModelDeps deps = const ModelDeps()]) {
+  final now = _nowOf(deps);
+  final trimmed = (options.name ?? '').trim();
+  final finalName = trimmed.isNotEmpty ? trimmed : 'Untitled zine';
+  final pages = [for (var i = 0; i < options.pageCount; i++) i == 0 ? newPage().copyWith(title: trimmed) : newPage()];
+  return Zine(
+    id: _idOf(deps),
+    name: finalName,
+    nameLinked: true,
+    format: options.format,
+    pageCount: options.pageCount,
+    paper: options.paper,
+    layout: ZineLayout.photoLeft,
+    background: BackgroundOverrides.of(background.defaults.copyWith(pattern: options.background)),
+    pages: pages,
+    createdAt: now,
+    updatedAt: now,
+  );
+}
+
+/// Role of a 1-based page number for a page count and layout.
+PageRole pageRoleOf(int pageCount, ZineLayout layout, int pageNumber) {
+  if (pageNumber == 1) return PageRole.cover;
+  if (pageNumber == pageCount) return PageRole.back;
+  final isLeft = pageNumber % 2 == 0;
+  final photoLeft = layout != ZineLayout.textLeft;
+  return isLeft == photoLeft ? PageRole.photo : PageRole.text;
+}
+
+/// Role of a 1-based page number: cover | photo | text | back.
+PageRole pageRole(Zine zine, int pageNumber) => pageRoleOf(zine.pageCount, zine.layout, pageNumber);
+
+Size zinePageSize(Zine zine) => pageSize(zine.format, zine.paper);
+
+List<List<int>> spreadsOf(Zine zine) => readingSpreads(zine.pageCount);
+
+String formatLabel(ZineFormat format, Paper paper) {
+  final paperLabel = papers[paper]?.label ?? paper.key;
+  if (format == ZineFormat.mini) return '${formats[ZineFormat.mini]!.label} · $paperLabel';
+  return 'Booklet · $paperLabel';
+}
+
+List<String> imageIdsOf(Zine zine) {
+  final ids = <String>{}; // insertion-ordered, like a JS Set
+  for (final p in zine.pages) {
+    final id = p.photo?.imageId;
+    if (id != null && id.isNotEmpty) ids.add(id);
+  }
+  return ids.toList();
+}
+
+/// Count of pages that hold something, for the library subtitle.
+int filledPageCount(Zine zine) {
+  var n = 0;
+  for (var i = 0; i < zine.pages.length; i++) {
+    final p = zine.pages[i];
+    switch (pageRole(zine, i + 1)) {
+      case PageRole.cover:
+        if (p.photo != null || p.title.isNotEmpty) n++;
+      case PageRole.photo:
+        if (p.photo != null) n++;
+      case PageRole.text:
+        if ((p.textMode == TextMode.caption && p.caption.isNotEmpty) || (p.textMode == TextMode.full && p.body.isNotEmpty)) n++;
+      case PageRole.back:
+        if (p.backMode == BackMode.text && p.backText.isNotEmpty) n++;
+    }
+  }
+  return n;
+}
+
+/// Swap photo/text sides: flips the layout and moves page content along.
+Zine swapLayout(Zine zine) {
+  final pages = List<Page>.of(zine.pages);
+  for (var p = 2; p < zine.pageCount; p += 2) {
+    final a = p - 1;
+    final b = p;
+    final t = pages[a];
+    pages[a] = pages[b];
+    pages[b] = t;
+  }
+  return zine.copyWith(pages: pages, layout: zine.layout == ZineLayout.textLeft ? ZineLayout.photoLeft : ZineLayout.textLeft);
+}
+
+/// Copy with a new id; imageIdMap renames photo references.
+/// The name is cut to 60 UTF-16 code units, as on the web.
+Zine duplicateZine(Zine zine, Map<String, String> imageIdMap, [ModelDeps deps = const ModelDeps()]) {
+  final copyName = '${zine.name} copy';
+  final now = _nowOf(deps);
+  return zine.copyWith(
+    id: _idOf(deps),
+    name: copyName.length > 60 ? copyName.substring(0, 60) : copyName,
+    nameLinked: false,
+    createdAt: now,
+    updatedAt: now,
+    pages: [
+      for (final p in zine.pages)
+        switch (p.photo) {
+          final photo? when photo.imageId.isNotEmpty && (imageIdMap[photo.imageId]?.isNotEmpty ?? false) =>
+            p.copyWith(photo: photo.copyWith(imageId: imageIdMap[photo.imageId])),
+          _ => p,
+        },
+    ],
+  );
+}
+
+/// Change paper size; content is stored relative to the slot so it carries over.
+Zine withPaper(Zine zine, Paper paper) => zine.copyWith(paper: paper);
+
+/// The zine's background settings, filled in for zines made before backgrounds existed.
+BackgroundSettings zineBackground(Zine zine) {
+  final d = background.defaults;
+  final o = zine.background;
+  return BackgroundSettings(
+    pattern: o?.pattern ?? d.pattern,
+    spacingMm: o?.spacingMm ?? d.spacingMm,
+    color: o?.color ?? d.color,
+    opacity: o?.opacity ?? d.opacity,
+    photoMat: o?.photoMat ?? d.photoMat,
+  );
+}
+
+/// Effective background for one page: the zine default unless the page overrides the pattern.
+BackgroundSettings pageBackground(Zine zine, int pageNumber) {
+  final base = zineBackground(zine);
+  final index = pageNumber - 1;
+  final own = index >= 0 && index < zine.pages.length ? zine.pages[index].background : null;
+  final pattern = own == null || own == PageBackground.inherit ? base.pattern : own.pattern!;
+  return base.copyWith(pattern: pattern);
+}
+
+bool hasPageOverrides(Zine zine) => zine.pages.any((p) => p.background != PageBackground.inherit);
+
+/// A number as JavaScript prints it in a string: 5 not 5.0.
+String _jsNumber(double v) => v == v.truncateToDouble() && v.abs() < 1e21 ? v.toInt().toString() : v.toString();
+
+String backgroundSummary(BackgroundSettings? bg) {
+  if (bg == null || bg.pattern == PatternKey.none) return 'Plain';
+  final name = background.patterns[bg.pattern]?.label ?? bg.pattern.key;
+  final ink = background.colors[bg.color]?.label ?? 'Grey';
+  return '$name · ${_jsNumber(bg.spacingMm)} mm · ${ink.toLowerCase()}';
+}

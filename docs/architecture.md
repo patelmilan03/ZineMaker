@@ -164,9 +164,6 @@ Planned changes:
 
 ## 12. Still open (see `open-questions.md`)
 
-Needed before the web print milestone (M3):
-- F1: characters Courier Prime doesn't have (text measurement, D11e)
-
 Needed before the free-feature milestone:
 - B1–B3: photo layout data model, margins, full-bleed sheet margin
 - B4: size nudge on full-page text
