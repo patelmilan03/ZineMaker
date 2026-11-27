@@ -51,3 +51,8 @@ desktop.ini
 
 # ---- Local Claude Code settings ------------------------------------------
 .claude/settings.local.json
+
+# ---- Handoff / session prompts (kept locally, not in the repo) ----------
+zinemaker-handoff/HANDOFF.md
+zinemaker-handoff/PROMPT.md
+docs/session-prompt.md
