@@ -6,7 +6,7 @@ Status key: **ASK** = needs Milan's answer · **ARCH** = settled during the Step
 
 Answers go into `docs/decisions.md` once approved; this file only tracks what's still open.
 
-**Resolved so far:** A4 → D2/D2c · B6 → D5-T4 · B7 → D5-P2 · B8 → D5-P1 · B9 → D5-T3 (replaced by the lifetime 5-zine rule) · B10 → D5-P3 · B11 → D5-P4 · B13 → D3c · C10 → D5-T2 · C11 → D5-T2/D6a (browser tokens; no own backend) · C12 → D3d · C1 → D7b · C2 → D7a (risk accepted) · C3 → D7c · C4 → D7d · C5 → D7c · C6 → D6a (risk accepted) · C7 → D6b (India → Paddle) · D4 → D7a · B15 → D6c.
+**Resolved so far:** A4 → D2/D2c · B6 → D5-T4 · B7 → D5-P2 · B8 → D5-P1 · B9 → D5-T3 (replaced by the lifetime 5-zine rule) · B10 → D5-P3 · B11 → D5-P4 · B13 → D3c · C10 → D5-T2 · C11 → D5-T2/D6a (browser tokens; no own backend) · C12 → D3d · C1 → D7b · C2 → D7a (risk accepted) · C3 → D7c · C4 → D7d · C5 → D7c · C6 → D6a (risk accepted) · C7 → D6b (India → Paddle) · D4 → D7a · B15 → D6c · F1 → D13f.
 
 **New open items from Step 2:** confirm the export quota's month boundary is UTC (D6e) · verify RevenueCat Web Billing / Paddle sells one-time products (D6a) · pick the JPEG encoder for Flutter after the benchmark (D3a) · minimum Android version (D3d) · replace the placeholder app ID `dev.placeholder.zinemaker` before the first Play upload (D10) · whether to upgrade Flutter from 3.41.2 (D10).
 
@@ -81,4 +81,4 @@ Answers go into `docs/decisions.md` once approved; this file only tracks what's 
 
 | # | Item | Needed before | Status |
 |---|---|---|---|
-| F1 | **Characters Courier Prime doesn't have.** Line breaks use a fixed Courier Prime width per code point (D11e). Emoji, CJK and other glyphs missing from the font are drawn with a fallback font of a different width, so a line can draw wider than the space reserved for it, and web and Android may pick different fallbacks. Options to weigh in M3: block or replace such characters in the editor, measure them with a second fixed width (e.g. 1 em for wide glyphs), or ship a fallback font with known widths. Also: whether a combining accent or a flag (two code points, one glyph) should count as one character | M3 (print output on the web) | ASK |
+| F1 | **Characters Courier Prime doesn't have.** Line breaks use a fixed Courier Prime width per code point (D11e). Emoji, CJK and other glyphs missing from the font are drawn with a fallback font of a different width, so a line can draw wider than the space reserved for it, and web and Android may pick different fallbacks. Options to weigh in M3: block or replace such characters in the editor, measure them with a second fixed width (e.g. 1 em for wide glyphs), or ship a fallback font with known widths. Also: whether a combining accent or a flag (two code points, one glyph) should count as one character | M3 (print output on the web) | **Resolved → D13f** (2026-11-27): only Courier Prime's own characters; the editor refuses or replaces others |

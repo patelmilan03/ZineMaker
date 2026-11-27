@@ -400,3 +400,42 @@ ZineMaker/
 - The Flutter build number (after `+`) is Android's versionCode. It goes up by one for every Play upload, independent of the version name.
 
 **Consequences.** Each milestone's PR bumps both apps. 1.0.0 is the launch release.
+
+---
+
+## D13. Dart core (M2) and characters the print font lacks
+
+2026-11-27 · approved by Milan (Claude Code's M2 recommendations and the F1 answer, accepted as a set)
+
+**Context.** M2 ports the TypeScript core (except `foldmotion`, D4c) to pure Dart in `app/`, test-first against the shared fixtures. D10 only says "`lib/domain/` (the pure zine core ported in M2, no Flutter imports)". Open question F1 (characters Courier Prime doesn't have) had to be answered before M2 because one of its options would have changed text measurement in the core.
+
+### D13a. Zines are hand-written immutable Dart classes
+**Options.** Hand-written classes with `fromJson` / `toJson` / `copyWith` · `freezed` + `json_serializable` · raw `Map<String, dynamic>`.
+**Decision.** Hand-written classes (`Zine`, `Page`, `Photo`, `BackgroundSettings`, `BackgroundOverrides`, plus the result types of each function), reading and writing exactly the web's JSON.
+**Consequences.** No extra code generators; each class reads field for field like its TypeScript interface. Equality and `copyWith` are written by hand where needed.
+
+### D13b. String values are Dart enums carrying their JSON names
+**Options.** Enums with a wire name and a `parse` that throws on unknown values · plain strings.
+**Decision.** Enums (`ZineFormat.mini` ↔ `'mini'`, `Paper.letter` ↔ `'letter'`, `ZineLayout.photoLeft` ↔ `'photo-left'`, …). `parse` throws `ArgumentError` with the web's message.
+**Consequences.** Invalid input fails at the edge (parsing), which covers the fixtures' `{ "error": … }` cases. The Dart equivalent of D11h.
+
+### D13c. The ported core lives in `lib/domain/core/`
+**Options.** `lib/domain/core/` · directly in `lib/domain/`.
+**Decision.** `lib/domain/core/{config,imposition,layout,textfit,model}.dart`, one file per web module. `lib/domain/` stays free for the entities and use cases of later milestones. `APP` moved into `config.dart` (as on the web, D11k); `lib/domain/app_info.dart` was removed.
+
+### D13d. A test keeps the domain layer pure
+**Options.** A test that scans `lib/domain` imports · a separate pure-Dart package (would amend D10).
+**Decision.** `test/domain/purity_test.dart` fails if any file under `lib/domain` imports `package:flutter`, `flutter_riverpod`, `dart:ui` or `dart:io`.
+
+### D13e. The app version stays in the shared fixtures
+**Options.** Keep `APP` (with its version) in `config.json` · leave it out.
+**Decision.** Keep it. The Dart fixture test then enforces D12's rule that web and app versions are equal.
+**Consequences.** A version bump also means `npm run fixtures` in `web/`.
+
+### D13f. Zines use only Courier Prime's own characters (answers F1)
+**Options.** Allow only the font's characters · a second fixed width for other characters, drawn one by one with the system fallback font · bundle fallback fonts with known widths (e.g. Noto).
+**Decision.** Only characters Courier Prime has can be printed. Measurement is unchanged (D11e). The editor (M5 web, M6 Android) refuses or replaces other characters with a clear message. The shipped font subsets are latin plus latin-ext, if latin-ext keeps the 1228/2048 advance (verified in M3); otherwise latin only. The demo's subset has 217 characters: ASCII, Latin-1, common punctuation such as ’ … – and €.
+**Consequences.** Print output matches exactly on both platforms. Emoji, ₹, Devanagari and CJK can't be used until a font pack adds them (Pro font pack, design-first). The allowed set becomes a core rule in M3/M5 so both editors use the same list.
+
+### D13g. How Dart tests read the fixtures
+**Decision.** Tests read `../shared/fixtures/*.json` with `dart:io` (`flutter test` runs in `app/`); fixtures are not app assets. One loader and comparator (`test/domain/support/fixtures.dart`) applies the D11f rule: integers, strings, booleans, nulls, keys and list lengths exactly; other numbers within `1e-9 × max(1, |expected|)`. Every case runs; an unknown `fn` fails the test; `web-only/` is skipped. The M1 behaviour tests are ported to Dart alongside (`core_behaviour_test.dart`).
