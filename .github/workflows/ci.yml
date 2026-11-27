@@ -24,6 +24,37 @@ jobs:
         run: npm run fixtures:check
       - run: npm run build
 
+  e2e:
+    # Print goldens (M3, D14): our PDFs vs the frozen demo in Chromium.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - name: Upload diffs and PDFs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: print-golden-diffs
+          path: |
+            web/test-results/
+            web/playwright-report/
+          retention-days: 14
+
   app:
     runs-on: ubuntu-latest
     defaults:
