@@ -318,3 +318,85 @@ ZineMaker/
 - **Versions pinned by the installed Flutter 3.41.2 (Dart 3.11):** `flutter_riverpod` 3.3.1, `riverpod_annotation` 4.0.2, `riverpod_generator` 4.0.3. Newer generator releases need Dart 3.12+; upgrading Flutter is Milan's call. CI uses the same Flutter version.
 - **Generated `*.g.dart` files are committed**; CI regenerates them and fails if they differ.
 - **Web toolchain (installed in M0):** TypeScript 7.0, Vite 8.4, Vitest 5.1.
+
+---
+
+## D11. TypeScript core and shared fixtures (M1)
+
+2026-11-27 · approved by Milan (Claude Code's recommendations C1–C12 from the M1 plan, accepted as a set)
+
+**Context.** M1 ports the demo's pure modules (`config`, `imposition`, `layout`, `textfit`, `model`, `foldmotion`) to TypeScript, test-first, and adds the fixture generator from D2b. The approved docs left a dozen details open: where the fold matrices go when Dart never ports `foldmotion`, which three.js the port uses, how text is measured, how fixtures are written and checked, and how the core stays pure.
+
+### D11a. Fold-motion fixtures are web-only
+**Options.** Generate them alongside the others (Dart ignores the file) · don't generate them · generate them in a separate `web-only/` folder.
+**Decision.** `shared/fixtures/web-only/foldmotion.json`: fold poses at five points of every step. Dart's fixture loop skips `web-only/`.
+**Consequences.** D2b's "fold matrices" fixtures exist without implying a Dart port (D4c). They are the oracle for the three.js upgrade (D11b).
+
+### D11b. three.js stays at r160 (0.160.0) until M5
+**Options.** Upgrade to the current release now (D4a) · pin r160 in M1 and upgrade with the tutorial UI in M5.
+**Decision.** `three` 0.160.0 and `@types/three` 0.160.0, pinned exactly. `three` is a runtime dependency of `web/` (the tutorial ships it); only tests and the fixture generator use it in M1.
+**Consequences.** M1 proves the port alone. In M5 the upgrade must leave `web-only/foldmotion.json` unchanged within the fixture tolerance, or the change is explained and the fixture regenerated.
+
+### D11c. `foldmotion` receives three.js as a parameter
+**Options.** Keep the demo's injection (`createFoldMotion(THREE, dims)`), typed by the `Matrix4` and `Vector3` it uses · import three.js inside the core.
+**Decision.** Injection. The core imports three.js types only.
+**Consequences.** The core has no runtime dependency and matches the demo line for line.
+
+### D11d. The fixture generator runs on Node's built-in TypeScript support
+**Options.** Node type stripping (`node scripts/fixtures.ts`) · a `tsx` dev dependency · run it through Vitest.
+**Decision.** Node type stripping (Node 22.18+; CI uses the latest Node 22). `tsconfig` gains `allowImportingTsExtensions` and `erasableSyntaxOnly`.
+**Consequences.** Imports inside `web/` use `.ts` extensions; no enums or namespaces in TypeScript. `@types/node` (22.x, dev only) was added so the generator and tests typecheck.
+
+### D11e. Text width: a fixed Courier Prime advance per code point
+**Options.** A constant advance per code point · a per-glyph advance table extracted from the font · each platform measures with its own text engine.
+**Decision.** `courierMeasureEm(text)` = number of Unicode code points × `TYPE.advanceEm`. Read from the demo's Courier Prime files: every glyph, regular and bold, advances 1228 of 2048 units (0.599609375 em; `isFixedPitch` set). Both platforms use it for line breaks.
+**Consequences.** Line breaks no longer depend on a text engine, which D3c needs. In M3 the renderer measures with this instead of canvas `measureText`, a small change from the demo (which measured 0.6 em through the browser, with Courier New as fallback). Glyphs Courier Prime lacks (emoji, CJK) are open question F1, needed before M3.
+
+### D11f. Fixture numbers: full precision, compared with a tolerance
+**Options.** Full double precision, Dart compares with a tolerance · round to 6 decimals in the generator · exact equality.
+**Decision.** Numbers are written exactly as JavaScript prints them. Dart compares integers, strings, booleans and line breaks exactly, and other numbers within `1e-9 × max(1, |expected|)`. `Infinity` (fitText's default `maxLines`) is written as `null`.
+**Consequences.** Last-bit differences between Dart and V8 maths don't fail tests; real porting errors do. The rule is written in `shared/fixtures/README.md`.
+
+### D11g. The model's clock and ids are injectable
+**Options.** An optional `{ now, newId }` parameter on `createZine` and `duplicateZine` · strip ids and times from fixtures · fake the globals in the generator.
+**Decision.** Optional `deps: { now?: () => number; newId?: () => string }`; without it the demo's behaviour is unchanged.
+**Consequences.** Fixtures are byte-identical across runs. The Dart port gets the same seam.
+
+### D11h. Format, paper and similar fields are string literal unions
+**Options.** Literal unions plus the demo's runtime checks · plain strings · enums.
+**Decision.** Literal unions (`'mini' | 'booklet'`, `'a4' | 'letter' | 'a3' | 'a5'`, …); runtime validation stays. Tests of invalid input cast (`'tabloid' as never`).
+**Consequences.** Stored JSON is unchanged. Invalid inputs are covered by fixtures as `{ "error": … }` cases.
+
+### D11i. `.gitattributes` pins the fixtures to LF
+**Options.** `shared/fixtures/** text eol=lf` only · LF for the whole repo · none (normalise before comparing).
+**Decision.** The fixtures folder only.
+**Consequences.** The byte-for-byte check also passes on Windows checkouts with `core.autocrlf=true`. Whole-repo line endings stay a separate cleanup decision.
+
+### D11j. A core-only typecheck keeps the core free of DOM and Node APIs
+**Options.** A second `tsconfig` for `src/core` with only the ES2022 library · convention only.
+**Decision.** `web/tsconfig.core.json`; `npm run typecheck` runs both configs.
+**Consequences.** Using `document`, `window` or `node:*` in the core fails the typecheck, which protects the line-for-line Dart port.
+
+### D11k. `APP` lives in `config.ts`
+**Options.** Merge `APP` into `config.ts` (as in the demo) and delete `app-info.ts` · keep `app-info.ts`.
+**Decision.** Merged; `app-info.ts` and its test were removed (the test moved to `config.test.ts`).
+
+### D11l. Tier map shape unchanged
+**Decision.** `TIERS` stays a flat feature → `'free' | 'pro'` map. M1 adds `zines.unlimited` and `exports.unlimited` (Pro), makes `layout.swap` free and adds `FREE_ZINE_LIMIT = 3` and `FREE_EXPORTS_PER_MONTH = 20` (D5-T3, D6e). The per-zine locks for zines beyond the free limit are lock state handled in M8, not tier keys. Unknown keys stay locked, even for Pro.
+
+**Also approved in M1:** the two fold-test checks the demo only printed (the cross at the end of the push, the eight-panel stack heights) are now real assertions.
+
+---
+
+## D12. Version numbering: SemVer, pre-1.0 while building
+
+2026-11-27 · approved by Milan ("choose a relevant numbering system")
+
+**Context.** The web app said `0.0.0`, the Flutter app's screen said `0.0.0` while its APK's versionName was `1.0.0`, and the demo said `0.1 demo`.
+**Options.** SemVer pre-1.0 with one minor version per milestone · CalVer (year.month.n) · a bare build counter.
+**Decision.**
+- `MAJOR.MINOR.PATCH`, below 1.0 until launch. MINOR goes up once per finished milestone, PATCH for fixes. M1 is `0.1.0`.
+- Web and app stay in sync: `web/package.json` `version` and `APP.version` in `web/src/core/config.ts`; `app/pubspec.yaml` `version: 0.1.0+1` and `appInfo.version` in `app/lib/domain/app_info.dart`.
+- The Flutter build number (after `+`) is Android's versionCode. It goes up by one for every Play upload, independent of the version name.
+
+**Consequences.** Each milestone's PR bumps both apps. 1.0.0 is the launch release.

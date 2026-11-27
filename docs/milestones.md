@@ -1,6 +1,6 @@
 # ZineMaker: milestones
 
-Status: **APPROVED by Milan** (2026-11-27). Current: **M0**, done locally; waiting on the first commit, the GitHub repo and a green CI run. Built one at a time; at the end of each: run the tests, report what changed, how to try it, what's next, then wait for a go-ahead.
+Status: **APPROVED by Milan** (2026-11-27). Current: **M1**, in review (PR open). M0 done 2026-11-27 (CI green on GitHub). Built one at a time; at the end of each: run the tests, report what changed, how to try it, what's next, then wait for a go-ahead.
 
 Order follows Milan's suggestion: core logic and print output first, test-first, because they must be exactly right. Then the two apps reach demo parity, then the new free features (they change the data model, so they land before sync and backups exist), then accounts, money, ads and launch.
 
@@ -8,13 +8,13 @@ Order follows Milan's suggestion: core logic and print output first, test-first,
 
 ---
 
-### M0. Repository and tooling
+### M0. Repository and tooling ✅ done 2026-11-27 (CI green on GitHub)
 - `git init` at `ZineMaker/`, `.gitignore` (secrets, keystores, build output, `node_modules`), skeletons for `web/` (Vite + TS), `app/` (Flutter, Riverpod, clean-architecture folders), `shared/fixtures/`, `firebase/`.
 - GitHub Actions: web typecheck + Vitest + build; Flutter analyze + test.
 - **You:** create the private GitHub repo (or approve me doing it), install the Flutter SDK + Android Studio if not present.
 - **Done when:** CI is green on an empty test in each suite; no secret files tracked.
 
-### M1. TypeScript core + shared fixtures (test-first)
+### M1. TypeScript core + shared fixtures (test-first) · in review (v0.1.0, decisions D11–D12)
 - Port the demo's tests to Vitest first, then port `config`, `imposition`, `layout`, `textfit`, `model`, `foldmotion` to TypeScript until they pass.
 - Tier map updates: `layout.swap` free; `zines.unlimited`, `exports.unlimited` added; `FREE_ZINE_LIMIT = 3`, `FREE_EXPORTS_PER_MONTH = 20`.
 - Fixture generator writes `shared/fixtures/*.json`; CI fails if committed fixtures are stale.

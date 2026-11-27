@@ -76,3 +76,9 @@ Answers go into `docs/decisions.md` once approved; this file only tracks what's 
 - The folder is **not a git repository**. Version control choice is part of decision 9.
 - Tests pass today (Node 22.19): imposition, photo maths, text fit (600 chars fit a mini page: A4 at 9.5 pt, Letter at 9 pt), model, backgrounds, fold kinematics (27.6 s timeline).
 - Demo runs with `python -m http.server` (Python 3.13.1): sample zines, carousel and 3D preview load with no console errors.
+
+## F. Open items from M1
+
+| # | Item | Needed before | Status |
+|---|---|---|---|
+| F1 | **Characters Courier Prime doesn't have.** Line breaks use a fixed Courier Prime width per code point (D11e). Emoji, CJK and other glyphs missing from the font are drawn with a fallback font of a different width, so a line can draw wider than the space reserved for it, and web and Android may pick different fallbacks. Options to weigh in M3: block or replace such characters in the editor, measure them with a second fixed width (e.g. 1 em for wide glyphs), or ship a fallback font with known widths. Also: whether a combining accent or a flag (two code points, one glyph) should count as one character | M3 (print output on the web) | ASK |
