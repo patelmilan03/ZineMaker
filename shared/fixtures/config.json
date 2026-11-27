@@ -1,0 +1,930 @@
+{
+  "schemaVersion": 1,
+  "module": "config",
+  "description": "Constants, the TIERS map and isAllowed / isProFeature truth tables.",
+  "generatedBy": "web/scripts/fixtures.ts",
+  "cases": [
+    {
+      "name": "APP",
+      "fn": "constant",
+      "input": {
+        "name": "APP"
+      },
+      "expected": {
+        "name": "ZineMaker",
+        "version": "0.1.0"
+      }
+    },
+    {
+      "name": "TIERS",
+      "fn": "constant",
+      "input": {
+        "name": "TIERS"
+      },
+      "expected": {
+        "format.mini": "free",
+        "format.booklet": "free",
+        "pages.8": "free",
+        "pages.12": "pro",
+        "pages.16": "pro",
+        "pages.20": "pro",
+        "paper.a4": "free",
+        "paper.letter": "free",
+        "paper.a3": "pro",
+        "paper.a5": "pro",
+        "photo.fillFit": "free",
+        "export.pdf": "free",
+        "layout.change": "pro",
+        "layout.swap": "free",
+        "layout.custom": "pro",
+        "background.squares": "free",
+        "background.dots": "pro",
+        "background.photoMat": "free",
+        "background.spacing": "pro",
+        "background.color": "pro",
+        "background.opacity": "pro",
+        "zines.unlimited": "pro",
+        "exports.unlimited": "pro"
+      }
+    },
+    {
+      "name": "FREE_ZINE_LIMIT",
+      "fn": "constant",
+      "input": {
+        "name": "FREE_ZINE_LIMIT"
+      },
+      "expected": 3
+    },
+    {
+      "name": "FREE_EXPORTS_PER_MONTH",
+      "fn": "constant",
+      "input": {
+        "name": "FREE_EXPORTS_PER_MONTH"
+      },
+      "expected": 20
+    },
+    {
+      "name": "FORMATS",
+      "fn": "constant",
+      "input": {
+        "name": "FORMATS"
+      },
+      "expected": {
+        "mini": {
+          "key": "mini",
+          "label": "Mini-zine",
+          "pageCounts": [8]
+        },
+        "booklet": {
+          "key": "booklet",
+          "label": "Stapled booklet",
+          "pageCounts": [8, 12, 16, 20]
+        }
+      }
+    },
+    {
+      "name": "PAPERS",
+      "fn": "constant",
+      "input": {
+        "name": "PAPERS"
+      },
+      "expected": {
+        "a4": {
+          "key": "a4",
+          "label": "A4",
+          "detail": "297 × 210 mm"
+        },
+        "letter": {
+          "key": "letter",
+          "label": "US Letter",
+          "detail": "11 × 8.5 in"
+        },
+        "a3": {
+          "key": "a3",
+          "label": "A3",
+          "detail": "420 × 297 mm"
+        },
+        "a5": {
+          "key": "a5",
+          "label": "A5",
+          "detail": "210 × 148 mm"
+        }
+      }
+    },
+    {
+      "name": "DEFAULT_PAPER",
+      "fn": "constant",
+      "input": {
+        "name": "DEFAULT_PAPER"
+      },
+      "expected": "a4"
+    },
+    {
+      "name": "TEXT_LIMITS",
+      "fn": "constant",
+      "input": {
+        "name": "TEXT_LIMITS"
+      },
+      "expected": {
+        "caption": 140,
+        "full": 600,
+        "title": 48,
+        "back": 80,
+        "name": 60
+      }
+    },
+    {
+      "name": "TYPE",
+      "fn": "constant",
+      "input": {
+        "name": "TYPE"
+      },
+      "expected": {
+        "family": "Courier Prime",
+        "fallback": "\"Courier New\", Courier, monospace",
+        "advanceEm": 0.599609375,
+        "lineHeight": 1.35,
+        "caption": {
+          "divisor": 8,
+          "min": 8,
+          "max": 14
+        },
+        "full": {
+          "maxDivisor": 6,
+          "maxMin": 10,
+          "maxMax": 22,
+          "minDivisor": 10,
+          "minMin": 7,
+          "minMax": 11
+        },
+        "title": {
+          "maxDivisor": 4,
+          "maxMax": 36,
+          "minPt": 9,
+          "maxLines": 3
+        },
+        "back": {
+          "divisor": 10,
+          "min": 7,
+          "max": 11
+        }
+      }
+    },
+    {
+      "name": "PRINT",
+      "fn": "constant",
+      "input": {
+        "name": "PRINT"
+      },
+      "expected": {
+        "dpi": 300,
+        "testSheetDpi": 120,
+        "jpegQuality": 0.92,
+        "goodDpi": 300,
+        "lowDpi": 150,
+        "cutLine": {
+          "dash": [4, 3],
+          "width": 0.6,
+          "gray": 0.45
+        }
+      }
+    },
+    {
+      "name": "IMAGES",
+      "fn": "constant",
+      "input": {
+        "name": "IMAGES"
+      },
+      "expected": {
+        "previewMaxEdge": 1600,
+        "previewQuality": 0.85,
+        "acceptedTypes": "image/*"
+      }
+    },
+    {
+      "name": "PHOTO",
+      "fn": "constant",
+      "input": {
+        "name": "PHOTO"
+      },
+      "expected": {
+        "zoomMin": 1,
+        "zoomMax": 5,
+        "fineRotateMin": -45,
+        "fineRotateMax": 45,
+        "fitBorderRatio": 0.06
+      }
+    },
+    {
+      "name": "PAPER_COLOR",
+      "fn": "constant",
+      "input": {
+        "name": "PAPER_COLOR"
+      },
+      "expected": {
+        "screen": "#fbfaf6",
+        "print": "#ffffff"
+      }
+    },
+    {
+      "name": "INK_COLOR",
+      "fn": "constant",
+      "input": {
+        "name": "INK_COLOR"
+      },
+      "expected": "#1d1c22"
+    },
+    {
+      "name": "AUTOSAVE_MS",
+      "fn": "constant",
+      "input": {
+        "name": "AUTOSAVE_MS"
+      },
+      "expected": 450
+    },
+    {
+      "name": "BACKGROUND",
+      "fn": "constant",
+      "input": {
+        "name": "BACKGROUND"
+      },
+      "expected": {
+        "patterns": {
+          "none": {
+            "key": "none",
+            "label": "Plain",
+            "feature": null
+          },
+          "squares": {
+            "key": "squares",
+            "label": "Squares",
+            "feature": "background.squares"
+          },
+          "dots": {
+            "key": "dots",
+            "label": "Dots",
+            "feature": "background.dots"
+          }
+        },
+        "defaults": {
+          "pattern": "none",
+          "spacingMm": 5,
+          "color": "grey",
+          "opacity": 0.55,
+          "photoMat": "grid"
+        },
+        "spacingOptionsMm": [3, 4, 5, 6, 8, 10],
+        "colors": {
+          "grey": {
+            "label": "Grey",
+            "hex": "#8f8d9c"
+          },
+          "blue": {
+            "label": "Blue",
+            "hex": "#4f86c9"
+          },
+          "green": {
+            "label": "Green",
+            "hex": "#4f9a72"
+          },
+          "sepia": {
+            "label": "Sepia",
+            "hex": "#a2774e"
+          },
+          "pink": {
+            "label": "Pink",
+            "hex": "#d0668f"
+          }
+        },
+        "opacityMin": 0.15,
+        "opacityMax": 1,
+        "lineMm": 0.12,
+        "dotMm": 0.5
+      }
+    },
+    {
+      "name": "isAllowed format.mini pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "format.mini",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed format.mini pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "format.mini",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature format.mini",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "format.mini"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed format.booklet pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "format.booklet",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed format.booklet pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "format.booklet",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature format.booklet",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "format.booklet"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed pages.8 pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "pages.8",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed pages.8 pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "pages.8",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature pages.8",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "pages.8"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed pages.12 pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "pages.12",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed pages.12 pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "pages.12",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature pages.12",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "pages.12"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed pages.16 pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "pages.16",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed pages.16 pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "pages.16",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature pages.16",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "pages.16"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed pages.20 pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "pages.20",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed pages.20 pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "pages.20",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature pages.20",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "pages.20"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed paper.a4 pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "paper.a4",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed paper.a4 pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "paper.a4",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature paper.a4",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "paper.a4"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed paper.letter pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "paper.letter",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed paper.letter pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "paper.letter",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature paper.letter",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "paper.letter"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed paper.a3 pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "paper.a3",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed paper.a3 pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "paper.a3",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature paper.a3",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "paper.a3"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed paper.a5 pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "paper.a5",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed paper.a5 pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "paper.a5",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature paper.a5",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "paper.a5"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed photo.fillFit pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "photo.fillFit",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed photo.fillFit pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "photo.fillFit",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature photo.fillFit",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "photo.fillFit"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed export.pdf pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "export.pdf",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed export.pdf pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "export.pdf",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature export.pdf",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "export.pdf"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed layout.change pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "layout.change",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed layout.change pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "layout.change",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature layout.change",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "layout.change"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed layout.swap pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "layout.swap",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed layout.swap pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "layout.swap",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature layout.swap",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "layout.swap"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed layout.custom pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "layout.custom",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed layout.custom pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "layout.custom",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature layout.custom",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "layout.custom"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed background.squares pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "background.squares",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed background.squares pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "background.squares",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature background.squares",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "background.squares"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed background.dots pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "background.dots",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed background.dots pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "background.dots",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature background.dots",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "background.dots"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed background.photoMat pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "background.photoMat",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed background.photoMat pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "background.photoMat",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature background.photoMat",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "background.photoMat"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed background.spacing pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "background.spacing",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed background.spacing pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "background.spacing",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature background.spacing",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "background.spacing"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed background.color pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "background.color",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed background.color pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "background.color",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature background.color",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "background.color"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed background.opacity pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "background.opacity",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed background.opacity pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "background.opacity",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature background.opacity",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "background.opacity"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed zines.unlimited pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "zines.unlimited",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed zines.unlimited pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "zines.unlimited",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature zines.unlimited",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "zines.unlimited"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed exports.unlimited pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "exports.unlimited",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed exports.unlimited pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "exports.unlimited",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature exports.unlimited",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "exports.unlimited"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed no.such.feature pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "no.such.feature",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed no.such.feature pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "no.such.feature",
+        "proUnlocked": true
+      },
+      "expected": false
+    },
+    {
+      "name": "isProFeature no.such.feature",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "no.such.feature"
+      },
+      "expected": false
+    }
+  ]
+}

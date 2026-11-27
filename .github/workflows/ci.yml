@@ -20,6 +20,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Shared fixtures are up to date
+        run: npm run fixtures:check
       - run: npm run build
 
   app:

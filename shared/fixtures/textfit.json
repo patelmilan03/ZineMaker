@@ -1,0 +1,1600 @@
+{
+  "schemaVersion": 1,
+  "module": "textfit",
+  "description": "Courier Prime measure, wrapText, layoutAt and fitText on real page boxes. measure \"courierPrime\" = courierMeasureEm.",
+  "generatedBy": "web/scripts/fixtures.ts",
+  "cases": [
+    {
+      "name": "courierMeasureEm \"\"",
+      "fn": "courierMeasureEm",
+      "input": {
+        "text": ""
+      },
+      "expected": 0
+    },
+    {
+      "name": "courierMeasureEm \"a\"",
+      "fn": "courierMeasureEm",
+      "input": {
+        "text": "a"
+      },
+      "expected": 0.599609375
+    },
+    {
+      "name": "courierMeasureEm \"abc\"",
+      "fn": "courierMeasureEm",
+      "input": {
+        "text": "abc"
+      },
+      "expected": 1.798828125
+    },
+    {
+      "name": "courierMeasureEm \"a😀b\"",
+      "fn": "courierMeasureEm",
+      "input": {
+        "text": "a😀b"
+      },
+      "expected": 1.798828125
+    },
+    {
+      "name": "courierMeasureEm \"日本語\"",
+      "fn": "courierMeasureEm",
+      "input": {
+        "text": "日本語"
+      },
+      "expected": 1.798828125
+    },
+    {
+      "name": "courierMeasureEm \"tab\\there\"",
+      "fn": "courierMeasureEm",
+      "input": {
+        "text": "tab\there"
+      },
+      "expected": 4.796875
+    },
+    {
+      "name": "wrapText \"aaa bbb ccc\" @4.8",
+      "fn": "wrapText",
+      "input": {
+        "text": "aaa bbb ccc",
+        "maxEm": 4.8,
+        "measure": "courierPrime"
+      },
+      "expected": ["aaa bbb", "ccc"]
+    },
+    {
+      "name": "wrapText \"aaa bbb ccc\" @4.2",
+      "fn": "wrapText",
+      "input": {
+        "text": "aaa bbb ccc",
+        "maxEm": 4.2,
+        "measure": "courierPrime"
+      },
+      "expected": ["aaa bbb", "ccc"]
+    },
+    {
+      "name": "wrapText \"two  spaces   here\" @6",
+      "fn": "wrapText",
+      "input": {
+        "text": "two  spaces   here",
+        "maxEm": 6,
+        "measure": "courierPrime"
+      },
+      "expected": ["two spaces", "here"]
+    },
+    {
+      "name": "wrapText \"line one\\nline two\\n\\nafter\" @12",
+      "fn": "wrapText",
+      "input": {
+        "text": "line one\nline two\n\nafter blank",
+        "maxEm": 12,
+        "measure": "courierPrime"
+      },
+      "expected": ["line one", "line two", "", "after blank"]
+    },
+    {
+      "name": "wrapText \"windows\\r\\nline endings\" @12",
+      "fn": "wrapText",
+      "input": {
+        "text": "windows\r\nline endings",
+        "maxEm": 12,
+        "measure": "courierPrime"
+      },
+      "expected": ["windows", "line endings"]
+    },
+    {
+      "name": "wrapText \"trailing newlines\\n\\n\\n\" @20",
+      "fn": "wrapText",
+      "input": {
+        "text": "trailing newlines\n\n\n",
+        "maxEm": 20,
+        "measure": "courierPrime"
+      },
+      "expected": ["trailing newlines"]
+    },
+    {
+      "name": "wrapText \"\\n\\n\" @10",
+      "fn": "wrapText",
+      "input": {
+        "text": "\n\n",
+        "maxEm": 10,
+        "measure": "courierPrime"
+      },
+      "expected": [""]
+    },
+    {
+      "name": "wrapText \"\" @10",
+      "fn": "wrapText",
+      "input": {
+        "text": "",
+        "maxEm": 10,
+        "measure": "courierPrime"
+      },
+      "expected": [""]
+    },
+    {
+      "name": "wrapText \"supercalifragilisticexpi\" @6",
+      "fn": "wrapText",
+      "input": {
+        "text": "supercalifragilisticexpialidocious word",
+        "maxEm": 6,
+        "measure": "courierPrime"
+      },
+      "expected": ["supercalif", "ragilistic", "expialidoc", "ious word"]
+    },
+    {
+      "name": "wrapText \"x 😀😀😀😀😀😀\" @2.5",
+      "fn": "wrapText",
+      "input": {
+        "text": "x 😀😀😀😀😀😀",
+        "maxEm": 2.5,
+        "measure": "courierPrime"
+      },
+      "expected": ["x", "😀😀😀😀", "😀😀"]
+    },
+    {
+      "name": "wrapText \"日本語のテキストは空白がありません\" @5",
+      "fn": "wrapText",
+      "input": {
+        "text": "日本語のテキストは空白がありません",
+        "maxEm": 5,
+        "measure": "courierPrime"
+      },
+      "expected": ["日本語のテキスト", "は空白がありませ", "ん"]
+    },
+    {
+      "name": "wrapText \"We drove out before dawn\" @20",
+      "fn": "wrapText",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.",
+        "maxEm": 20,
+        "measure": "courierPrime"
+      },
+      "expected": ["We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed."]
+    },
+    {
+      "name": "layoutAt caption mini a4",
+      "fn": "layoutAt",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody",
+        "box": {
+          "x": 7.016625000000001,
+          "y": 52.5,
+          "w": 60.21675,
+          "h": 45.483374999999995
+        },
+        "sizePt": 9.28125,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody"],
+        "sizePt": 9.28125,
+        "sizeMm": 3.2742187499999997,
+        "lineMm": 4.4201953125,
+        "heightMm": 22.100976562499998,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt back mini a4",
+      "fn": "layoutAt",
+      "input": {
+        "text": "Printed at home, folded by hand.",
+        "box": {
+          "x": 7.016625000000001,
+          "y": 65.1,
+          "w": 60.21675,
+          "h": 31.48005
+        },
+        "sizePt": 7.425,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["Printed at home, folded by hand."],
+        "sizePt": 7.425,
+        "sizeMm": 2.619375,
+        "lineMm": 3.53615625,
+        "heightMm": 3.53615625,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full 600 chars mini a4",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 7.016625000000001,
+          "y": 7.016625000000001,
+          "w": 60.21675,
+          "h": 90.96674999999999
+        },
+        "minPt": 7.425,
+        "maxPt": 12.375,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word"],
+        "sizePt": 9.5,
+        "sizeMm": 3.3513888888888888,
+        "lineMm": 4.524375,
+        "heightMm": 90.4875,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full lorem x3 mini a4",
+      "fn": "fitText",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\n\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.",
+        "box": {
+          "x": 7.016625000000001,
+          "y": 7.016625000000001,
+          "w": 60.21675,
+          "h": 90.96674999999999
+        },
+        "minPt": 7.425,
+        "maxPt": 12.375,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed.", "", "We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed.", "We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed."],
+        "sizePt": 8.5,
+        "sizeMm": 2.998611111111111,
+        "lineMm": 4.048125,
+        "heightMm": 89.05874999999999,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full overflow mini a4",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 7.016625000000001,
+          "y": 7.016625000000001,
+          "w": 60.21675,
+          "h": 90.96674999999999
+        },
+        "minPt": 7.425,
+        "maxPt": 12.375,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word"],
+        "sizePt": 7.425,
+        "sizeMm": 2.619375,
+        "lineMm": 3.53615625,
+        "heightMm": 183.880125,
+        "fits": false
+      }
+    },
+    {
+      "name": "fitText title \"Summer\" mini a4",
+      "fn": "fitText",
+      "input": {
+        "text": "Summer",
+        "box": {
+          "x": 5.197500000000001,
+          "y": 80.29875,
+          "w": 63.855,
+          "h": 19.503749999999997
+        },
+        "minPt": 9,
+        "maxPt": 18.5625,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["Summer"],
+        "sizePt": 18.5625,
+        "sizeMm": 6.5484374999999995,
+        "lineMm": 7.33425,
+        "heightMm": 7.33425,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText title \"A Very Long Road Trip Through Three Countries\" mini a4",
+      "fn": "fitText",
+      "input": {
+        "text": "A Very Long Road Trip Through Three Countries",
+        "box": {
+          "x": 5.197500000000001,
+          "y": 80.29875,
+          "w": 63.855,
+          "h": 19.503749999999997
+        },
+        "minPt": 9,
+        "maxPt": 18.5625,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["A Very Long Road", "Trip Through Three", "Countries"],
+        "sizePt": 16.25,
+        "sizeMm": 5.732638888888888,
+        "lineMm": 6.420555555555556,
+        "heightMm": 19.261666666666667,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt caption mini letter",
+      "fn": "layoutAt",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody",
+        "box": {
+          "x": 6.600825,
+          "y": 53.975,
+          "w": 56.64834999999999,
+          "h": 47.374175
+        },
+        "sizePt": 8.73125,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody"],
+        "sizePt": 8.73125,
+        "sizeMm": 3.080190972222222,
+        "lineMm": 4.1582578125,
+        "heightMm": 20.7912890625,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt back mini letter",
+      "fn": "layoutAt",
+      "input": {
+        "text": "Printed at home, folded by hand.",
+        "box": {
+          "x": 6.600825,
+          "y": 66.929,
+          "w": 56.64834999999999,
+          "h": 33.10001
+        },
+        "sizePt": 7,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["Printed at home, folded by hand."],
+        "sizePt": 7,
+        "sizeMm": 2.469444444444444,
+        "lineMm": 3.3337499999999998,
+        "heightMm": 3.3337499999999998,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full 600 chars mini letter",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 6.600825,
+          "y": 6.600825,
+          "w": 56.64834999999999,
+          "h": 94.74835
+        },
+        "minPt": 7,
+        "maxPt": 11.641666666666666,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word"],
+        "sizePt": 9,
+        "sizeMm": 3.175,
+        "lineMm": 4.28625,
+        "heightMm": 85.725,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full lorem x3 mini letter",
+      "fn": "fitText",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\n\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.",
+        "box": {
+          "x": 6.600825,
+          "y": 6.600825,
+          "w": 56.64834999999999,
+          "h": 94.74835
+        },
+        "minPt": 7,
+        "maxPt": 11.641666666666666,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed.", "", "We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed.", "We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed."],
+        "sizePt": 8.75,
+        "sizeMm": 3.0868055555555554,
+        "lineMm": 4.1671875,
+        "heightMm": 91.678125,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full overflow mini letter",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 6.600825,
+          "y": 6.600825,
+          "w": 56.64834999999999,
+          "h": 94.74835
+        },
+        "minPt": 7,
+        "maxPt": 11.641666666666666,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word"],
+        "sizePt": 7,
+        "sizeMm": 2.469444444444444,
+        "lineMm": 3.3337499999999998,
+        "heightMm": 173.355,
+        "fits": false
+      }
+    },
+    {
+      "name": "fitText title \"Summer\" mini letter",
+      "fn": "fitText",
+      "input": {
+        "text": "Summer",
+        "box": {
+          "x": 4.8895,
+          "y": 82.32775,
+          "w": 60.071,
+          "h": 20.73275000000001
+        },
+        "minPt": 9,
+        "maxPt": 17.4625,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["Summer"],
+        "sizePt": 17.4625,
+        "sizeMm": 6.160381944444444,
+        "lineMm": 6.899627777777778,
+        "heightMm": 6.899627777777778,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText title \"A Very Long Road Trip Through Three Countries\" mini letter",
+      "fn": "fitText",
+      "input": {
+        "text": "A Very Long Road Trip Through Three Countries",
+        "box": {
+          "x": 4.8895,
+          "y": 82.32775,
+          "w": 60.071,
+          "h": 20.73275000000001
+        },
+        "minPt": 9,
+        "maxPt": 17.4625,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["A Very Long Road", "Trip Through", "Three Countries"],
+        "sizePt": 17.4625,
+        "sizeMm": 6.160381944444444,
+        "lineMm": 6.899627777777778,
+        "heightMm": 20.698883333333335,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt caption mini a3",
+      "fn": "layoutAt",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody",
+        "box": {
+          "x": 9.922500000000001,
+          "y": 74.25,
+          "w": 85.155,
+          "h": 64.3275
+        },
+        "sizePt": 13.125,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody"],
+        "sizePt": 13.125,
+        "sizeMm": 4.630208333333333,
+        "lineMm": 6.25078125,
+        "heightMm": 31.25390625,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt back mini a3",
+      "fn": "layoutAt",
+      "input": {
+        "text": "Printed at home, folded by hand.",
+        "box": {
+          "x": 9.922500000000001,
+          "y": 92.07,
+          "w": 85.155,
+          "h": 44.522999999999996
+        },
+        "sizePt": 10.5,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["Printed at home, folded by hand."],
+        "sizePt": 10.5,
+        "sizeMm": 3.704166666666666,
+        "lineMm": 5.000624999999999,
+        "heightMm": 5.000624999999999,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full 600 chars mini a3",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 9.922500000000001,
+          "y": 9.922500000000001,
+          "w": 85.155,
+          "h": 128.655
+        },
+        "minPt": 10.5,
+        "maxPt": 17.5,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word"],
+        "sizePt": 13.5,
+        "sizeMm": 4.762499999999999,
+        "lineMm": 6.429374999999999,
+        "heightMm": 128.58749999999998,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full lorem x3 mini a3",
+      "fn": "fitText",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\n\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.",
+        "box": {
+          "x": 9.922500000000001,
+          "y": 9.922500000000001,
+          "w": 85.155,
+          "h": 128.655
+        },
+        "minPt": 10.5,
+        "maxPt": 17.5,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["We drove out before dawn with a", "thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed.", "", "We drove out before dawn with a", "thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed.", "We drove out before dawn with a", "thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed."],
+        "sizePt": 12.25,
+        "sizeMm": 4.321527777777777,
+        "lineMm": 5.834062499999999,
+        "heightMm": 128.34937499999998,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full overflow mini a3",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 9.922500000000001,
+          "y": 9.922500000000001,
+          "w": 85.155,
+          "h": 128.655
+        },
+        "minPt": 10.5,
+        "maxPt": 17.5,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word"],
+        "sizePt": 10.5,
+        "sizeMm": 3.704166666666666,
+        "lineMm": 5.000624999999999,
+        "heightMm": 260.03249999999997,
+        "fits": false
+      }
+    },
+    {
+      "name": "fitText title \"Summer\" mini a3",
+      "fn": "fitText",
+      "input": {
+        "text": "Summer",
+        "box": {
+          "x": 7.3500000000000005,
+          "y": 113.565,
+          "w": 90.3,
+          "h": 27.585000000000008
+        },
+        "minPt": 9,
+        "maxPt": 26.25,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["Summer"],
+        "sizePt": 26.25,
+        "sizeMm": 9.260416666666666,
+        "lineMm": 10.371666666666666,
+        "heightMm": 10.371666666666666,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText title \"A Very Long Road Trip Through Three Countries\" mini a3",
+      "fn": "fitText",
+      "input": {
+        "text": "A Very Long Road Trip Through Three Countries",
+        "box": {
+          "x": 7.3500000000000005,
+          "y": 113.565,
+          "w": 90.3,
+          "h": 27.585000000000008
+        },
+        "minPt": 9,
+        "maxPt": 26.25,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["A Very Long Road", "Trip Through Three", "Countries"],
+        "sizePt": 23.25,
+        "sizeMm": 8.202083333333333,
+        "lineMm": 9.186333333333334,
+        "heightMm": 27.559,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt caption mini a5",
+      "fn": "layoutAt",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody",
+        "box": {
+          "x": 5.4,
+          "y": 37,
+          "w": 41.7,
+          "h": 31.6
+        },
+        "sizePt": 8,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["We drove out before dawn", "with a thermos and the", "radio on. By noon the", "road was dust and the", "map was wrong, so we", "stopped asking it.", "Somebody"],
+        "sizePt": 8,
+        "sizeMm": 2.822222222222222,
+        "lineMm": 3.81,
+        "heightMm": 26.67,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt back mini a5",
+      "fn": "layoutAt",
+      "input": {
+        "text": "Printed at home, folded by hand.",
+        "box": {
+          "x": 5.4,
+          "y": 45.88,
+          "w": 41.7,
+          "h": 21.64
+        },
+        "sizePt": 7,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["Printed at home, folded by", "hand."],
+        "sizePt": 7,
+        "sizeMm": 2.469444444444444,
+        "lineMm": 3.3337499999999998,
+        "heightMm": 6.6674999999999995,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full 600 chars mini a5",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 5.4,
+          "y": 5.4,
+          "w": 41.7,
+          "h": 63.2
+        },
+        "minPt": 7,
+        "maxPt": 10,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word"],
+        "sizePt": 7,
+        "sizeMm": 2.469444444444444,
+        "lineMm": 3.3337499999999998,
+        "heightMm": 80.00999999999999,
+        "fits": false
+      }
+    },
+    {
+      "name": "fitText full lorem x3 mini a5",
+      "fn": "fitText",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\n\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.",
+        "box": {
+          "x": 5.4,
+          "y": 5.4,
+          "w": 41.7,
+          "h": 63.2
+        },
+        "minPt": 7,
+        "maxPt": 10,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["We drove out before dawn", "with a thermos and the radio", "on. By noon the road was", "dust and the map was wrong,", "so we stopped asking it.", "Somebody found a lake.", "Somebody else found the cake", "we forgot we packed.", "", "We drove out before dawn", "with a thermos and the radio", "on. By noon the road was", "dust and the map was wrong,", "so we stopped asking it.", "Somebody found a lake.", "Somebody else found the cake", "we forgot we packed.", "We drove out before dawn", "with a thermos and the radio", "on. By noon the road was", "dust and the map was wrong,", "so we stopped asking it.", "Somebody found a lake.", "Somebody else found the cake", "we forgot we packed."],
+        "sizePt": 7,
+        "sizeMm": 2.469444444444444,
+        "lineMm": 3.3337499999999998,
+        "heightMm": 83.34375,
+        "fits": false
+      }
+    },
+    {
+      "name": "fitText full overflow mini a5",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 5.4,
+          "y": 5.4,
+          "w": 41.7,
+          "h": 63.2
+        },
+        "minPt": 7,
+        "maxPt": 10,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word", "word word word word word"],
+        "sizePt": 7,
+        "sizeMm": 2.469444444444444,
+        "lineMm": 3.3337499999999998,
+        "heightMm": 240.02999999999997,
+        "fits": false
+      }
+    },
+    {
+      "name": "fitText title \"Summer\" mini a5",
+      "fn": "fitText",
+      "input": {
+        "text": "Summer",
+        "box": {
+          "x": 4,
+          "y": 56.76,
+          "w": 44.5,
+          "h": 13.240000000000002
+        },
+        "minPt": 9,
+        "maxPt": 13.125,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["Summer"],
+        "sizePt": 13.125,
+        "sizeMm": 4.630208333333333,
+        "lineMm": 5.185833333333333,
+        "heightMm": 5.185833333333333,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText title \"A Very Long Road Trip Through Three Countries\" mini a5",
+      "fn": "fitText",
+      "input": {
+        "text": "A Very Long Road Trip Through Three Countries",
+        "box": {
+          "x": 4,
+          "y": 56.76,
+          "w": 44.5,
+          "h": 13.240000000000002
+        },
+        "minPt": 9,
+        "maxPt": 13.125,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["A Very Long Road", "Trip Through Three", "Countries"],
+        "sizePt": 11,
+        "sizeMm": 3.880555555555555,
+        "lineMm": 4.346222222222222,
+        "heightMm": 13.038666666666666,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt caption booklet a4",
+      "fn": "layoutAt",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody",
+        "box": {
+          "x": 13.5,
+          "y": 105,
+          "w": 121.5,
+          "h": 91.5
+        },
+        "sizePt": 14,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["We drove out before dawn with a thermos", "and the radio on. By noon the road was", "dust and the map was wrong, so we stopped", "asking it. Somebody"],
+        "sizePt": 14,
+        "sizeMm": 4.938888888888888,
+        "lineMm": 6.6674999999999995,
+        "heightMm": 26.669999999999998,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt back booklet a4",
+      "fn": "layoutAt",
+      "input": {
+        "text": "Printed at home, folded by hand.",
+        "box": {
+          "x": 13.5,
+          "y": 130.2,
+          "w": 121.5,
+          "h": 63.599999999999994
+        },
+        "sizePt": 11,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["Printed at home, folded by hand."],
+        "sizePt": 11,
+        "sizeMm": 3.880555555555555,
+        "lineMm": 5.23875,
+        "heightMm": 5.23875,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full 600 chars booklet a4",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 13.5,
+          "y": 13.5,
+          "w": 121.5,
+          "h": 183
+        },
+        "minPt": 11,
+        "maxPt": 22,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word"],
+        "sizePt": 19,
+        "sizeMm": 6.7027777777777775,
+        "lineMm": 9.04875,
+        "heightMm": 180.975,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full lorem x3 booklet a4",
+      "fn": "fitText",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\n\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.",
+        "box": {
+          "x": 13.5,
+          "y": 13.5,
+          "w": 121.5,
+          "h": 183
+        },
+        "minPt": 11,
+        "maxPt": 22,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed.", "", "We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed.", "We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed."],
+        "sizePt": 17.25,
+        "sizeMm": 6.085416666666666,
+        "lineMm": 8.2153125,
+        "heightMm": 180.736875,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full overflow booklet a4",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 13.5,
+          "y": 13.5,
+          "w": 121.5,
+          "h": 183
+        },
+        "minPt": 11,
+        "maxPt": 22,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word", "word word word word word word word word word word"],
+        "sizePt": 11,
+        "sizeMm": 3.880555555555555,
+        "lineMm": 5.23875,
+        "heightMm": 188.59499999999997,
+        "fits": false
+      }
+    },
+    {
+      "name": "fitText title \"Summer\" booklet a4",
+      "fn": "fitText",
+      "input": {
+        "text": "Summer",
+        "box": {
+          "x": 10,
+          "y": 160.4,
+          "w": 128.5,
+          "h": 39.599999999999994
+        },
+        "minPt": 9,
+        "maxPt": 36,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["Summer"],
+        "sizePt": 36,
+        "sizeMm": 12.7,
+        "lineMm": 14.224,
+        "heightMm": 14.224,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText title \"A Very Long Road Trip Through Three Countries\" booklet a4",
+      "fn": "fitText",
+      "input": {
+        "text": "A Very Long Road Trip Through Three Countries",
+        "box": {
+          "x": 10,
+          "y": 160.4,
+          "w": 128.5,
+          "h": 39.599999999999994
+        },
+        "minPt": 9,
+        "maxPt": 36,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["A Very Long Road", "Trip Through Three", "Countries"],
+        "sizePt": 33.25,
+        "sizeMm": 11.72986111111111,
+        "lineMm": 13.137444444444444,
+        "heightMm": 39.412333333333336,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt caption booklet letter",
+      "fn": "layoutAt",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody",
+        "box": {
+          "x": 13.20165,
+          "y": 107.95,
+          "w": 113.29669999999999,
+          "h": 94.74835
+        },
+        "sizePt": 14,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["We drove out before dawn with a", "thermos and the radio on. By noon the", "road was dust and the map was wrong,", "so we stopped asking it. Somebody"],
+        "sizePt": 14,
+        "sizeMm": 4.938888888888888,
+        "lineMm": 6.6674999999999995,
+        "heightMm": 26.669999999999998,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt back booklet letter",
+      "fn": "layoutAt",
+      "input": {
+        "text": "Printed at home, folded by hand.",
+        "box": {
+          "x": 13.20165,
+          "y": 133.858,
+          "w": 113.29669999999999,
+          "h": 66.20002
+        },
+        "sizePt": 11,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["Printed at home, folded by hand."],
+        "sizePt": 11,
+        "sizeMm": 3.880555555555555,
+        "lineMm": 5.23875,
+        "heightMm": 5.23875,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full 600 chars booklet letter",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 13.20165,
+          "y": 13.20165,
+          "w": 113.29669999999999,
+          "h": 189.4967
+        },
+        "minPt": 11,
+        "maxPt": 22,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word"],
+        "sizePt": 18.25,
+        "sizeMm": 6.438194444444444,
+        "lineMm": 8.6915625,
+        "heightMm": 173.83125,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full lorem x3 booklet letter",
+      "fn": "fitText",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\n\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.",
+        "box": {
+          "x": 13.20165,
+          "y": 13.20165,
+          "w": 113.29669999999999,
+          "h": 189.4967
+        },
+        "minPt": 11,
+        "maxPt": 22,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed.", "", "We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed.", "We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed."],
+        "sizePt": 17.75,
+        "sizeMm": 6.261805555555555,
+        "lineMm": 8.4534375,
+        "heightMm": 185.97562499999998,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full overflow booklet letter",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 13.20165,
+          "y": 13.20165,
+          "w": 113.29669999999999,
+          "h": 189.4967
+        },
+        "minPt": 11,
+        "maxPt": 22,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word", "word word word word word word word word word"],
+        "sizePt": 11,
+        "sizeMm": 3.880555555555555,
+        "lineMm": 5.23875,
+        "heightMm": 209.54999999999998,
+        "fits": false
+      }
+    },
+    {
+      "name": "fitText title \"Summer\" booklet letter",
+      "fn": "fitText",
+      "input": {
+        "text": "Summer",
+        "box": {
+          "x": 9.779,
+          "y": 164.6555,
+          "w": 120.142,
+          "h": 41.46550000000002
+        },
+        "minPt": 9,
+        "maxPt": 34.925,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["Summer"],
+        "sizePt": 34.925,
+        "sizeMm": 12.320763888888887,
+        "lineMm": 13.799255555555556,
+        "heightMm": 13.799255555555556,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText title \"A Very Long Road Trip Through Three Countries\" booklet letter",
+      "fn": "fitText",
+      "input": {
+        "text": "A Very Long Road Trip Through Three Countries",
+        "box": {
+          "x": 9.779,
+          "y": 164.6555,
+          "w": 120.142,
+          "h": 41.46550000000002
+        },
+        "minPt": 9,
+        "maxPt": 34.925,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["A Very Long Road", "Trip Through", "Three Countries"],
+        "sizePt": 34.925,
+        "sizeMm": 12.320763888888887,
+        "lineMm": 13.799255555555556,
+        "heightMm": 41.39776666666667,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt caption booklet a3",
+      "fn": "layoutAt",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody",
+        "box": {
+          "x": 13.5,
+          "y": 148.5,
+          "w": 183,
+          "h": 135
+        },
+        "sizePt": 14,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["We drove out before dawn with a thermos and the radio on. By", "noon the road was dust and the map was wrong, so we stopped", "asking it. Somebody"],
+        "sizePt": 14,
+        "sizeMm": 4.938888888888888,
+        "lineMm": 6.6674999999999995,
+        "heightMm": 20.002499999999998,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt back booklet a3",
+      "fn": "layoutAt",
+      "input": {
+        "text": "Printed at home, folded by hand.",
+        "box": {
+          "x": 13.5,
+          "y": 184.14,
+          "w": 183,
+          "h": 96.66
+        },
+        "sizePt": 11,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["Printed at home, folded by hand."],
+        "sizePt": 11,
+        "sizeMm": 3.880555555555555,
+        "lineMm": 5.23875,
+        "heightMm": 5.23875,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full 600 chars booklet a3",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 13.5,
+          "y": 13.5,
+          "w": 183,
+          "h": 270
+        },
+        "minPt": 11,
+        "maxPt": 22,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word"],
+        "sizePt": 22,
+        "sizeMm": 7.76111111111111,
+        "lineMm": 10.4775,
+        "heightMm": 157.1625,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full lorem x3 booklet a3",
+      "fn": "fitText",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\n\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.",
+        "box": {
+          "x": 13.5,
+          "y": 13.5,
+          "w": 183,
+          "h": 270
+        },
+        "minPt": 11,
+        "maxPt": 22,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["We drove out before dawn with a thermos", "and the radio on. By noon the road was", "dust and the map was wrong, so we", "stopped asking it. Somebody found a", "lake. Somebody else found the cake we", "forgot we packed.", "", "We drove out before dawn with a thermos", "and the radio on. By noon the road was", "dust and the map was wrong, so we", "stopped asking it. Somebody found a", "lake. Somebody else found the cake we", "forgot we packed.", "We drove out before dawn with a thermos", "and the radio on. By noon the road was", "dust and the map was wrong, so we", "stopped asking it. Somebody found a", "lake. Somebody else found the cake we", "forgot we packed."],
+        "sizePt": 22,
+        "sizeMm": 7.76111111111111,
+        "lineMm": 10.4775,
+        "heightMm": 199.0725,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full overflow booklet a3",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 13.5,
+          "y": 13.5,
+          "w": 183,
+          "h": 270
+        },
+        "minPt": 11,
+        "maxPt": 22,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word"],
+        "sizePt": 16,
+        "sizeMm": 5.644444444444444,
+        "lineMm": 7.62,
+        "heightMm": 251.46,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText title \"Summer\" booklet a3",
+      "fn": "fitText",
+      "input": {
+        "text": "Summer",
+        "box": {
+          "x": 10,
+          "y": 224.78,
+          "w": 190,
+          "h": 62.22
+        },
+        "minPt": 9,
+        "maxPt": 36,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["Summer"],
+        "sizePt": 36,
+        "sizeMm": 12.7,
+        "lineMm": 14.224,
+        "heightMm": 14.224,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText title \"A Very Long Road Trip Through Three Countries\" booklet a3",
+      "fn": "fitText",
+      "input": {
+        "text": "A Very Long Road Trip Through Three Countries",
+        "box": {
+          "x": 10,
+          "y": 224.78,
+          "w": 190,
+          "h": 62.22
+        },
+        "minPt": 9,
+        "maxPt": 36,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["A Very Long Road Trip", "Through Three Countries"],
+        "sizePt": 36,
+        "sizeMm": 12.7,
+        "lineMm": 14.224,
+        "heightMm": 28.448,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt caption booklet a5",
+      "fn": "layoutAt",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody",
+        "box": {
+          "x": 9.922500000000001,
+          "y": 74,
+          "w": 85.155,
+          "h": 64.0775
+        },
+        "sizePt": 13.125,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody"],
+        "sizePt": 13.125,
+        "sizeMm": 4.630208333333333,
+        "lineMm": 6.25078125,
+        "heightMm": 31.25390625,
+        "fits": true
+      }
+    },
+    {
+      "name": "layoutAt back booklet a5",
+      "fn": "layoutAt",
+      "input": {
+        "text": "Printed at home, folded by hand.",
+        "box": {
+          "x": 9.922500000000001,
+          "y": 91.76,
+          "w": 85.155,
+          "h": 44.333
+        },
+        "sizePt": 10.5,
+        "lineHeight": 1.35,
+        "measure": "courierPrime"
+      },
+      "expected": {
+        "lines": ["Printed at home, folded by hand."],
+        "sizePt": 10.5,
+        "sizeMm": 3.704166666666666,
+        "lineMm": 5.000624999999999,
+        "heightMm": 5.000624999999999,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full 600 chars booklet a5",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 9.922500000000001,
+          "y": 9.922500000000001,
+          "w": 85.155,
+          "h": 128.155
+        },
+        "minPt": 10.5,
+        "maxPt": 17.5,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word"],
+        "sizePt": 13.25,
+        "sizeMm": 4.674305555555555,
+        "lineMm": 6.310312499999999,
+        "heightMm": 126.20624999999998,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full lorem x3 booklet a5",
+      "fn": "fitText",
+      "input": {
+        "text": "We drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\n\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.\nWe drove out before dawn with a thermos and the radio on. By noon the road was dust and the map was wrong, so we stopped asking it. Somebody found a lake. Somebody else found the cake we forgot we packed.",
+        "box": {
+          "x": 9.922500000000001,
+          "y": 9.922500000000001,
+          "w": 85.155,
+          "h": 128.155
+        },
+        "minPt": 10.5,
+        "maxPt": 17.5,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed.", "", "We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed.", "We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed."],
+        "sizePt": 12,
+        "sizeMm": 4.2333333333333325,
+        "lineMm": 5.714999999999999,
+        "heightMm": 125.72999999999998,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText full overflow booklet a5",
+      "fn": "fitText",
+      "input": {
+        "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+        "box": {
+          "x": 9.922500000000001,
+          "y": 9.922500000000001,
+          "w": 85.155,
+          "h": 128.155
+        },
+        "minPt": 10.5,
+        "maxPt": 17.5,
+        "lineHeight": 1.35,
+        "measure": "courierPrime",
+        "maxLines": null
+      },
+      "expected": {
+        "lines": ["word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word"],
+        "sizePt": 10.5,
+        "sizeMm": 3.704166666666666,
+        "lineMm": 5.000624999999999,
+        "heightMm": 260.03249999999997,
+        "fits": false
+      }
+    },
+    {
+      "name": "fitText title \"Summer\" booklet a5",
+      "fn": "fitText",
+      "input": {
+        "text": "Summer",
+        "box": {
+          "x": 7.3500000000000005,
+          "y": 113.195,
+          "w": 90.3,
+          "h": 27.455000000000013
+        },
+        "minPt": 9,
+        "maxPt": 26.25,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["Summer"],
+        "sizePt": 26.25,
+        "sizeMm": 9.260416666666666,
+        "lineMm": 10.371666666666666,
+        "heightMm": 10.371666666666666,
+        "fits": true
+      }
+    },
+    {
+      "name": "fitText title \"A Very Long Road Trip Through Three Countries\" booklet a5",
+      "fn": "fitText",
+      "input": {
+        "text": "A Very Long Road Trip Through Three Countries",
+        "box": {
+          "x": 7.3500000000000005,
+          "y": 113.195,
+          "w": 90.3,
+          "h": 27.455000000000013
+        },
+        "minPt": 9,
+        "maxPt": 26.25,
+        "lineHeight": 1.12,
+        "measure": "courierPrime",
+        "maxLines": 3
+      },
+      "expected": {
+        "lines": ["A Very Long Road", "Trip Through Three", "Countries"],
+        "sizePt": 23,
+        "sizeMm": 8.113888888888889,
+        "lineMm": 9.087555555555557,
+        "heightMm": 27.26266666666667,
+        "fits": true
+      }
+    }
+  ]
+}

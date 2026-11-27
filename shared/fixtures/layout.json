@@ -1,0 +1,1418 @@
+{
+  "schemaVersion": 1,
+  "module": "layout",
+  "description": "Safe margins, page boxes per role and page size, font sizes.",
+  "generatedBy": "web/scripts/fixtures.ts",
+  "cases": [
+    {
+      "name": "MM_PER_PT",
+      "fn": "constant",
+      "input": {
+        "name": "MM_PER_PT"
+      },
+      "expected": 0.35277777777777775
+    },
+    {
+      "name": "PT_PER_MM",
+      "fn": "constant",
+      "input": {
+        "name": "PT_PER_MM"
+      },
+      "expected": 2.834645669291339
+    },
+    {
+      "name": "pageMargin 30",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 30
+      },
+      "expected": 4
+    },
+    {
+      "name": "captionSizePt 30",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 30
+      },
+      "expected": 8
+    },
+    {
+      "name": "fullTextRangePt 30",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 30
+      },
+      "expected": {
+        "max": 10,
+        "min": 7
+      }
+    },
+    {
+      "name": "titleRangePt 30",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 30
+      },
+      "expected": {
+        "max": 7.5,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 30",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 30
+      },
+      "expected": 7
+    },
+    {
+      "name": "pageMargin 50",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 50
+      },
+      "expected": 4
+    },
+    {
+      "name": "captionSizePt 50",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 50
+      },
+      "expected": 8
+    },
+    {
+      "name": "fullTextRangePt 50",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 50
+      },
+      "expected": {
+        "max": 10,
+        "min": 7
+      }
+    },
+    {
+      "name": "titleRangePt 50",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 50
+      },
+      "expected": {
+        "max": 12.5,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 50",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 50
+      },
+      "expected": 7
+    },
+    {
+      "name": "pageMargin 57",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 57
+      },
+      "expected": 4
+    },
+    {
+      "name": "captionSizePt 57",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 57
+      },
+      "expected": 8
+    },
+    {
+      "name": "fullTextRangePt 57",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 57
+      },
+      "expected": {
+        "max": 10,
+        "min": 7
+      }
+    },
+    {
+      "name": "titleRangePt 57",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 57
+      },
+      "expected": {
+        "max": 14.25,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 57",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 57
+      },
+      "expected": 7
+    },
+    {
+      "name": "pageMargin 58",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 58
+      },
+      "expected": 4.0600000000000005
+    },
+    {
+      "name": "captionSizePt 58",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 58
+      },
+      "expected": 8
+    },
+    {
+      "name": "fullTextRangePt 58",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 58
+      },
+      "expected": {
+        "max": 10,
+        "min": 7
+      }
+    },
+    {
+      "name": "titleRangePt 58",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 58
+      },
+      "expected": {
+        "max": 14.5,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 58",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 58
+      },
+      "expected": 7
+    },
+    {
+      "name": "pageMargin 100",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 100
+      },
+      "expected": 7.000000000000001
+    },
+    {
+      "name": "captionSizePt 100",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 100
+      },
+      "expected": 12.5
+    },
+    {
+      "name": "fullTextRangePt 100",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 100
+      },
+      "expected": {
+        "max": 16.666666666666668,
+        "min": 10
+      }
+    },
+    {
+      "name": "titleRangePt 100",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 100
+      },
+      "expected": {
+        "max": 25,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 100",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 100
+      },
+      "expected": 10
+    },
+    {
+      "name": "pageMargin 142",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 142
+      },
+      "expected": 9.940000000000001
+    },
+    {
+      "name": "captionSizePt 142",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 142
+      },
+      "expected": 14
+    },
+    {
+      "name": "fullTextRangePt 142",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 142
+      },
+      "expected": {
+        "max": 22,
+        "min": 11
+      }
+    },
+    {
+      "name": "titleRangePt 142",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 142
+      },
+      "expected": {
+        "max": 35.5,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 142",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 142
+      },
+      "expected": 11
+    },
+    {
+      "name": "pageMargin 143",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 143
+      },
+      "expected": 10
+    },
+    {
+      "name": "captionSizePt 143",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 143
+      },
+      "expected": 14
+    },
+    {
+      "name": "fullTextRangePt 143",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 143
+      },
+      "expected": {
+        "max": 22,
+        "min": 11
+      }
+    },
+    {
+      "name": "titleRangePt 143",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 143
+      },
+      "expected": {
+        "max": 35.75,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 143",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 143
+      },
+      "expected": 11
+    },
+    {
+      "name": "pageMargin 250",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 250
+      },
+      "expected": 10
+    },
+    {
+      "name": "captionSizePt 250",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 250
+      },
+      "expected": 14
+    },
+    {
+      "name": "fullTextRangePt 250",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 250
+      },
+      "expected": {
+        "max": 22,
+        "min": 11
+      }
+    },
+    {
+      "name": "titleRangePt 250",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 250
+      },
+      "expected": {
+        "max": 36,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 250",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 250
+      },
+      "expected": 11
+    },
+    {
+      "name": "pageMargin 74.25",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 74.25
+      },
+      "expected": 5.197500000000001
+    },
+    {
+      "name": "captionSizePt 74.25",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 74.25
+      },
+      "expected": 9.28125
+    },
+    {
+      "name": "fullTextRangePt 74.25",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 74.25
+      },
+      "expected": {
+        "max": 12.375,
+        "min": 7.425
+      }
+    },
+    {
+      "name": "titleRangePt 74.25",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 74.25
+      },
+      "expected": {
+        "max": 18.5625,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 74.25",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 74.25
+      },
+      "expected": 7.425
+    },
+    {
+      "name": "pageMargin 69.85",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 69.85
+      },
+      "expected": 4.8895
+    },
+    {
+      "name": "captionSizePt 69.85",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 69.85
+      },
+      "expected": 8.73125
+    },
+    {
+      "name": "fullTextRangePt 69.85",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 69.85
+      },
+      "expected": {
+        "max": 11.641666666666666,
+        "min": 7
+      }
+    },
+    {
+      "name": "titleRangePt 69.85",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 69.85
+      },
+      "expected": {
+        "max": 17.4625,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 69.85",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 69.85
+      },
+      "expected": 7
+    },
+    {
+      "name": "pageMargin 105",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 105
+      },
+      "expected": 7.3500000000000005
+    },
+    {
+      "name": "captionSizePt 105",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 105
+      },
+      "expected": 13.125
+    },
+    {
+      "name": "fullTextRangePt 105",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 105
+      },
+      "expected": {
+        "max": 17.5,
+        "min": 10.5
+      }
+    },
+    {
+      "name": "titleRangePt 105",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 105
+      },
+      "expected": {
+        "max": 26.25,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 105",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 105
+      },
+      "expected": 10.5
+    },
+    {
+      "name": "pageMargin 52.5",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 52.5
+      },
+      "expected": 4
+    },
+    {
+      "name": "captionSizePt 52.5",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 52.5
+      },
+      "expected": 8
+    },
+    {
+      "name": "fullTextRangePt 52.5",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 52.5
+      },
+      "expected": {
+        "max": 10,
+        "min": 7
+      }
+    },
+    {
+      "name": "titleRangePt 52.5",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 52.5
+      },
+      "expected": {
+        "max": 13.125,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 52.5",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 52.5
+      },
+      "expected": 7
+    },
+    {
+      "name": "pageMargin 148.5",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 148.5
+      },
+      "expected": 10
+    },
+    {
+      "name": "captionSizePt 148.5",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 148.5
+      },
+      "expected": 14
+    },
+    {
+      "name": "fullTextRangePt 148.5",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 148.5
+      },
+      "expected": {
+        "max": 22,
+        "min": 11
+      }
+    },
+    {
+      "name": "titleRangePt 148.5",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 148.5
+      },
+      "expected": {
+        "max": 36,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 148.5",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 148.5
+      },
+      "expected": 11
+    },
+    {
+      "name": "pageMargin 139.7",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 139.7
+      },
+      "expected": 9.779
+    },
+    {
+      "name": "captionSizePt 139.7",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 139.7
+      },
+      "expected": 14
+    },
+    {
+      "name": "fullTextRangePt 139.7",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 139.7
+      },
+      "expected": {
+        "max": 22,
+        "min": 11
+      }
+    },
+    {
+      "name": "titleRangePt 139.7",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 139.7
+      },
+      "expected": {
+        "max": 34.925,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 139.7",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 139.7
+      },
+      "expected": 11
+    },
+    {
+      "name": "pageMargin 210",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 210
+      },
+      "expected": 10
+    },
+    {
+      "name": "captionSizePt 210",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 210
+      },
+      "expected": 14
+    },
+    {
+      "name": "fullTextRangePt 210",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 210
+      },
+      "expected": {
+        "max": 22,
+        "min": 11
+      }
+    },
+    {
+      "name": "titleRangePt 210",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 210
+      },
+      "expected": {
+        "max": 36,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 210",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 210
+      },
+      "expected": 11
+    },
+    {
+      "name": "pageMargin 105",
+      "fn": "pageMargin",
+      "input": {
+        "pageWmm": 105
+      },
+      "expected": 7.3500000000000005
+    },
+    {
+      "name": "captionSizePt 105",
+      "fn": "captionSizePt",
+      "input": {
+        "pageWmm": 105
+      },
+      "expected": 13.125
+    },
+    {
+      "name": "fullTextRangePt 105",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 105
+      },
+      "expected": {
+        "max": 17.5,
+        "min": 10.5
+      }
+    },
+    {
+      "name": "titleRangePt 105",
+      "fn": "titleRangePt",
+      "input": {
+        "pageWmm": 105
+      },
+      "expected": {
+        "max": 26.25,
+        "min": 9
+      }
+    },
+    {
+      "name": "backSizePt 105",
+      "fn": "backSizePt",
+      "input": {
+        "pageWmm": 105
+      },
+      "expected": 10.5
+    },
+    {
+      "name": "pageBoxes cover mini a4",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "cover",
+        "pageWmm": 74.25,
+        "pageHmm": 105
+      },
+      "expected": {
+        "photo": {
+          "x": 5.197500000000001,
+          "y": 5.197500000000001,
+          "w": 63.855,
+          "h": 72.5025
+        },
+        "title": {
+          "x": 5.197500000000001,
+          "y": 80.29875,
+          "w": 63.855,
+          "h": 19.503749999999997
+        }
+      }
+    },
+    {
+      "name": "pageBoxes photo mini a4",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "photo",
+        "pageWmm": 74.25,
+        "pageHmm": 105
+      },
+      "expected": {
+        "photo": {
+          "x": 5.197500000000001,
+          "y": 5.197500000000001,
+          "w": 63.855,
+          "h": 94.605
+        }
+      }
+    },
+    {
+      "name": "pageBoxes text mini a4",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "text",
+        "pageWmm": 74.25,
+        "pageHmm": 105
+      },
+      "expected": {
+        "full": {
+          "x": 7.016625000000001,
+          "y": 7.016625000000001,
+          "w": 60.21675,
+          "h": 90.96674999999999
+        },
+        "caption": {
+          "x": 7.016625000000001,
+          "y": 52.5,
+          "w": 60.21675,
+          "h": 45.483374999999995
+        }
+      }
+    },
+    {
+      "name": "pageBoxes back mini a4",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "back",
+        "pageWmm": 74.25,
+        "pageHmm": 105
+      },
+      "expected": {
+        "back": {
+          "x": 7.016625000000001,
+          "y": 65.1,
+          "w": 60.21675,
+          "h": 31.48005
+        }
+      }
+    },
+    {
+      "name": "pageBoxes cover mini letter",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "cover",
+        "pageWmm": 69.85,
+        "pageHmm": 107.95
+      },
+      "expected": {
+        "photo": {
+          "x": 4.8895,
+          "y": 4.8895,
+          "w": 60.071,
+          "h": 74.9935
+        },
+        "title": {
+          "x": 4.8895,
+          "y": 82.32775,
+          "w": 60.071,
+          "h": 20.73275000000001
+        }
+      }
+    },
+    {
+      "name": "pageBoxes photo mini letter",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "photo",
+        "pageWmm": 69.85,
+        "pageHmm": 107.95
+      },
+      "expected": {
+        "photo": {
+          "x": 4.8895,
+          "y": 4.8895,
+          "w": 60.071,
+          "h": 98.171
+        }
+      }
+    },
+    {
+      "name": "pageBoxes text mini letter",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "text",
+        "pageWmm": 69.85,
+        "pageHmm": 107.95
+      },
+      "expected": {
+        "full": {
+          "x": 6.600825,
+          "y": 6.600825,
+          "w": 56.64834999999999,
+          "h": 94.74835
+        },
+        "caption": {
+          "x": 6.600825,
+          "y": 53.975,
+          "w": 56.64834999999999,
+          "h": 47.374175
+        }
+      }
+    },
+    {
+      "name": "pageBoxes back mini letter",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "back",
+        "pageWmm": 69.85,
+        "pageHmm": 107.95
+      },
+      "expected": {
+        "back": {
+          "x": 6.600825,
+          "y": 66.929,
+          "w": 56.64834999999999,
+          "h": 33.10001
+        }
+      }
+    },
+    {
+      "name": "pageBoxes cover mini a3",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "cover",
+        "pageWmm": 105,
+        "pageHmm": 148.5
+      },
+      "expected": {
+        "photo": {
+          "x": 7.3500000000000005,
+          "y": 7.3500000000000005,
+          "w": 90.3,
+          "h": 102.54
+        },
+        "title": {
+          "x": 7.3500000000000005,
+          "y": 113.565,
+          "w": 90.3,
+          "h": 27.585000000000008
+        }
+      }
+    },
+    {
+      "name": "pageBoxes photo mini a3",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "photo",
+        "pageWmm": 105,
+        "pageHmm": 148.5
+      },
+      "expected": {
+        "photo": {
+          "x": 7.3500000000000005,
+          "y": 7.3500000000000005,
+          "w": 90.3,
+          "h": 133.8
+        }
+      }
+    },
+    {
+      "name": "pageBoxes text mini a3",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "text",
+        "pageWmm": 105,
+        "pageHmm": 148.5
+      },
+      "expected": {
+        "full": {
+          "x": 9.922500000000001,
+          "y": 9.922500000000001,
+          "w": 85.155,
+          "h": 128.655
+        },
+        "caption": {
+          "x": 9.922500000000001,
+          "y": 74.25,
+          "w": 85.155,
+          "h": 64.3275
+        }
+      }
+    },
+    {
+      "name": "pageBoxes back mini a3",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "back",
+        "pageWmm": 105,
+        "pageHmm": 148.5
+      },
+      "expected": {
+        "back": {
+          "x": 9.922500000000001,
+          "y": 92.07,
+          "w": 85.155,
+          "h": 44.522999999999996
+        }
+      }
+    },
+    {
+      "name": "pageBoxes cover mini a5",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "cover",
+        "pageWmm": 52.5,
+        "pageHmm": 74
+      },
+      "expected": {
+        "photo": {
+          "x": 4,
+          "y": 4,
+          "w": 44.5,
+          "h": 50.76
+        },
+        "title": {
+          "x": 4,
+          "y": 56.76,
+          "w": 44.5,
+          "h": 13.240000000000002
+        }
+      }
+    },
+    {
+      "name": "pageBoxes photo mini a5",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "photo",
+        "pageWmm": 52.5,
+        "pageHmm": 74
+      },
+      "expected": {
+        "photo": {
+          "x": 4,
+          "y": 4,
+          "w": 44.5,
+          "h": 66
+        }
+      }
+    },
+    {
+      "name": "pageBoxes text mini a5",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "text",
+        "pageWmm": 52.5,
+        "pageHmm": 74
+      },
+      "expected": {
+        "full": {
+          "x": 5.4,
+          "y": 5.4,
+          "w": 41.7,
+          "h": 63.2
+        },
+        "caption": {
+          "x": 5.4,
+          "y": 37,
+          "w": 41.7,
+          "h": 31.6
+        }
+      }
+    },
+    {
+      "name": "pageBoxes back mini a5",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "back",
+        "pageWmm": 52.5,
+        "pageHmm": 74
+      },
+      "expected": {
+        "back": {
+          "x": 5.4,
+          "y": 45.88,
+          "w": 41.7,
+          "h": 21.64
+        }
+      }
+    },
+    {
+      "name": "pageBoxes cover booklet a4",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "cover",
+        "pageWmm": 148.5,
+        "pageHmm": 210
+      },
+      "expected": {
+        "photo": {
+          "x": 10,
+          "y": 10,
+          "w": 128.5,
+          "h": 145.4
+        },
+        "title": {
+          "x": 10,
+          "y": 160.4,
+          "w": 128.5,
+          "h": 39.599999999999994
+        }
+      }
+    },
+    {
+      "name": "pageBoxes photo booklet a4",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "photo",
+        "pageWmm": 148.5,
+        "pageHmm": 210
+      },
+      "expected": {
+        "photo": {
+          "x": 10,
+          "y": 10,
+          "w": 128.5,
+          "h": 190
+        }
+      }
+    },
+    {
+      "name": "pageBoxes text booklet a4",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "text",
+        "pageWmm": 148.5,
+        "pageHmm": 210
+      },
+      "expected": {
+        "full": {
+          "x": 13.5,
+          "y": 13.5,
+          "w": 121.5,
+          "h": 183
+        },
+        "caption": {
+          "x": 13.5,
+          "y": 105,
+          "w": 121.5,
+          "h": 91.5
+        }
+      }
+    },
+    {
+      "name": "pageBoxes back booklet a4",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "back",
+        "pageWmm": 148.5,
+        "pageHmm": 210
+      },
+      "expected": {
+        "back": {
+          "x": 13.5,
+          "y": 130.2,
+          "w": 121.5,
+          "h": 63.599999999999994
+        }
+      }
+    },
+    {
+      "name": "pageBoxes cover booklet letter",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "cover",
+        "pageWmm": 139.7,
+        "pageHmm": 215.9
+      },
+      "expected": {
+        "photo": {
+          "x": 9.779,
+          "y": 9.779,
+          "w": 120.142,
+          "h": 149.987
+        },
+        "title": {
+          "x": 9.779,
+          "y": 164.6555,
+          "w": 120.142,
+          "h": 41.46550000000002
+        }
+      }
+    },
+    {
+      "name": "pageBoxes photo booklet letter",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "photo",
+        "pageWmm": 139.7,
+        "pageHmm": 215.9
+      },
+      "expected": {
+        "photo": {
+          "x": 9.779,
+          "y": 9.779,
+          "w": 120.142,
+          "h": 196.342
+        }
+      }
+    },
+    {
+      "name": "pageBoxes text booklet letter",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "text",
+        "pageWmm": 139.7,
+        "pageHmm": 215.9
+      },
+      "expected": {
+        "full": {
+          "x": 13.20165,
+          "y": 13.20165,
+          "w": 113.29669999999999,
+          "h": 189.4967
+        },
+        "caption": {
+          "x": 13.20165,
+          "y": 107.95,
+          "w": 113.29669999999999,
+          "h": 94.74835
+        }
+      }
+    },
+    {
+      "name": "pageBoxes back booklet letter",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "back",
+        "pageWmm": 139.7,
+        "pageHmm": 215.9
+      },
+      "expected": {
+        "back": {
+          "x": 13.20165,
+          "y": 133.858,
+          "w": 113.29669999999999,
+          "h": 66.20002
+        }
+      }
+    },
+    {
+      "name": "pageBoxes cover booklet a3",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "cover",
+        "pageWmm": 210,
+        "pageHmm": 297
+      },
+      "expected": {
+        "photo": {
+          "x": 10,
+          "y": 10,
+          "w": 190,
+          "h": 209.78
+        },
+        "title": {
+          "x": 10,
+          "y": 224.78,
+          "w": 190,
+          "h": 62.22
+        }
+      }
+    },
+    {
+      "name": "pageBoxes photo booklet a3",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "photo",
+        "pageWmm": 210,
+        "pageHmm": 297
+      },
+      "expected": {
+        "photo": {
+          "x": 10,
+          "y": 10,
+          "w": 190,
+          "h": 277
+        }
+      }
+    },
+    {
+      "name": "pageBoxes text booklet a3",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "text",
+        "pageWmm": 210,
+        "pageHmm": 297
+      },
+      "expected": {
+        "full": {
+          "x": 13.5,
+          "y": 13.5,
+          "w": 183,
+          "h": 270
+        },
+        "caption": {
+          "x": 13.5,
+          "y": 148.5,
+          "w": 183,
+          "h": 135
+        }
+      }
+    },
+    {
+      "name": "pageBoxes back booklet a3",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "back",
+        "pageWmm": 210,
+        "pageHmm": 297
+      },
+      "expected": {
+        "back": {
+          "x": 13.5,
+          "y": 184.14,
+          "w": 183,
+          "h": 96.66
+        }
+      }
+    },
+    {
+      "name": "pageBoxes cover booklet a5",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "cover",
+        "pageWmm": 105,
+        "pageHmm": 148
+      },
+      "expected": {
+        "photo": {
+          "x": 7.3500000000000005,
+          "y": 7.3500000000000005,
+          "w": 90.3,
+          "h": 102.17
+        },
+        "title": {
+          "x": 7.3500000000000005,
+          "y": 113.195,
+          "w": 90.3,
+          "h": 27.455000000000013
+        }
+      }
+    },
+    {
+      "name": "pageBoxes photo booklet a5",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "photo",
+        "pageWmm": 105,
+        "pageHmm": 148
+      },
+      "expected": {
+        "photo": {
+          "x": 7.3500000000000005,
+          "y": 7.3500000000000005,
+          "w": 90.3,
+          "h": 133.3
+        }
+      }
+    },
+    {
+      "name": "pageBoxes text booklet a5",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "text",
+        "pageWmm": 105,
+        "pageHmm": 148
+      },
+      "expected": {
+        "full": {
+          "x": 9.922500000000001,
+          "y": 9.922500000000001,
+          "w": 85.155,
+          "h": 128.155
+        },
+        "caption": {
+          "x": 9.922500000000001,
+          "y": 74,
+          "w": 85.155,
+          "h": 64.0775
+        }
+      }
+    },
+    {
+      "name": "pageBoxes back booklet a5",
+      "fn": "pageBoxes",
+      "input": {
+        "role": "back",
+        "pageWmm": 105,
+        "pageHmm": 148
+      },
+      "expected": {
+        "back": {
+          "x": 9.922500000000001,
+          "y": 91.76,
+          "w": 85.155,
+          "h": 44.333
+        }
+      }
+    },
+    {
+      "name": "fitInnerBox",
+      "fn": "fitInnerBox",
+      "input": {
+        "slot": {
+          "x": 3,
+          "y": 4,
+          "w": 60,
+          "h": 90
+        }
+      },
+      "expected": {
+        "x": 6.6,
+        "y": 7.6,
+        "w": 52.8,
+        "h": 82.8
+      }
+    }
+  ]
+}
