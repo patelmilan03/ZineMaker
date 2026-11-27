@@ -52,4 +52,4 @@ final class HomeTitleProvider
   }
 }
 
-String _$homeTitleHash() => r'ce1b47e66ad1aa2fbc47560e344e496c2f2cdb94';
+String _$homeTitleHash() => r'ef3e289405608df99dcbe1e2d8ca9a64e160cc24';

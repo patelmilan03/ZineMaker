@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'domain/app_info.dart';
+import 'domain/core/config.dart';
 import 'ui/home/widgets/home_screen.dart';
 
 void main() {
@@ -14,7 +14,7 @@ class ZineMakerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: appInfo.name,
+      title: app.name,
       home: const HomeScreen(),
     );
   }
