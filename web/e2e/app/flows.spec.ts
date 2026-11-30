@@ -1,0 +1,199 @@
+// M5 acceptance: the web app's main flows at phone and desktop sizes
+// (create, add photo, edit text, undo/redo, reload, preview, export).
+// Run by the 'app-phone' and 'app-desktop' projects in playwright.config.ts.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+
+const repo = fileURLToPath(new URL('../../..', import.meta.url));
+const photo = path.join(repo, 'shared', 'test-images', 'portrait.png');
+
+/** Screens for a visual check against zinemaker-handoff/screens/ (SCREENS_DIR=… to keep them). */
+async function snap(page: Page, info: TestInfo, name: string): Promise<void> {
+  await page.waitForTimeout(400); // let the screen's enter transition finish
+  const file = `${info.project.name}-${name}.png`;
+  const dir = process.env.SCREENS_DIR;
+  const shot = await page.screenshot({ path: dir ? path.join(dir, file) : undefined });
+  await info.attach(file, { body: shot, contentType: 'image/png' });
+}
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  return errors;
+}
+
+async function openHome(page: Page): Promise<void> {
+  await page.goto('/');
+  // First visit seeds three sample zines and centres the middle one.
+  await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 30_000 });
+}
+
+/** Open a spread from the page strip, then select one page on the stage. */
+async function selectPage(page: Page, spread: string, p: number): Promise<void> {
+  await page.getByRole('button', { name: spread, exact: true }).click();
+  await page.locator(`.pg[data-page="${p}"]`).click();
+}
+
+test('create, add a photo, edit text, undo/redo, reload, preview, export', async ({ page }, info) => {
+  const errors = watchErrors(page);
+  await openHome(page);
+  await snap(page, info, '01-home');
+
+  // ---------------------------------------------------------------- new zine
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await expect(page).toHaveURL(/\/new$/);
+  // D13f: characters the print font lacks are left out, with a note.
+  await page.locator('#new-name').fill('Test Zine ☕');
+  await expect(page.locator('#new-name')).toHaveValue('Test Zine ');
+  await expect(page.getByText('can’t be printed with the zine’s typewriter font')).toBeVisible();
+  await snap(page, info, '02-new');
+  await page.getByRole('button', { name: 'Create mini-zine' }).click();
+  await expect(page).toHaveURL(/\/zine\/[^/?]+$/);
+  const editorUrl = page.url();
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await expect(page.locator('#ctl-title')).toHaveValue('Test Zine');
+
+  // ---------------------------------------------------------------- photo
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('.pg[data-page="1"]').click();
+  await (await chooser).setFiles(photo);
+  await expect(page.getByRole('button', { name: 'Replace photo' })).toBeVisible();
+  await expect(page.locator('.dpi-line')).toContainText('DPI');
+
+  // ---------------------------------------------------------------- text
+  await selectPage(page, 'Pages 2–3', 3);
+  const caption = page.locator('#ctl-caption');
+  await caption.click();
+  await page.keyboard.type('Hello zine');
+  await expect(caption).toHaveValue('Hello zine');
+  await expect(page.locator('.counter')).toHaveText('10 / 140');
+  await snap(page, info, '03-editor');
+
+  // ---------------------------------------------------------------- undo / redo (D16b)
+  // Typing in one field is one step; then the photo; then nothing.
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  const redo = page.getByRole('button', { name: 'Redo', exact: true });
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('#ctl-caption')).toHaveValue('');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(page.locator('#ctl-caption')).toHaveValue('Hello zine');
+  await undo.click();
+  await undo.click(); // removes the photo again
+  await selectPage(page, 'Front cover', 1);
+  await expect(page.getByRole('button', { name: 'Add photo' })).toBeVisible();
+  await redo.click();
+  await redo.click();
+  await expect(redo).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Replace photo' })).toBeVisible();
+
+  // ---------------------------------------------------------------- autosave + reload
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.reload();
+  await expect(page).toHaveURL(editorUrl);
+  await expect(page.getByRole('button', { name: 'Replace photo' })).toBeVisible({ timeout: 15_000 });
+  await selectPage(page, 'Pages 2–3', 3);
+  await expect(page.locator('#ctl-caption')).toHaveValue('Hello zine');
+
+  // ---------------------------------------------------------------- preview
+  await page.getByRole('button', { name: 'Preview in 3D' }).click();
+  await expect(page).toHaveURL(/\/preview\?page=3&from=editor$/);
+  const label = page.locator('.screen.preview .bar-sub');
+  await expect(label).toHaveText('Pages 2–3 of 8');
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(label).toHaveText('Pages 4–5 of 8');
+  await snap(page, info, '04-preview');
+
+  // ---------------------------------------------------------------- fold tutorial (three.js)
+  await page.getByRole('button', { name: 'How to fold' }).click();
+  await expect(page.locator('.f3-chip')).toHaveText(/Step \d of 7/, { timeout: 20_000 });
+  await snap(page, info, '06-fold-tutorial');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.backdrop')).toHaveCount(0);
+
+  // ---------------------------------------------------------------- export
+  await page.getByRole('button', { name: 'Export PDF' }).click();
+  await expect(page).toHaveURL(/\/export\?from=preview$/);
+  await expect(page.locator('.sheet-fig')).toHaveCount(1);
+  await snap(page, info, '05-export');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export PDF' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/\.pdf$/);
+  const saved = info.outputPath(file.suggestedFilename());
+  await file.saveAs(saved);
+  const head = fs.readFileSync(saved).subarray(0, 5).toString('latin1');
+  expect(head).toBe('%PDF-');
+  expect(fs.statSync(saved).size).toBeGreaterThan(50_000);
+  await expect(page.locator('.result')).toContainText('Print-ready PDF');
+
+  // ---------------------------------------------------------------- browser Back
+  await page.goBack();
+  await expect(page).toHaveURL(/\/preview/);
+  await page.goBack();
+  await expect(page).toHaveURL(editorUrl);
+
+  expect(errors).toEqual([]);
+});
+
+test('library: open a sample, rename it, duplicate it', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openHome(page);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: /Rename/ }).click();
+  await page.getByLabel('Name in your library').fill('Renamed Zine');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('#home-title')).toHaveText('Renamed Zine');
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: /Duplicate/ }).click();
+  await expect(page.locator('#home-title')).toHaveText('Renamed Zine copy');
+  await page.reload();
+  await expect(page.locator('.zine3d')).toHaveCount(4, { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+test('a link to a missing zine goes to the library', async ({ page }) => {
+  await page.goto('/zine/does-not-exist/export');
+  await expect(page).toHaveURL(/\/$/, { timeout: 30_000 });
+  await expect(page.locator('#home-title')).toBeVisible();
+});
+
+test('standalone fold tutorial bundle (D4c) reports ready and steps', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/tutorial.html');
+  await page.waitForFunction(() => Boolean((window as unknown as { zmTutorial?: unknown }).zmTutorial));
+  await page.evaluate(async () => {
+    const page = (n: number, numbers: boolean) => {
+      const c = document.createElement('canvas');
+      c.width = 210;
+      c.height = 297;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = numbers ? '#fff' : `hsl(${n * 40}, 60%, 70%)`;
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#000';
+      ctx.font = '120px sans-serif';
+      ctx.fillText(String(n), 70, 190);
+      return c.toDataURL('image/png');
+    };
+    const nums = [1, 2, 3, 4, 5, 6, 7, 8];
+    const w = window as unknown as { zmTutorial: { start: (o: unknown) => Promise<void> } };
+    await w.zmTutorial.start({
+      pageWidthMm: 74.25,
+      pageHeightMm: 105,
+      filledPages: 8,
+      pages: { yours: nums.map((n) => page(n, false)), numbers: nums.map((n) => page(n, true)) },
+    });
+  });
+  await expect(page.locator('.f3-chip')).toHaveText(/Step 1 of 7/, { timeout: 20_000 });
+  const log = await page.evaluate(() => (window as unknown as { zmTutorialLog: unknown[] }).zmTutorialLog);
+  expect(log).toContainEqual({ type: 'ready' });
+  expect(log).toContainEqual({ type: 'step', index: 0 });
+  await page.getByRole('button', { name: 'Close' }).click();
+  const after = await page.evaluate(() => (window as unknown as { zmTutorialLog: unknown[] }).zmTutorialLog);
+  expect(after).toContainEqual({ type: 'close' });
+  expect(errors).toEqual([]);
+});

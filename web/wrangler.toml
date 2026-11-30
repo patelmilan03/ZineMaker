@@ -1,0 +1,6 @@
+# Cloudflare Pages project for the web app (docs/deploy.md).
+# Only used by `npx wrangler pages deploy`; the Git integration ignores it
+# except for the output folder.
+name = "zinemaker"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-11-01"

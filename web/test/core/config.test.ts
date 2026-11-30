@@ -34,8 +34,8 @@ describe('tiers', () => {
 });
 
 describe('app info', () => {
-  it('has the working title and version 0.3.0', () => {
+  it('has the working title and version 0.5.0', () => {
     expect(APP.name).toBe('ZineMaker');
-    expect(APP.version).toBe('0.3.0');
+    expect(APP.version).toBe('0.5.0');
   });
 });
