@@ -30,6 +30,11 @@ class MainActivity : FlutterActivity() {
                 )
                 return@setMethodCallHandler
             }
+            if (call.method == "externalFilesDir") {
+                // Where the export check saves its PDF, so it can be pulled with adb.
+                result.success(getExternalFilesDir(null)?.absolutePath)
+                return@setMethodCallHandler
+            }
             if (call.method != "encodeRgba") {
                 result.notImplemented()
                 return@setMethodCallHandler

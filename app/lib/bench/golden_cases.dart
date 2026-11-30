@@ -1,0 +1,152 @@
+// The golden zines (D14e), ported from web/e2e/golden/cases.ts so Flutter
+// builds exactly the zines the web builds. Not part of the app: used by the
+// print tests and the on-device export check.
+
+import '../domain/core/config.dart';
+import '../domain/core/layout.dart';
+import '../domain/core/model.dart';
+
+const testImages = ['portrait.png', 'landscape.png', 'square.png', 'small.png'];
+
+class GoldenCase {
+  const GoldenCase(this.name, this.zine, {this.test = false});
+
+  final String name;
+  final Zine zine;
+  final bool test; // fold test sheet instead of content
+}
+
+const _now = 1764201600000;
+ModelDeps _deps(String id) => ModelDeps(now: () => _now, newId: () => id);
+
+// Text from the demo's sample zines, reused across the longer booklets.
+const _captions = [
+  'Left the house at eleven. The street was quieter than my head.',
+  'Circles are squares that stopped worrying.',
+  'The tide came in faster than the plan.',
+  'Evening. The hills turn the colour of tea.',
+  'Home by one. Shoes off, head clear.',
+];
+const _bodies = [
+  'Some streets only make sense after dark. The bakery shutters are down, the bus stop glows like a small aquarium, and every lit window is a tiny stage. I walk until my thoughts get quiet enough to hear the city hum.',
+  'A study in overlapping shapes. Pink over blue makes a colour that has no name yet. Yellow over everything makes it louder.',
+  'Morning: fog on the lower field, light like milk. Counted eleven kinds of green before breakfast.',
+];
+const _backLines = ['Printed on a Tuesday.', 'Made with paper, scissors and patience.'];
+
+/// A partial photo transform; null fields keep the value underneath.
+class PhotoPatch {
+  const PhotoPatch({this.mode, this.zoom, this.quarter, this.fine, this.panX, this.panY});
+
+  final PhotoMode? mode;
+  final double? zoom;
+  final double? quarter;
+  final double? fine;
+  final double? panX;
+  final double? panY;
+
+  Photo apply(Photo p) => Photo(
+        imageId: p.imageId,
+        mode: mode ?? p.mode,
+        zoom: zoom ?? p.zoom,
+        quarter: quarter ?? p.quarter,
+        fine: fine ?? p.fine,
+        panX: panX ?? p.panX,
+        panY: panY ?? p.panY,
+      );
+}
+
+// Photo transforms cycled over the photo pages: Fill and Fit, turns, fine
+// rotation, zoom and pan, so the photo maths is exercised on paper.
+const _transforms = [
+  PhotoPatch(),
+  PhotoPatch(mode: PhotoMode.fit),
+  PhotoPatch(quarter: 1, fine: 7.5, zoom: 1.4, panX: 0.2, panY: -0.15),
+  PhotoPatch(mode: PhotoMode.fit, quarter: 3, zoom: 1.8, panX: -0.3, panY: 0.1),
+  PhotoPatch(fine: -12, zoom: 2.2, panX: -0.4, panY: 0.35),
+];
+
+Photo _photo(int i, [PhotoPatch extra = const PhotoPatch()]) =>
+    extra.apply(_transforms[i % _transforms.length].apply(newPhoto(testImages[i % testImages.length])));
+
+Zine _setPage(Zine z, int pageNumber, Page Function(Page) change) {
+  final pages = List<Page>.of(z.pages);
+  pages[pageNumber - 1] = change(pages[pageNumber - 1]);
+  return z.copyWith(pages: pages);
+}
+
+/// A filled zine: photos on photo pages, captions and full text alternating, a back line.
+Zine filledZine(String name, ZineFormat format, int pageCount, Paper paper) => _filled(name, format, pageCount, paper);
+
+Zine _filled(
+  String name,
+  ZineFormat format,
+  int pageCount,
+  Paper paper, {
+  PatternKey background = PatternKey.none,
+  BackgroundOverrides Function(BackgroundOverrides)? bg,
+  PhotoPatch photo = const PhotoPatch(),
+}) {
+  var z = createZine(CreateZineOptions(format: format, pageCount: pageCount, paper: paper, name: name, background: background), _deps('z-$name'));
+  if (bg != null) z = z.copyWith(background: bg(z.background!));
+  var photos = 0;
+  var texts = 0;
+  for (var p = 1; p <= pageCount; p++) {
+    if (p == 1 || (p != pageCount && p.isEven)) {
+      final ph = _photo(photos++, photo);
+      z = _setPage(z, p, (pg) => pg.copyWith(photo: ph));
+    } else if (p == pageCount) {
+      z = _setPage(z, p, (pg) => pg.copyWith(backMode: BackMode.text, backText: _backLines[pageCount % _backLines.length]));
+    } else {
+      final t = texts++;
+      z = t.isEven
+          ? _setPage(z, p, (pg) => pg.copyWith(textMode: TextMode.caption, caption: _captions[t % _captions.length]))
+          : _setPage(z, p, (pg) => pg.copyWith(textMode: TextMode.full, body: _bodies[t % _bodies.length]));
+    }
+  }
+  return z;
+}
+
+List<GoldenCase> goldenCases() {
+  final cases = <GoldenCase>[];
+  for (final paper in [Paper.a4, Paper.letter]) {
+    cases.add(GoldenCase('mini-${paper.key}', _filled('Night Walks', ZineFormat.mini, 8, paper)));
+  }
+  for (final n in [8, 12, 16, 20]) {
+    for (final paper in [Paper.a4, Paper.letter]) {
+      cases.add(GoldenCase('booklet-$n-${paper.key}', _filled('Field Notes $n', ZineFormat.booklet, n, paper)));
+    }
+  }
+  cases.add(GoldenCase(
+    'squares-fit-booklet-8-a4',
+    _filled('Soft Geometry', ZineFormat.booklet, 8, Paper.a4, background: PatternKey.squares, photo: const PhotoPatch(mode: PhotoMode.fit)),
+  ));
+  var dots = _filled(
+    'Dots and Mats',
+    ZineFormat.mini,
+    8,
+    Paper.letter,
+    background: PatternKey.dots,
+    bg: (b) => BackgroundOverrides(pattern: b.pattern, spacingMm: 4, color: InkKey.blue, opacity: 0.8, photoMat: PhotoMat.plain),
+  );
+  dots = _setPage(dots, 2, (pg) => pg.copyWith(photo: _photo(1, const PhotoPatch(mode: PhotoMode.fit))));
+  dots = _setPage(
+    dots,
+    4,
+    (pg) => pg.copyWith(
+      photo: _photo(2, const PhotoPatch(mode: PhotoMode.fill, quarter: 1, fine: 20, zoom: 2.5, panX: 0.5, panY: -0.5)),
+      background: PageBackground.squares,
+    ),
+  );
+  dots = _setPage(dots, 6, (pg) => pg.copyWith(background: PageBackground.none));
+  cases.add(GoldenCase('dots-plain-mat-mini-letter', dots));
+  var text = swapLayout(_filled('A Very Long Road Trip Through Three Countries', ZineFormat.booklet, 12, Paper.letter));
+  final longBody = '${_bodies.join('\n\n')}\n\n${_bodies[0]}';
+  for (var p = 2; p < 12; p++) {
+    if (text.pages[p - 1].photo == null) text = _setPage(text, p, (pg) => pg.copyWith(textMode: TextMode.full, body: longBody));
+  }
+  cases.add(GoldenCase('full-text-text-left-booklet-12-letter', text));
+  cases.add(GoldenCase('test-sheet-mini-a4', _filled('Night Walks', ZineFormat.mini, 8, Paper.a4), test: true));
+  cases.add(GoldenCase('test-sheet-booklet-16-letter', _filled('Field Notes 16', ZineFormat.booklet, 16, Paper.letter), test: true));
+  return cases;
+}
