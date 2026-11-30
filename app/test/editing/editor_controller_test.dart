@@ -1,0 +1,231 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zinemaker/data/db/app_database.dart';
+import 'package:zinemaker/data/repositories/image_files.dart';
+import 'package:zinemaker/data/repositories/zine_repository.dart';
+import 'package:zinemaker/domain/core/config.dart';
+import 'package:zinemaker/domain/core/layout.dart';
+import 'package:zinemaker/domain/core/model.dart';
+import 'package:zinemaker/platform/images/images.dart';
+import 'package:zinemaker/ui/editor/view_models/editor_controller.dart';
+
+import '../data/support/host_sqlite.dart';
+
+Zine _booklet() => createZine(
+      const CreateZineOptions(format: ZineFormat.booklet, pageCount: 8, paper: Paper.a4, name: 'Hello'),
+      ModelDeps(now: () => 1000, newId: () => 'z1'),
+    );
+
+ImageRecord _img(String id) => ImageRecord(
+      id: id,
+      zineId: 'z1',
+      bytes: Uint8List(1),
+      preview: Uint8List(1),
+      w: 3000,
+      h: 2000,
+      pw: 1600,
+      ph: 1067,
+      createdAt: 1,
+    );
+
+void main() {
+  late AppDatabase db;
+  late Directory dir;
+  late ZineRepository repo;
+  late DateTime now;
+
+  setUp(() async {
+    db = memoryDatabase();
+    dir = await tempDir();
+    repo = ZineRepository(db, FileImageStore(db, dir));
+    now = DateTime(2026);
+    await repo.put(_booklet());
+  });
+
+  tearDown(() async {
+    await db.close();
+    await dir.delete(recursive: true);
+  });
+
+  EditorController make([Zine? z]) => EditorController(
+        zine: z ?? _booklet(),
+        repo: repo,
+        clock: () => now,
+        imageSize: (_) => (w: 1600.0, h: 1067.0),
+      );
+
+  group('text', () {
+    test('typing a caption is one undo step', () {
+      final c = make()..select(3); // text page in photo-left layout
+      expect(pageRole(c.zine, 3), PageRole.text);
+      c.setText(TextField.caption, 'H');
+      now = now.add(const Duration(milliseconds: 300));
+      c.setText(TextField.caption, 'Hi');
+      now = now.add(const Duration(milliseconds: 300));
+      c.setText(TextField.caption, 'Hi!');
+      expect(c.zine.pages[2].caption, 'Hi!');
+      c.undo();
+      expect(c.zine.pages[2].caption, '');
+      expect(c.canUndo, isFalse);
+      c.redo();
+      expect(c.zine.pages[2].caption, 'Hi!');
+    });
+
+    test('changing page ends the typing run', () {
+      final c = make()..select(3);
+      c.setText(TextField.caption, 'a');
+      c.select(5);
+      c.select(3);
+      c.setText(TextField.caption, 'ab');
+      c.undo();
+      expect(c.zine.pages[2].caption, 'a');
+    });
+
+    test('text that would not fit is refused', () {
+      final c = make()..select(3);
+      c.setTextMode(TextMode.full);
+      final long = List.filled(600, 'W').join();
+      // a mini page fits ~600 characters on A4; a booklet page is larger, so
+      // overflow it with line breaks instead
+      final r = c.setText(TextField.body, '${List.filled(80, 'line').join('\n')}$long');
+      expect(r, TextEditResult.full);
+      expect(c.zine.pages[2].body, '');
+    });
+
+    test('characters the print font lacks are removed and reported', () {
+      final c = make()..select(3);
+      final r = c.setText(TextField.caption, 'hi 😀');
+      expect(r, TextEditResult.charsRemoved);
+      expect(c.zine.pages[2].caption, 'hi ');
+    });
+
+    test('the cover title renames a linked zine, not a renamed one', () {
+      final c = make()..select(1);
+      c.setText(TextField.title, 'New title');
+      expect(c.zine.name, 'New title');
+      c.rename('My zine');
+      c.setText(TextField.title, 'Other');
+      expect(c.zine.name, 'My zine');
+    });
+
+    test('limits cut text at the configured length', () {
+      final c = make()..select(8);
+      c.setBackMode(BackMode.text);
+      c.setText(TextField.backText, List.filled(200, 'a').join());
+      expect(c.zine.pages[7].backText.length, textLimits.back);
+    });
+  });
+
+  group('photos', () {
+    test('adding a photo is undoable; its file stays until the editor closes', () async {
+      await repo.images.putImage(_img('i1'));
+      final c = make()..select(2);
+      c.setPhoto(2, 'i1');
+      expect(c.zine.pages[1].photo?.imageId, 'i1');
+      c.removePhoto();
+      expect(c.zine.pages[1].photo, isNull);
+      expect(await repo.images.getImage('i1'), isNotNull);
+      c.undo();
+      expect(c.zine.pages[1].photo?.imageId, 'i1');
+      c.undo();
+      expect(c.zine.pages[1].photo, isNull);
+      await c.close();
+      expect(await repo.images.getImage('i1'), isNull, reason: 'unused when the editor closed');
+    });
+
+    test('a drag is one step and pan stays inside the photo', () {
+      final c = make()..select(2);
+      c.setPhoto(2, 'i1');
+      c.livePhoto((p) => p.copyWith(panX: 0.2));
+      c.livePhoto((p) => p.copyWith(panX: 5)); // far past the edge
+      final panned = c.zine.pages[1].photo!;
+      expect(panned.panX, lessThan(1));
+      c.endLive();
+      c.undo();
+      expect(c.zine.pages[1].photo!.panX, 0);
+    });
+
+    test('rotate and reset', () {
+      final c = make()..select(2);
+      c.setPhoto(2, 'i1');
+      c.quarterTurn(1);
+      c.quarterTurn(1);
+      expect(c.zine.pages[1].photo!.quarter, 2);
+      c.quarterTurn(-1);
+      c.quarterTurn(-1);
+      c.quarterTurn(-1);
+      expect(c.zine.pages[1].photo!.quarter, 3);
+      c.resetPhoto();
+      expect(c.zine.pages[1].photo!.quarter, 0);
+    });
+
+    test('switching Fill/Fit recentres the photo', () {
+      final c = make()..select(2);
+      c.setPhoto(2, 'i1');
+      c.livePhoto((p) => p.copyWith(panY: 0.1));
+      c.endLive();
+      c.setPhotoMode(PhotoMode.fit);
+      expect(c.zine.pages[1].photo!.mode, PhotoMode.fit);
+      expect(c.zine.pages[1].photo!.panY, 0);
+    });
+  });
+
+  group('zine-wide', () {
+    test('swap moves content and is undoable', () {
+      final c = make()..select(3);
+      c.setText(TextField.caption, 'cap');
+      c.swapLayout();
+      expect(c.zine.layout, ZineLayout.textLeft);
+      expect(c.zine.pages[1].caption, 'cap');
+      c.undo();
+      expect(c.zine.layout, ZineLayout.photoLeft);
+      expect(c.zine.pages[2].caption, 'cap');
+    });
+
+    test('undo goes to the page it changed', () {
+      final c = make()..select(3);
+      c.setText(TextField.caption, 'cap');
+      c.select(6);
+      c.undo();
+      expect(c.selected, 3);
+    });
+
+    test('page and zine backgrounds', () {
+      final c = make()..select(2);
+      c.setPageBackground(PageBackground.squares);
+      expect(pageBackground(c.zine, 2).pattern, PatternKey.squares);
+      c.setZineBackground(zineBackground(c.zine).copyWith(pattern: PatternKey.dots));
+      expect(pageBackground(c.zine, 4).pattern, PatternKey.dots);
+      c.resetPageBackgrounds();
+      expect(pageBackground(c.zine, 2).pattern, PatternKey.dots);
+      c.undo();
+      expect(pageBackground(c.zine, 2).pattern, PatternKey.squares);
+    });
+  });
+
+  group('autosave', () {
+    test('saves after a quiet moment and on flush', () {
+      fakeAsync((fa) {
+        final c = make()..select(3);
+        c.setText(TextField.caption, 'saved?');
+        expect(c.status, SaveStatus.saving);
+        fa.elapse(const Duration(milliseconds: autosaveMs + 50));
+        fa.flushMicrotasks();
+        expect(c.status, SaveStatus.saved);
+      });
+    });
+
+    test('flush writes the zine to storage, undo too', () async {
+      final c = make()..select(3);
+      c.setText(TextField.caption, 'kept');
+      await c.flush();
+      expect((await repo.get('z1'))!.pages[2].caption, 'kept');
+      c.undo();
+      await c.flush();
+      expect((await repo.get('z1'))!.pages[2].caption, '');
+    });
+  });
+}

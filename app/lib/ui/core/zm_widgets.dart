@@ -1,0 +1,648 @@
+// Shared controls, after the demo's ui/dom.js and app.css: round buttons,
+// chips, segmented switches, sliders, sheets, dialogs and toasts.
+
+import 'package:flutter/material.dart';
+
+import 'theme.dart';
+import 'zm_icons.dart';
+
+/// White round button (the demo's `.fab`), 48 px.
+class RoundFab extends StatelessWidget {
+  const RoundFab({super.key, required this.icon, required this.label, this.onPressed, this.size = 48});
+
+  final String icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        enabled: onPressed != null,
+        excludeSemantics: true,
+        child: Tooltip(
+          message: label,
+          child: Opacity(
+            opacity: onPressed == null ? 0.45 : 1,
+            child: Container(
+              width: size,
+              height: size,
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: Zm.fab, boxShadow: Zm.fabShadow),
+              child: Material(
+                type: MaterialType.transparency,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(onTap: onPressed, child: Center(child: ZmIcon(icon, color: Zm.ink))),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Glass round button on the desk (`.icon-btn`); [ink] = on a light surface.
+class ZmIconButton extends StatelessWidget {
+  const ZmIconButton({super.key, required this.icon, required this.label, this.onPressed, this.ink = false, this.size = 44});
+
+  final String icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final bool ink;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        enabled: onPressed != null,
+        excludeSemantics: true,
+        child: Tooltip(
+          message: label,
+          child: Opacity(
+            opacity: onPressed == null ? 0.4 : 1,
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: ink ? Zm.surface2 : Zm.glass,
+                border: ink ? null : Border.all(color: Zm.glassLine),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onPressed,
+                  child: Center(child: ZmIcon(icon, color: ink ? Zm.ink : Zm.onBg)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+enum ZmButtonKind { primary, secondary, light, danger, onDesk }
+
+class ZmButton extends StatelessWidget {
+  const ZmButton({
+    super.key,
+    required this.label,
+    this.icon,
+    this.onPressed,
+    this.kind = ZmButtonKind.primary,
+    this.small = false,
+    this.wide = false,
+  });
+
+  final String label;
+  final String? icon;
+  final VoidCallback? onPressed;
+  final ZmButtonKind kind;
+  final bool small;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = switch (kind) {
+      ZmButtonKind.primary => (Zm.ink, Colors.white),
+      ZmButtonKind.secondary => (Zm.surface2, Zm.ink),
+      ZmButtonKind.light => (Zm.fab, Zm.ink),
+      ZmButtonKind.danger => (Zm.danger, Colors.white),
+      ZmButtonKind.onDesk => (const Color(0xFFF6F5FA), Zm.ink),
+    };
+    final child = Row(
+      mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (icon != null) ...[ZmIcon(icon!, size: 18, color: fg), const SizedBox(width: 8)],
+        Flexible(
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: small ? 15 : 16, color: fg),
+          ),
+        ),
+      ],
+    );
+    return Opacity(
+      opacity: onPressed == null ? 0.5 : 1,
+      child: Container(
+        constraints: BoxConstraints(minHeight: small ? 44 : 48),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: kind == ZmButtonKind.primary || kind == ZmButtonKind.light
+              ? const [BoxShadow(color: Color(0x47141226), blurRadius: 18, offset: Offset(0, 6))]
+              : null,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: Padding(padding: EdgeInsets.symmetric(horizontal: small ? 16 : 20, vertical: 10), child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Underlined text button (`.link-btn`).
+class LinkButton extends StatelessWidget {
+  const LinkButton({super.key, required this.label, required this.onPressed, this.color = Zm.accent});
+
+  final String label;
+  final VoidCallback onPressed;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          alignment: Alignment.centerLeft,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: Zm.font,
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+              color: color,
+              decoration: TextDecoration.underline,
+              decorationColor: color,
+            ),
+          ),
+        ),
+      );
+}
+
+/// Rounded pill on the desk (`.pill`), [primary] = light.
+class ZmPill extends StatelessWidget {
+  const ZmPill({super.key, required this.label, required this.icon, required this.onPressed, this.primary = false});
+
+  final String label;
+  final String icon;
+  final VoidCallback onPressed;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = primary ? Zm.ink : Zm.onBg;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      decoration: BoxDecoration(
+        color: primary ? Zm.fab : Zm.glass,
+        borderRadius: BorderRadius.circular(22),
+        border: primary ? null : Border.all(color: Zm.glassLine),
+        boxShadow: primary ? Zm.fabShadow : null,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              ZmIcon(icon, size: 18, color: fg),
+              const SizedBox(width: 8),
+              Text(label, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 15, color: fg)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Choice chip (`.chip`). [onLight] draws it for a light panel.
+class ZmChip extends StatelessWidget {
+  const ZmChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+    this.sub,
+    this.locked = false,
+    this.lockShown = false,
+    this.leading,
+    this.onLight = false,
+  });
+
+  final String label;
+  final String? sub;
+  final bool selected;
+  final bool locked; // feature not allowed now: dimmed
+  final bool lockShown; // Pro feature: lock icon even when unlocked (demo)
+  final Widget? leading;
+  final bool onLight;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected || onLight ? Zm.ink : Zm.onBg;
+    final bg = selected
+        ? const Color(0xFFF6F5FA)
+        : onLight
+            ? Zm.surface2
+            : Zm.glass;
+    final border = selected ? const Color(0xFFF6F5FA) : (onLight ? Colors.transparent : Zm.glassLine);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: [label, ?sub, if (lockShown) 'Pro'].join(', '),
+      excludeSemantics: true,
+      child: Opacity(
+        opacity: locked ? 0.78 : 1,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(sub == null ? 22 : 16),
+            border: Border.all(color: border, width: 1.5),
+            boxShadow: selected ? Zm.fabShadow : null,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(sub == null ? 22 : 16),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (leading != null) ...[leading!, const SizedBox(width: 8)],
+                  Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(label, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 15, color: fg)),
+                    if (sub != null)
+                      Text(sub!,
+                          style: TextStyle(
+                              fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 12, color: fg.withValues(alpha: 0.85))),
+                  ]),
+                  if (lockShown) ...[const SizedBox(width: 8), ZmIcon('lock', size: 14, color: fg)],
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SegOption<T> {
+  const SegOption(this.value, this.label, {this.icon, this.locked = false});
+  final T value;
+  final String label;
+  final String? icon;
+  final bool locked;
+}
+
+/// Segmented switch on a light surface (`.seg`).
+class Segmented<T> extends StatelessWidget {
+  const Segmented({super.key, required this.options, required this.value, required this.onChanged, this.small = false, this.label});
+
+  final List<SegOption<T>> options;
+  final T value;
+  final ValueChanged<T> onChanged;
+  final bool small;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: label,
+        container: true,
+        child: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(16)),
+          child: Row(children: [
+            for (final o in options)
+              Expanded(
+                child: Semantics(
+                  inMutuallyExclusiveGroup: true,
+                  checked: o.value == value,
+                  button: true,
+                  label: o.label,
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onChanged(o.value),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      constraints: BoxConstraints(minHeight: small ? 40 : 44),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: BoxDecoration(
+                        color: o.value == value ? Colors.white : Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: o.value == value
+                            ? const [BoxShadow(color: Color(0x261C1932), blurRadius: 6, offset: Offset(0, 2))]
+                            : null,
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (o.icon != null) ...[
+                          ZmIcon(o.icon!, size: 18, color: o.value == value ? Zm.ink : Zm.ink2),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            o.label,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: Zm.font,
+                              fontWeight: FontWeight.w800,
+                              fontSize: small ? 14 : 15,
+                              color: o.value == value ? Zm.ink : Zm.ink2,
+                            ),
+                          ),
+                        ),
+                        if (o.locked) ...[const SizedBox(width: 4), const ZmIcon('lock', size: 13, color: Zm.ink2)],
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      );
+}
+
+/// Label, slider and value on one row (`.slider-row`).
+class LabeledSlider extends StatelessWidget {
+  const LabeledSlider({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.format,
+    required this.onChanged,
+    this.onChangeEnd,
+    this.step,
+  });
+
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final double? step;
+  final String Function(double) format;
+  final ValueChanged<double>? onChanged;
+  final ValueChanged<double>? onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        SizedBox(width: 82, child: Text(label, style: zmLabel)),
+        Expanded(
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: Zm.ink,
+              inactiveTrackColor: Zm.surface3,
+              thumbColor: Colors.white,
+              overlayColor: Zm.ink.withValues(alpha: 0.08),
+              trackHeight: 6,
+              thumbShape: const _RingThumb(),
+            ),
+            child: Slider(
+              value: value.clamp(min, max),
+              min: min,
+              max: max,
+              divisions: step == null ? null : ((max - min) / step!).round(),
+              label: label,
+              onChanged: onChanged,
+              onChangeEnd: onChangeEnd,
+            ),
+          ),
+        ),
+        SizedBox(
+          width: 56,
+          child: Text(format(value),
+              textAlign: TextAlign.right,
+              style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: Zm.ink2)),
+        ),
+      ]);
+}
+
+class _RingThumb extends SliderComponentShape {
+  const _RingThumb();
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(24, 24);
+
+  @override
+  void paint(PaintingContext context, Offset center,
+      {required Animation<double> activationAnimation,
+      required Animation<double> enableAnimation,
+      required bool isDiscrete,
+      required TextPainter labelPainter,
+      required RenderBox parentBox,
+      required SliderThemeData sliderTheme,
+      required TextDirection textDirection,
+      required double value,
+      required double textScaleFactor,
+      required Size sizeWithOverflow}) {
+    final c = context.canvas;
+    c.drawCircle(center + const Offset(0, 1), 12, Paint()..color = const Color(0x33000000)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    c.drawCircle(center, 12, Paint()..color = Colors.white);
+    c.drawCircle(center, 11, Paint()..color = Zm.ink..style = PaintingStyle.stroke..strokeWidth = 2);
+  }
+}
+
+/// A row in a sheet's list (`.list-item`).
+class ListItem extends StatelessWidget {
+  const ListItem({super.key, required this.icon, required this.title, this.sub, this.onTap, this.trailing});
+
+  final String icon;
+  final String title;
+  final String? sub;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            child: Row(children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(12)),
+                child: Center(child: ZmIcon(icon, size: 20, color: Zm.ink)),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: zmItemTitle),
+                  if (sub != null) Text(sub!, style: zmItemSub),
+                ]),
+              ),
+              ?trailing,
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Bottom sheet with a title and close button (`openSheet`).
+Future<T?> showZmSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder}) =>
+    showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Zm.surface,
+      showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 640),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.9),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 12, 4),
+            child: Row(children: [
+              Expanded(
+                child: Text(title,
+                    style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 20, color: Zm.ink)),
+              ),
+              ZmIconButton(icon: 'close', label: 'Close', ink: true, onPressed: () => Navigator.of(ctx).pop()),
+            ]),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 16 + MediaQuery.viewInsetsOf(ctx).bottom),
+              child: DefaultTextStyle(style: zmItemTitle, child: builder(ctx)),
+            ),
+          ),
+        ]),
+      ),
+    );
+
+void toast(BuildContext context, String message, {bool error = false}) {
+  final m = ScaffoldMessenger.maybeOf(context);
+  if (m == null) return;
+  m
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(message),
+      backgroundColor: error ? Zm.danger : Zm.ink,
+      duration: const Duration(milliseconds: 2600),
+    ));
+}
+
+Future<bool> confirmDialog(BuildContext context,
+    {required String title, required String message, String confirmLabel = 'OK', bool danger = false}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: Zm.surface,
+      title: Text(title, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Zm.ink)),
+      content: Text(message, style: zmItemSub.copyWith(fontSize: 15)),
+      actions: [
+        ZmButton(label: 'Cancel', kind: ZmButtonKind.secondary, small: true, onPressed: () => Navigator.pop(ctx, false)),
+        ZmButton(
+          label: confirmLabel,
+          kind: danger ? ZmButtonKind.danger : ZmButtonKind.primary,
+          small: true,
+          onPressed: () => Navigator.pop(ctx, true),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
+Future<String?> promptDialog(BuildContext context,
+    {required String title, required String label, String value = '', int maxLength = 60, String confirmLabel = 'Save'}) {
+  final controller = TextEditingController(text: value);
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) {
+      void done() {
+        final v = controller.text.trim();
+        Navigator.pop(ctx, v.isEmpty ? null : v);
+      }
+
+      return AlertDialog(
+        backgroundColor: Zm.surface,
+        title: Text(title, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Zm.ink)),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: maxLength,
+          onSubmitted: (_) => done(),
+          style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, color: Zm.ink),
+          decoration: zmFieldDecoration(label: label),
+        ),
+        actions: [
+          ZmButton(label: 'Cancel', kind: ZmButtonKind.secondary, small: true, onPressed: () => Navigator.pop(ctx)),
+          ZmButton(label: confirmLabel, small: true, onPressed: done),
+        ],
+      );
+    },
+  ).whenComplete(controller.dispose);
+}
+
+InputDecoration zmFieldDecoration({String? label, String? hint, bool onDesk = false}) => InputDecoration(
+      labelText: label,
+      hintText: hint,
+      filled: true,
+      fillColor: Colors.white,
+      counterText: '',
+      hintStyle: const TextStyle(color: Color(0xFF8A88A0), fontWeight: FontWeight.w600),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: onDesk ? Colors.transparent : Zm.line, width: 1.5),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Zm.accent, width: 1.5),
+      ),
+    );
+
+/// Small coloured tag (`.tag`).
+class ZmTag extends StatelessWidget {
+  const ZmTag(this.text, {super.key, this.soon = false});
+  final String text;
+  final bool soon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: soon ? const Color(0x2EFFFFFF) : const Color(0xFFE1F0E4),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(text,
+            style: TextStyle(
+                fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 12, color: soon ? Zm.onBg : const Color(0xFF24572F))),
+      );
+}
+
+/// "Your photos stay on this device" line (`.privacy`).
+class PrivacyLine extends StatelessWidget {
+  const PrivacyLine(this.text, {super.key, this.dark = false});
+  final String text;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = dark ? Zm.ink2 : Zm.onBg2;
+    return Row(mainAxisAlignment: dark ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
+      ZmIcon('shield', size: 16, color: c),
+      const SizedBox(width: 6),
+      Flexible(child: Text(text, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: c))),
+    ]);
+  }
+}
