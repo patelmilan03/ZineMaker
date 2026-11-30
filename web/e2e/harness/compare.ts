@@ -72,7 +72,7 @@ async function placements(page: pdfjs.PDFPageProxy): Promise<Placement[]> {
   return out;
 }
 
-async function rasterise(page: pdfjs.PDFPageProxy): Promise<{ data: Uint8ClampedArray; width: number; height: number }> {
+export async function rasterise(page: pdfjs.PDFPageProxy): Promise<{ data: Uint8ClampedArray; width: number; height: number }> {
   const viewport = page.getViewport({ scale: RASTER_DPI / 72 });
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(viewport.width);
@@ -167,4 +167,20 @@ export async function comparePdfs(
   await demoTask.destroy();
   await oursTask.destroy();
   return { sheets: ours.numPages, sheetCountMatch, results, failures };
+}
+
+/** Every sheet side of a PDF rasterised at 150 DPI: RGBA pixels as base64 (reference images for Flutter, F2). */
+export async function sheetRasters(bytes: Uint8Array): Promise<Array<{ width: number; height: number; rgba: string }>> {
+  const task = pdfjs.getDocument({ data: bytes });
+  const doc = await task.promise;
+  const out: Array<{ width: number; height: number; rgba: string }> = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const r = await rasterise(await doc.getPage(i));
+    const u8 = new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
+    let bin = '';
+    for (let j = 0; j < u8.length; j += 0x8000) bin += String.fromCharCode(...u8.subarray(j, j + 0x8000));
+    out.push({ width: r.width, height: r.height, rgba: btoa(bin) });
+  }
+  await task.destroy();
+  return out;
 }
