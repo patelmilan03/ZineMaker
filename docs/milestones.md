@@ -1,6 +1,6 @@
 # ZineMaker: milestones
 
-Status: **APPROVED by Milan** (2026-11-27). Current: **M2**, in review (PR open). M0 and M1 done 2026-11-27. Built one at a time; at the end of each: run the tests, report what changed, how to try it, what's next, then wait for a go-ahead.
+Status: **APPROVED by Milan** (2026-11-27). Current: **M3**, in review (PR open). M0, M1 and M2 done 2026-11-27. Built one at a time; at the end of each: run the tests, report what changed, how to try it, what's next, then wait for a go-ahead.
 
 Order follows Milan's suggestion: core logic and print output first, test-first, because they must be exactly right. Then the two apps reach demo parity, then the new free features (they change the data model, so they land before sync and backups exist), then accounts, money, ads and launch.
 
@@ -20,11 +20,11 @@ Order follows Milan's suggestion: core logic and print output first, test-first,
 - Fixture generator writes `shared/fixtures/*.json`; CI fails if committed fixtures are stale.
 - **Done when:** every demo test passes in Vitest (imposition 4–40 pages, photo maths, text fit, model, backgrounds, fold kinematics); fixtures regenerate byte-identically.
 
-### M2. Dart core · in review (v0.2.0, decision D13)
+### M2. Dart core ✅ done 2026-11-27 (v0.2.0, decision D13)
 - Port the same modules (except `foldmotion`, D4c) to pure Dart in `app/`'s domain layer, test-first against the fixtures.
 - **Done when:** all fixture tests pass in `flutter test`; no Flutter imports in the domain layer.
 
-### M3. Print output on the web
+### M3. Print output on the web · in review (v0.3.0, decision D14)
 - Port `render.js`, `images.js`, `pdf.js` to TypeScript; fonts self-hosted; fold test sheet gains the 5 cm check line.
 - Playwright: export sample zines (mini, booklets 8–20, A4 and Letter), rasterise the PDFs, compare against goldens made from the demo.
 - **Done when:** web PDFs match the demo's per D3c for every sample; test sheet shows a 5.00 cm line.

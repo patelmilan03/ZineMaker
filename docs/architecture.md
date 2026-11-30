@@ -164,6 +164,9 @@ Planned changes:
 
 ## 12. Still open (see `open-questions.md`)
 
+Needed before print output on Flutter (M4):
+- F2: where M4's reference images come from, and Flutter's pixel tolerance
+
 Needed before the free-feature milestone:
 - B1–B3: photo layout data model, margins, full-bleed sheet margin
 - B4: size nudge on full-page text

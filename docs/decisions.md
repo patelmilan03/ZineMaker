@@ -439,3 +439,45 @@ ZineMaker/
 
 ### D13g. How Dart tests read the fixtures
 **Decision.** Tests read `../shared/fixtures/*.json` with `dart:io` (`flutter test` runs in `app/`); fixtures are not app assets. One loader and comparator (`test/domain/support/fixtures.dart`) applies the D11f rule: integers, strings, booleans, nulls, keys and list lengths exactly; other numbers within `1e-9 × max(1, |expected|)`. Every case runs; an unknown `fn` fails the test; `web-only/` is skipped. The M1 behaviour tests are ported to Dart alongside (`core_behaviour_test.dart`).
+
+---
+
+## D14. Print output on the web (M3)
+
+2026-11-27 · approved by Milan (Claude Code's M3 recommendations M3-1 to M3-8 and the listed dependencies, accepted as a set)
+
+**Context.** M3 ports the demo's `render.js`, `images.js` and `pdf.js` to TypeScript, self-hosts the print font, adds the 5 cm check line to the fold test sheet, and proves with Playwright that the web PDFs match the demo's per D3c. M3 has no UI yet (that's M5).
+
+### D14a. Module layout: one folder per layer
+**Options.** Folders per layer (`render/`, `images/`, `pdf/`, matching architecture §4) · flat files like the demo.
+**Decision.** `web/src/render/{render,fonts}.ts`, `web/src/images/{images,store,sizing}.ts`, `web/src/pdf/{pdf,testsheet,filename}.ts`. Pure helpers (sizing, check-line geometry, file names) are separate files with Vitest unit tests.
+**Consequences.** `render.ts` measures text with `courierMeasureEm` (D11e) instead of canvas `measureText`; with Courier Prime loaded both give 1228/2048 em per character, so line breaks equal the demo's. Saving is a plain download link; the demo's Claude-only download path is gone (HANDOFF §3). The demo's sample-art helpers (`importCanvas`, `copyImage`, `averageColor`) move with the UI in M5.
+
+### D14b. Images sit behind an `ImageStore` interface
+**Options.** An interface with an in-memory store now and IndexedDB in M5 · port `storage.js` now.
+**Decision.** `ImageStore` (`getImage`, `putImage`, `deleteImage`) with `MemoryImageStore`; `useImageStore()` swaps it. IndexedDB arrives with the web app in M5 (D5-T1).
+
+### D14c. Print font: Courier Prime latin + latin-ext from @fontsource
+**Decision.** `@fontsource/courier-prime` 5.3.0 (OFL-1.1), regular and bold, subsets latin and latin-ext, bundled by Vite. Checked from the font files: every character either subset maps advances exactly 1228/2048 em (latin 217 characters, latin-ext 144 more), so D13f's condition holds and both subsets ship. Nunito (UI font) is deferred to M5.
+**Consequences.** The allowed character set for the editor (D13f) is latin + latin-ext; it becomes a shared core list when the editors arrive (M5/M6).
+
+### D14d. Synthetic test photos in `shared/test-images/`
+**Options.** Small synthetic photos · the demo's art baked to JPEG · art generated at run time.
+**Decision.** Four PNGs (portrait 1200×1600, landscape 1600×1200, square 1000×1000, low-res 400×300; 76 KB total) with coloured quadrants, a 100 px grid, a corner block, an up arrow, a centre cross and a grey ramp, so orientation, rotation, crop and scale errors are visible. Written by `npm run test-images` (`web/scripts/test-images.ts`, no dependencies) and committed. `shared/test-images/` is a new shared folder (not in D9b's list) so M4 can reuse the same inputs.
+
+### D14e. Golden zine set: 15 PDFs
+**Decision.** Mini-zine on A4 and Letter; booklets of 8, 12, 16 and 20 pages on A4 and Letter; squares background with Fit photos; dots background with plain mats and a turned, zoomed Fill photo plus page overrides; a text-left booklet with full pages that shrink to fit and a long title; fold test sheets for a mini (A4) and a 16-page booklet (Letter). Text comes from the demo's samples; photo transforms cycle through Fill/Fit, quarter turns, fine angles, zoom and pan. (The plan said 14; the fifteenth is the second test sheet.)
+
+### D14f. Goldens are built fresh from the frozen demo on every run
+**Options.** Build reference PDFs from the demo in the same Chromium on each run · commit PNG goldens (≈30–60 MB) · Git LFS.
+**Decision.** Playwright opens two dev-server-only pages: one runs the frozen demo's `buildPdf` (its own fonts and vendored pdf-lib, read straight from `zinemaker-handoff/`), the other runs ours, on the same zines and photos. Both PDFs are compared in the browser: same sheet count and sizes; every placed page image within ±0.05 mm (from pdfjs's operator list); each sheet rasterised with `pdfjs-dist` at 150 DPI and compared with `pixelmatch` (threshold 0.1), failing above 0.1% differing pixels. The test sheet's new check-line strip (centre ±40 mm, 10–20 mm above the bottom edge) is masked. On failure both PDFs and a diff PNG per sheet are kept and uploaded by CI.
+**Consequences.** Nothing binary enters git and the references can't go stale. First result: all 15 PDFs (75 sheet sides) match the demo with 0.0000% differing pixels. A deliberate mutation (page images shifted 0.1 mm plus a small text-baseline change) failed both the placement and the pixel checks on every sheet tested. M4 will need its reference images from a CI artifact or a small committed set (open question F2).
+
+### D14g. The 5 cm check line on the fold test sheet
+**Decision.** On every test-sheet side: a horizontal 50.00 mm line with 3 mm end ticks, centred, 12 mm above the bottom edge, with the caption "5 cm: if this measures 5 cm, you printed at 100%" (Helvetica 7 pt) above it and the existing fold-test label below. 5 cm on every paper, Letter included.
+
+### D14h. Playwright runs in its own CI job
+**Decision.** A separate `e2e` job: Node 22, `npm ci`, Playwright's Chromium cached by lockfile hash, `npx playwright install --with-deps chromium`, `npm run e2e`; `test-results/` and the HTML report uploaded only on failure. Locally the 15 goldens take about 65 s.
+
+### D14i. Dependencies added in M3 (all free)
+Runtime: `pdf-lib` 1.17.1 (MIT, D3b), `@fontsource/courier-prime` 5.3.0 (OFL-1.1). Dev only: `@playwright/test` 1.65.1 (Apache-2.0) plus its Chromium download, `pdfjs-dist` 6.5.438 (Apache-2.0), `pixelmatch` 8.0.0 (ISC). All pinned exactly.

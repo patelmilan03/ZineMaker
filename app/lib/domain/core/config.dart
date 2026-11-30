@@ -12,7 +12,7 @@ class AppInfo {
   Map<String, Object?> toJson() => {'name': name, 'version': version};
 }
 
-const app = AppInfo(name: 'ZineMaker', version: '0.2.0');
+const app = AppInfo(name: 'ZineMaker', version: '0.3.0');
 
 // ---------------------------------------------------------------------------
 // Tiers. One map: feature key -> free | pro.
