@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../data/services/pro_service.dart';
 import '../../domain/core/config.dart';
 import '../../domain/core/model.dart';
 import '../../routing/routes.dart';
@@ -50,11 +51,23 @@ void openUpgrade(BuildContext context, WidgetRef ref) {
       if (pro)
         const Padding(
           padding: EdgeInsets.only(top: 8),
-          child: Text('Pro demo is on in the menu, so these are unlocked for testing.', style: zmNoteInk),
+          child: Text('Pro is unlocked on this device.', style: zmNoteInk),
         ),
       const SizedBox(height: 16),
-      ZmButton(label: 'Upgrade', icon: 'sparkle', wide: true, onPressed: () => toast(ctx, 'Coming soon')),
+      ZmButton(label: 'Upgrade', icon: 'sparkle', wide: true, onPressed: () => toast(ctx, 'Buying Pro is coming soon')),
       const SizedBox(height: 10),
+      if (!pro) ...[
+        ZmButton(
+          label: 'I have a Pro key',
+          kind: ZmButtonKind.secondary,
+          wide: true,
+          onPressed: () {
+            Navigator.pop(ctx);
+            openRedeem(context, ref);
+          },
+        ),
+        const SizedBox(height: 10),
+      ],
       ZmButton(label: 'Not now', kind: ZmButtonKind.secondary, wide: true, onPressed: () => Navigator.pop(ctx)),
     ]),
   );
@@ -75,18 +88,20 @@ void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId
       final pro = ref.watch(libraryProvider).value?.pro ?? false;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ListItem(
-          icon: 'sparkle',
-          title: 'Unlock Pro (demo)',
-          sub: 'Try Pro features for testing. No payment.',
-          onTap: () => _setPro(ctx, ref, !pro),
-          trailing: Switch(value: pro, activeThumbColor: Zm.ink, onChanged: (v) => _setPro(ctx, ref, v)),
-        ),
-        ListItem(
           icon: 'lock',
           title: 'What’s in Pro',
           onTap: () {
             Navigator.pop(ctx);
             openUpgrade(context, ref);
+          },
+        ),
+        ListItem(
+          icon: 'sparkle',
+          title: pro ? 'Pro is unlocked' : 'Enter a Pro key',
+          sub: pro ? 'Thanks for supporting ZineMaker' : 'Got one from a friend?',
+          onTap: () {
+            Navigator.pop(ctx);
+            if (!pro) openRedeem(context, ref);
           },
         ),
         ListItem(
@@ -125,9 +140,78 @@ void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId
   );
 }
 
-Future<void> _setPro(BuildContext context, WidgetRef ref, bool pro) async {
-  await ref.read(libraryProvider.notifier).setPro(pro);
-  if (context.mounted) toast(context, pro ? 'Pro unlocked for testing' : 'Back to the free tier');
+/// "Enter a Pro key": a friend key unlocks Pro on up to two devices.
+Future<void> openRedeem(BuildContext context, WidgetRef ref) async {
+  final outcome = await showDialog<Redeemed>(context: context, builder: (ctx) => const _RedeemDialog());
+  if (outcome != null && context.mounted) {
+    toast(context, 'Pro unlocked (${outcome.devicesUsed} of ${outcome.maxDevices} devices used on this key)');
+  }
+}
+
+class _RedeemDialog extends ConsumerStatefulWidget {
+  const _RedeemDialog();
+  @override
+  ConsumerState<_RedeemDialog> createState() => _RedeemDialogState();
+}
+
+class _RedeemDialogState extends ConsumerState<_RedeemDialog> {
+  final _controller = TextEditingController();
+  String? _message;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final key = _controller.text.trim();
+    if (key.isEmpty || _busy) return;
+    setState(() {
+      _busy = true;
+      _message = 'Checking…';
+    });
+    final r = await ref.read(libraryProvider.notifier).redeemKey(key);
+    if (!mounted) return;
+    switch (r) {
+      case Redeemed():
+        Navigator.pop(context, r);
+      case RedeemFailed(:final message):
+        setState(() {
+          _busy = false;
+          _message = message;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        backgroundColor: Zm.surface,
+        title: const Text('Enter a Pro key', style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Zm.ink)),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Got a Pro key from a friend? Enter it here. One key works on two devices.', style: zmItemSub),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('pro-key-field'),
+            controller: _controller,
+            autofocus: true,
+            maxLength: 40,
+            enabled: !_busy,
+            textCapitalization: TextCapitalization.characters,
+            autocorrect: false,
+            enableSuggestions: false,
+            onSubmitted: (_) => _submit(),
+            style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, color: Zm.ink),
+            decoration: zmFieldDecoration(label: 'Pro key', hint: 'ZM-XXXX-XXXX-XXXX-XXXX'),
+          ),
+          if (_message != null) Text(_message!, style: zmNoteInk),
+        ]),
+        actions: [
+          ZmButton(label: 'Cancel', kind: ZmButtonKind.secondary, small: true, onPressed: () => Navigator.pop(context)),
+          ZmButton(label: 'Unlock Pro', small: true, onPressed: _busy ? null : _submit),
+        ],
+      );
 }
 
 Future<void> deleteZineFlow(BuildContext context, WidgetRef ref, Zine zine) async {

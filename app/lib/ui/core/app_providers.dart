@@ -4,6 +4,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../data/services/app_services.dart';
+import '../../data/services/pro_service.dart';
 import '../../data/services/sample_zines.dart';
 import '../../domain/core/config.dart';
 import '../../domain/core/model.dart';
@@ -20,7 +21,7 @@ class LibraryState {
   /// Oldest first, the carousel's order.
   final List<Zine> zines;
 
-  /// "Unlock Pro (demo)" from the menu, as in the demo; real Pro arrives in M9.
+  /// True only with a signed Pro pass for this device (ProService).
   final bool pro;
   final String search;
 
@@ -51,7 +52,7 @@ class Library extends _$Library {
   @override
   Future<LibraryState> build() async {
     final repo = _s.repo;
-    final pro = (await repo.getMeta('proDemo')) == true;
+    final pro = (await _s.pro.load().catchError((Object _) => ProStatus.free)).pro;
     var zines = await repo.all();
     if (zines.isEmpty && (await repo.getMeta('seeded')) != true) {
       zines = await seedSamples(repo: repo, images: _s.images, importer: _s.importer);
@@ -112,9 +113,11 @@ class Library extends _$Library {
     await save(zine.copyWith(name: v, nameLinked: false, updatedAt: DateTime.now().millisecondsSinceEpoch));
   }
 
-  Future<void> setPro(bool pro) async {
-    await _s.repo.setMeta('proDemo', pro);
-    state = AsyncData(_now.copyWith(pro: pro));
+  /// Sends a friend Pro key; unlocks Pro here when it works.
+  Future<RedeemOutcome> redeemKey(String key) async {
+    final r = await _s.pro.redeem(key);
+    if (r is Redeemed) state = AsyncData(_now.copyWith(pro: true));
+    return r;
   }
 
   void setSearch(String q) => state = AsyncData(_now.copyWith(search: q));

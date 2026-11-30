@@ -17,6 +17,7 @@ import '../db/app_database.dart';
 import '../repositories/image_files.dart';
 import '../repositories/zine_repository.dart';
 import 'pdf_saver.dart';
+import 'pro_service.dart';
 
 class AppServices {
   AppServices({
@@ -25,7 +26,9 @@ class AppServices {
     required this.importer,
     required this.saver,
     required this.encoder,
-  }) : previews = PreviewCache((id) async {
+    ProService? pro,
+  })  : pro = pro ?? ProService(repo),
+        previews = PreviewCache((id) async {
           final info = await repo.images.infoOf(id);
           final bytes = info == null ? null : await repo.images.previewBytes(id);
           if (info == null || bytes == null) return null;
@@ -38,6 +41,7 @@ class AppServices {
   final PdfSaver saver;
   final JpegEncoder encoder;
   final PreviewCache previews;
+  final ProService pro;
 
   FileImageStore get images => repo.images;
 
