@@ -8,6 +8,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../domain/core/quota.dart';
+
 import '../../../domain/core/config.dart';
 import '../../../domain/core/imposition.dart' show Imposition, impose, printInstructions;
 import '../../../domain/core/model.dart';
@@ -71,6 +73,17 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
 
   Future<void> _run(Zine zine, {required bool test}) async {
     if (_running) return;
+    final pro = ref.read(libraryProvider).value?.pro ?? false;
+    final proService = ref.read(appServicesProvider).pro;
+    if (!test && !pro && await proService.exportsLeftThisMonth(freeExportsPerMonth) <= 0) {
+      if (!mounted) return;
+      final back = resetDate(DateTime.now().millisecondsSinceEpoch).toLocal();
+      const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      toast(context, 'You’ve used your $freeExportsPerMonth free PDFs this month. They come back on ${back.day} ${months[back.month - 1]}, or unlock Pro.',
+          error: true);
+      openUpgrade(context, ref);
+      return;
+    }
     setState(() {
       _running = true;
       _cancelled = false;
@@ -90,6 +103,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
               });
             },
           );
+      if (!test && !pro) await proService.countExport();
       if (!mounted) return;
       setState(() {
         _running = false;

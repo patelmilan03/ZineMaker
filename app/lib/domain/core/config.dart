@@ -59,6 +59,14 @@ const freeZineLimit = 3;
 /// Print-ready PDF exports a free account gets per calendar month (D6e).
 const freeExportsPerMonth = 20;
 
+/// Public keys that may sign a Pro pass (domain/core/pro.dart), by key id, as
+/// base64url of the raw 32-byte Ed25519 key. Same values as web's PRO_PASS_KEYS.
+/// Empty until the friend-key signer exists: with no keys, no pass is accepted.
+const Map<String, String> proPassKeys = {};
+
+/// Where friend Pro keys are redeemed (the website's /api/v1/redeem).
+const proApiBase = 'https://zinemaker-3q0.pages.dev';
+
 bool isAllowed(String featureKey, bool proUnlocked) {
   final tier = tiers[featureKey];
   if (tier == null) return false; // unknown features stay locked

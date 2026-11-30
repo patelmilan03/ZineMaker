@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Redeeming a friend Pro key talks to the website (docs/friend-keys.md). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="zinemaker"
         android:name="${applicationName}"
