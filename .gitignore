@@ -57,3 +57,9 @@ desktop.ini
 zinemaker-handoff/HANDOFF.md
 zinemaker-handoff/PROMPT.md
 docs/session-prompt.md
+
+# ---- Cloudflare (friend Pro keys) ----------------------------------------
+.dev.vars
+.wrangler/
+keys-*.sql
+keys*.txt

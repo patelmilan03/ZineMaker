@@ -4,6 +4,7 @@
 
 import { PRO_PASS_KEYS } from '../core/config.ts';
 import { base64UrlDecode, judgePass, parsePass, type PassProblem, type ProPassClaims } from '../core/pro.ts';
+import { exportsLeft, recordExport, type ExportLog } from '../core/quota.ts';
 import * as store from './storage.ts';
 
 const PASS_META = 'proPass';
@@ -76,4 +77,42 @@ export async function savePass(token: string): Promise<ProStatus> {
   const status = await checkPass(token, await deviceId());
   if (status.pro) await store.setMeta(PASS_META, token.trim());
   return status;
+}
+
+export type RedeemOutcome = { ok: true; devicesUsed: number; maxDevices: number } | { ok: false; message: string };
+
+const MESSAGES: Record<string, string> = {
+  'invalid-key': 'That key isn’t right. Check it and try again.',
+  'key-full': 'That key is already in use on its two devices.',
+  'key-revoked': 'That key has been switched off.',
+  'rate-limited': 'Too many tries. Please wait an hour and try again.',
+  'bad-request': 'That doesn’t look like a key.',
+};
+
+/** Sends a friend key to the server and keeps the pass it returns. */
+export async function redeemKey(key: string): Promise<RedeemOutcome> {
+  let res: Response;
+  try {
+    res = await fetch('/api/v1/redeem', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ key, deviceId: await deviceId() }),
+    });
+  } catch {
+    return { ok: false, message: 'Couldn’t reach ZineMaker. Check your connection and try again.' };
+  }
+  const data = (await res.json().catch(() => ({}))) as { pass?: string; error?: string; devicesUsed?: number; maxDevices?: number };
+  if (!res.ok || !data.pass) return { ok: false, message: MESSAGES[data.error ?? ''] ?? 'Something went wrong. Please try again.' };
+  const status = await savePass(data.pass);
+  if (!status.pro) return { ok: false, message: 'The key worked but this app couldn’t verify it. Please update the app.' };
+  return { ok: true, devicesUsed: data.devicesUsed ?? 1, maxDevices: data.maxDevices ?? 2 };
+}
+
+// ---- the free export allowance (core/quota.ts), per device until accounts exist
+const EXPORT_LOG = 'exportLog';
+export async function exportsLeftThisMonth(limit: number): Promise<number> {
+  return exportsLeft(await store.getMeta<ExportLog | null>(EXPORT_LOG, null), limit, Date.now());
+}
+export async function countExport(): Promise<void> {
+  await store.setMeta(EXPORT_LOG, recordExport(await store.getMeta<ExportLog | null>(EXPORT_LOG, null), Date.now()));
 }
