@@ -1,6 +1,7 @@
 // Home / Library: a 3D carousel of the user's zines (ported from the demo's
 // ui/home.js and zine3d.js, with Transform widgets per D4b).
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import '../../core/app_sheets.dart';
 import '../../core/theme.dart';
 import '../../core/zm_icons.dart';
 import '../../core/zm_widgets.dart';
+import '../../fold/widgets/fold_tutorial_screen.dart' show TutorialHost;
 import 'zine_object.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -35,6 +37,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   void dispose() {
+    _warmTimer?.cancel();
     _pages?.dispose();
     _search.dispose();
     super.dispose();
@@ -83,7 +86,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  bool _warmed = false;
+  Timer? _warmTimer;
+
   Widget _body(LibraryState state) {
+    if (!_warmed && TutorialHost.available) {
+      _warmed = true;
+      // Load the fold tutorial's WebView in the background once the library
+      // is up, so opening it later is quick.
+      _warmTimer = Timer(const Duration(seconds: 2), TutorialHost.instance.warmUp);
+    }
     final items = state.filtered;
     final ids = [for (final z in items) z.id];
     if (_pages == null || ids.join(',') != _lastIds.join(',')) {

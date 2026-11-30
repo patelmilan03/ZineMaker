@@ -13,6 +13,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../domain/core/model.dart';
 import '../../../platform/images/preview_cache.dart';
+import '../../../platform/jpeg/jpeg_encoder.dart';
 import '../../../platform/render/render.dart';
 import '../../core/app_providers.dart';
 import '../../core/app_sheets.dart';
@@ -20,27 +21,91 @@ import '../../core/theme.dart';
 
 const tutorialAsset = 'assets/tutorial/index.html';
 
-/// Start message for the bundle: page size and the 8 pages as PNG data URLs,
-/// with the user's content and with big page numbers.
-Future<Map<String, Object?>> tutorialStartMessage(Zine zine, PreviewCache previews, {double widthPx = 420}) async {
+/// Start message for the bundle: page size and the 8 pages as JPEG data URLs
+/// (much faster to encode than PNG), with the user's content and with big
+/// page numbers. Pages render in parallel.
+Future<Map<String, Object?>> tutorialStartMessage(
+  Zine zine,
+  PreviewCache previews,
+  JpegEncoder encoder, {
+  double widthPx = 420,
+}) async {
   await previews.load(imageIdsOf(zine));
   Future<String> render(int p, {required bool test}) async {
     final r = await renderPageToImage(zine, p, widthPx, target: RenderTarget.print, getImage: previews.peek, test: test);
-    final png = await r.image.toByteData(format: ui.ImageByteFormat.png);
+    final rgba = await r.image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final w = r.image.width, h = r.image.height;
     r.image.dispose();
-    return 'data:image/png;base64,${base64Encode(png!.buffer.asUint8List())}';
+    final jpeg = await encoder.encode(rgba!.buffer.asUint8List(), w, h, quality: 90);
+    return 'data:image/jpeg;base64,${base64Encode(jpeg.bytes)}';
   }
 
   final size = zinePageSize(zine);
+  final pages = await Future.wait([
+    for (final test in [false, true])
+      for (var p = 1; p <= 8; p++) render(p, test: test),
+  ]);
   return {
     'pageWidthMm': size.widthMm,
     'pageHeightMm': size.heightMm,
     'filledPages': filledPageCount(zine),
-    'pages': {
-      'yours': [for (var p = 1; p <= 8; p++) await render(p, test: false)],
-      'numbers': [for (var p = 1; p <= 8; p++) await render(p, test: true)],
-    },
+    'pages': {'yours': pages.sublist(0, 8), 'numbers': pages.sublist(8)},
   };
+}
+
+/// One WebView with the tutorial page, loaded ahead of time (after the
+/// library opens) and reused, so opening the tutorial skips the WebView's
+/// start-up and the page load. Each visit calls start() again, which
+/// rebuilds the 3D view in the same page.
+class TutorialHost {
+  TutorialHost._();
+  static final instance = TutorialHost._();
+
+  WebViewController? _web;
+  Completer<bool> _loaded = Completer<bool>();
+  void Function(Map<String, dynamic> msg)? listener;
+
+  WebViewController get controller {
+    warmUp();
+    return _web!;
+  }
+
+  /// True once the page has loaded, false if it failed.
+  Future<bool> get loaded => _loaded.future;
+
+  /// False in host tests, where no WebView exists.
+  static bool get available => WebViewPlatform.instance != null;
+
+  void warmUp() {
+    if (_web != null || !available) return;
+    _web = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Zm.surface)
+      ..addJavaScriptChannel('ZmTutorial', onMessageReceived: (m) {
+        try {
+          listener?.call((jsonDecode(m.message) as Map).cast<String, dynamic>());
+        } catch (_) {}
+      })
+      ..setNavigationDelegate(NavigationDelegate(
+        // Stay inside the bundle: no links out.
+        onNavigationRequest: (r) => r.url.startsWith('file:') || r.url.startsWith('about:')
+            ? NavigationDecision.navigate
+            : NavigationDecision.prevent,
+        onPageFinished: (_) {
+          if (!_loaded.isCompleted) _loaded.complete(true);
+        },
+        onWebResourceError: (e) {
+          if ((e.isForMainFrame ?? true) && !_loaded.isCompleted) _loaded.complete(false);
+        },
+      ))
+      ..loadFlutterAsset(tutorialAsset);
+  }
+
+  /// After a failed load, the next visit tries again from scratch.
+  void reset() {
+    _web = null;
+    _loaded = Completer<bool>();
+  }
 }
 
 class FoldTutorialScreen extends ConsumerStatefulWidget {
@@ -57,44 +122,20 @@ class FoldTutorialScreen extends ConsumerStatefulWidget {
 }
 
 class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
-  late final WebViewController _web;
-  bool _started = false;
+  final _host = TutorialHost.instance;
   bool _left = false;
   Timer? _closing;
 
   @override
   void initState() {
     super.initState();
-    _web = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Zm.bgB)
-      ..addJavaScriptChannel('ZmTutorial', onMessageReceived: (m) => _onMessage(m.message))
-      ..setNavigationDelegate(NavigationDelegate(
-        // Stay inside the bundle: no links out.
-        onNavigationRequest: (r) => r.url.startsWith('file:') || r.url.startsWith('about:')
-            ? NavigationDecision.navigate
-            : NavigationDecision.prevent,
-        // Start once the page has loaded (the web bundle sends 'ready' only
-        // after start, once the 3D view is up).
-        onPageFinished: (_) => _start(),
-        onWebResourceError: (e) {
-          if (e.isForMainFrame ?? true) _fallback('The 3D view couldn’t load here.');
-        },
-      ))
-      ..loadFlutterAsset(tutorialAsset);
+    _host.listener = _onMessage;
+    _start();
   }
 
-  Future<void> _onMessage(String raw) async {
-    final Map<String, dynamic> msg;
-    try {
-      msg = (jsonDecode(raw) as Map).cast<String, dynamic>();
-    } catch (_) {
-      return;
-    }
+  void _onMessage(Map<String, dynamic> msg) {
     FoldTutorialScreen.messages.value = [...FoldTutorialScreen.messages.value, '${msg['type']}'];
     switch (msg['type']) {
-      case 'ready':
-        await _start(); // no-op once started; older bundles send it on load
       case 'close':
         // The bundle closes its sheet before asking for pictures or a
         // fallback, so wait a moment for either before leaving.
@@ -106,18 +147,24 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
         _closing?.cancel();
         _fallback(msg['reason'] as String?);
       default:
-        break; // 'step': nothing to do in the app yet
+        break; // 'ready', 'step': nothing to do in the app
     }
   }
 
+  /// Renders the pages while the page loads (or is already loaded), then
+  /// starts the tutorial.
   Future<void> _start() async {
-    if (_started) return;
-    _started = true;
     final zine = ref.read(libraryProvider).value?.byId(widget.zineId);
     if (zine == null) return _leave();
-    final msg = await tutorialStartMessage(zine, ref.read(appServicesProvider).previews);
-    if (!mounted) return;
-    await _web.runJavaScript('window.zmTutorial.start(${jsonEncode(msg)});');
+    final services = ref.read(appServicesProvider);
+    final web = _host.controller;
+    final (msg, ok) = await (tutorialStartMessage(zine, services.previews, services.encoder), _host.loaded).wait;
+    if (!mounted || _left) return;
+    if (!ok) {
+      _host.reset();
+      return _fallback('The 3D view couldn’t load here.');
+    }
+    await web.runJavaScript('window.zmTutorial.start(${jsonEncode(msg)});');
   }
 
   void _fallback(String? reason) =>
@@ -135,12 +182,15 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
   @override
   void dispose() {
     _closing?.cancel();
+    if (_host.listener == _onMessage) _host.listener = null;
+    // Blank the reused page so the next visit never shows this zine first.
+    _host.controller.runJavaScript("document.getElementById('tutorial')?.replaceChildren()").ignore();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Zm.surface,
-        body: SafeArea(child: WebViewWidget(controller: _web)),
+        body: SafeArea(child: WebViewWidget(controller: _host.controller)),
       );
 }
