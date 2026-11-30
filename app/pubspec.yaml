@@ -38,6 +38,14 @@ dependencies:
   riverpod_annotation: ^4.0.2
   pdf: 3.12.0 # exact: pdf_builder.dart uses two of its internal classes
   image: 4.10.0 # JPEG benchmark (lib/bench) and host tests. Exact: 4.11.0 does not compile against the archive 4.0.x that pdf 3.12 allows
+  drift: ^2.31.0
+  path_provider: ^2.1.6
+  path: ^1.9.1
+  image_picker: ^1.2.4
+  webview_flutter: ^4.14.1
+  flutter_svg: ^2.3.4
+  sqlite3_flutter_libs: ^0.5.42 # 0.6 is the end-of-life stub for sqlite3 3.x; drift 2.31 (the newest our Flutter allows) needs sqlite3 2.x
+  sqlite3: ^2.9.4
 
 dev_dependencies:
   flutter_test:
@@ -51,6 +59,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   riverpod_generator: ^4.0.3
   build_runner: ^2.15.1
+  drift_dev: ^2.31.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
