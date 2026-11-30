@@ -16,5 +16,5 @@
     "noEmit": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "test", "fixtures", "scripts", "e2e", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "test", "fixtures", "scripts", "e2e", "e2e-goldens", "vite.config.ts", "playwright.config.ts", "playwright.goldens.config.ts"]
 }

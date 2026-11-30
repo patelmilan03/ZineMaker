@@ -72,7 +72,7 @@ All of it lives in one private GitHub repo, with GitHub Actions running every su
 | domain | Pure Dart port of the core (no Flutter imports), entities, use cases (create zine, export, back up…) |
 | data | Drift database (zine JSON + sync columns), photo files, Drive client, Firestore client, RevenueCat |
 | presentation | Screens, Riverpod providers, `Transform`-based carousel and page turn, WebView tutorial, booklet SVG steps |
-| platform | Renderer (`dart:ui` Canvas → `PictureRecorder` → image), PDF (`pdf` package), JPEG encoder (benchmark pending, D3a), HEIC via Android's decoder (Android 9+) |
+| platform | Renderer (`dart:ui` Canvas → `PictureRecorder` → image), PDF (`pdf` package), JPEG encoder: Android `Bitmap.compress` over a method channel (D3a), HEIC via Android's decoder (Android 9+) |
 
 ## 5. Data
 

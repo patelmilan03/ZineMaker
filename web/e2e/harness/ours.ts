@@ -4,7 +4,7 @@ import { goldenCase } from '../golden/cases.ts';
 import { buildPdf } from '../../src/pdf/pdf.ts';
 import { MemoryImageStore } from '../../src/images/store.ts';
 import { useImageStore } from '../../src/images/images.ts';
-import { comparePdfs } from './compare.ts';
+import { comparePdfs, sheetRasters } from './compare.ts';
 import { loadTestImages, toBase64, fromBase64 } from './shared.ts';
 
 async function setup() {
@@ -28,4 +28,8 @@ async function compare(demoB64: string, oursB64: string, opts: { maskCheckLine: 
   return comparePdfs(fromBase64(demoB64), fromBase64(oursB64), opts);
 }
 
-Object.assign(window, { zmOurs: { ready: ready.then(() => true), build, compare } });
+async function sheets(b64: string) {
+  return sheetRasters(fromBase64(b64));
+}
+
+Object.assign(window, { zmOurs: { ready: ready.then(() => true), build, compare, sheets } });

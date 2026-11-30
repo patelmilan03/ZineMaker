@@ -87,7 +87,8 @@ Every decision Milan approves lands here: context, options, the decision and its
 ### D3a. Flutter: `dart:ui` Canvas + the `pdf` package
 **Options.** `pdf` (DavBfr, Apache-2.0) · Syncfusion PDF (commercial licence) · Android's native `PdfDocument` via a platform channel (Android only).
 **Decision.** Pages drawn with `dart:ui` Canvas through `PictureRecorder`, turned into images at 300 DPI, and placed on sheets with the `pdf` package.
-**Consequences.** `dart:ui` can encode PNG but not JPEG. In the print milestone Claude Code benchmarks a native Android JPEG encoder against a pure-Dart one and brings the numbers to Milan before choosing. Dashed cut lines through `pdf`'s graphics API are to be confirmed in that milestone. The same author's `printing` package can later open Android's print dialog (not decided).
+**Consequences.** `dart:ui` can encode PNG but not JPEG. In the print milestone Claude Code benchmarks a native Android JPEG encoder against a pure-Dart one and brings the numbers to Milan before choosing.
+**Encoder (2026-11-30, picked by Milan).** Android's `Bitmap.compress` through the `zinemaker/jpeg` method channel. On a OnePlus CPH2707 it encoded 20 A3-booklet pages (2480 × 3508 px, quality 92) in 4.3 s against 16.4 s for pure-Dart `package:image`, with identical PSNR and peak memory within 21 MB (`docs/m4-jpeg-benchmark.md`). Android only: there is no iPhone build planned or testable (no Apple developer account, iPhone or Mac), so no iOS encoder is written. Dashed cut lines through `pdf`'s graphics API are to be confirmed in that milestone. The same author's `printing` package can later open Android's print dialog (not decided).
 
 ### D3b. Web: keep pdf-lib 1.17.1
 **Options.** Keep pdf-lib 1.17.1 · `@cantoo/pdf-lib` (maintained fork, same API) · jsPDF (different API).
@@ -481,3 +482,39 @@ ZineMaker/
 
 ### D14i. Dependencies added in M3 (all free)
 Runtime: `pdf-lib` 1.17.1 (MIT, D3b), `@fontsource/courier-prime` 5.3.0 (OFL-1.1). Dev only: `@playwright/test` 1.65.1 (Apache-2.0) plus its Chromium download, `pdfjs-dist` 6.5.438 (Apache-2.0), `pixelmatch` 8.0.0 (ISC). All pinned exactly.
+
+---
+
+## D15. Print output on Flutter (M4)
+
+2026-11-30 · encoder picked by Milan (D3a); F2 answered by Milan ("use defaults": committed reference images); the rest are Claude Code's defaults, accepted with that answer
+
+**Context.** M4 ports the web's print pipeline (`render.ts`, `images.ts`, `pdf.ts`) to Flutter and proves the Flutter PDFs match the web's per D3c.
+
+### D15a. Module layout
+**Decision.** `lib/platform/render/render.dart` (one renderer for editor, thumbnails, 3D and print, D2c), `lib/platform/images/images.dart` (`ImageStore`, `MemoryImageStore`, decode originals at print size), `lib/platform/pdf/pdf_builder.dart`, `lib/platform/jpeg/jpeg_encoder.dart`. Pure helpers (image sizing, the 5 cm check line, PDF file names) in `lib/domain/print/print_units.dart`, with the web's unit tests ported. Photo import and editing previews arrive with the editor in M6.
+
+### D15b. Text drawing
+**Decision.** Line breaks and sizes come from `textfit` (D11e); Flutter only draws each line with `ParagraphBuilder` at the computed baseline. Canvas 2D's `textBaseline` values map to the paragraph box (alphabetic: the paragraph's alphabetic baseline on y; top/middle/bottom: the box's top, centre, bottom).
+
+### D15c. Print font
+**Decision.** Courier Prime regular and bold TTFs in `app/assets/fonts/`, built by `app/tool/make_fonts.py` from the exact @fontsource 5.3.0 files the web bundles (D14c): latin and latin-ext merged per weight with fontTools. The script asserts every mapped character (358) is 1228/2048 em, and a test checks Flutter measures the same.
+
+### D15d. PDF writing
+**Decision.** `pdf` 3.12.0 (Apache-2.0), pinned exactly. Only low-level calls, in the web's order and units. Photo pages are JPEG at quality 92 from the Android encoder (D3a); pages without a photo are lossless RGB with Flate (the web embeds PNG, which pdf-lib also stores as Flate). Each page image is compressed as soon as it's drawn, using two of `pdf`'s internal classes (an image stream that is already compressed and a raw content stream) so no uncompressed page waits in memory until save. Placement operators match pdf-lib's (`q w 0 0 h x y cm /Im Do Q`).
+**Consequences.** Upgrading `pdf` needs a check of those internals. `image` is pinned to 4.10.0 (4.11.0 doesn't compile against the archive 4.0.x that `pdf` 3.12 allows); it's used only by the benchmark and host tests.
+
+### D15e. Reference images (answers F2)
+**Options.** Commit a PNG set · take the web rasters from a CI artifact.
+**Decision.** Committed. `npm run goldens` in `web/` builds all 15 golden zines (D14e) with the web pipeline, rasterises every sheet side with pdfjs at 150 DPI (the M3 comparison's settings) and writes `shared/goldens/<case>/sheet-<n>.png` as RGB PNGs (75 files, 13 MB). Rerun it after a deliberate change to web print output.
+
+### D15f. How Flutter is compared with the web
+**Decision.** Two tests over the same 15 zines.
+- Structure (`pdf_builder_test.dart`): the Flutter PDF is parsed (a small reader independent of `pdf`): sheet count and sizes, page images in cell order within ±0.05 mm, image pixel sizes, JPEG for photo pages and Flate for the rest, one dashed cut line per mark, and the test sheet's 50.00 mm check line.
+- Pixels (`golden_pixels_test.dart`): Flutter has no PDF rasteriser, so each sheet is composed as the PDF places it: pages rendered at print DPI by the Flutter renderer, photo pages through a JPEG round trip, scaled to 150 DPI, plus the dashed cut lines. The test sheet's Helvetica label and 5 cm line are masked (their geometry is checked in the structure test). Compared with a Dart port of pixelmatch 8 (threshold 0.1, anti-aliased pixels ignored), the web's rule.
+**Tolerance.** Correct sheets differ from the web's by 0.05% to 1.6% of pixels, mostly the test photos' 1 px grid lines, which Flutter and Chrome resample differently. A single cap loose enough for that would miss a 0.1 mm page shift (about +0.45 percentage points on a text-only sheet). So each sheet side has a recorded baseline (`test/print/golden_pixel_baselines.json`); a sheet fails above its baseline + 0.25 percentage points, or above 2% in any case. Shifting every page 0.1 mm fails all 15 zines. Rerun with `UPDATE_PIXEL_BASELINES=1` after a deliberate change to either renderer and review the baselines diff.
+
+### D15g. On-device checks
+**Decision.** Two profile-mode screens outside the app: `lib/bench/jpeg_bench_main.dart` (the D3a benchmark) and `lib/bench/export_check_main.dart` (exports the golden booklet pattern as a 20-page A3 booklet with 12 MP photos, reports time and peak memory, and saves the PDF where `adb` can pull it). The golden zines are shared with the tests from `lib/bench/golden_cases.dart`, a port of `web/e2e/golden/cases.ts`.
+**Result (2026-11-30, OnePlus CPH2707, Android 16, profile build).** The 20-page A3 booklet (10 photo pages from 12 MP originals, 5 sheets, 10 sides) exported in 7.5 s: 7.3 s drawing and encoding pages, 6 ms placing them, 0.16 s saving. Peak RSS 441 MB (118 MB at start). The PDF is 12.8 MB, A3 sheets, and was pulled and checked by eye.
+
