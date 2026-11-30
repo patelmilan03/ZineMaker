@@ -1,0 +1,1016 @@
+// Editor: spreads on a stage, a contextual panel, and a page strip.
+// Ported from the demo's ui/editor.js. New in M5: undo/redo (D16b) and the
+// printable-characters rule for text (D13f).
+import { h, icon, fab, toast, segmented, slider, promptDialog, closestOf, type Slider } from './dom.ts';
+import { renderPageToCanvas, pageTextLayout, type DrawInfo, type PageTextLayout } from '../render/render.ts';
+import { pageBoxes, fitInnerBox, resolvePhoto, dpiStatus, fullTextRangePt, type Box } from '../core/layout.ts';
+import {
+  pageRole,
+  zinePageSize,
+  spreadsOf,
+  formatLabel,
+  newPhoto,
+  swapLayout,
+  zineBackground,
+  backgroundSummary,
+  hasPageOverrides,
+  type Page,
+  type Photo,
+  type PageBackground,
+  type TextMode,
+  type BackMode,
+  type Zine,
+} from '../core/model.ts';
+import { openBackgroundSheet, patternOptions, canUsePattern } from './background.ts';
+import { importImageFile, peekPreview, preloadPreviews, onPreviewLoaded } from '../images/images.ts';
+import { TEXT_LIMITS, PHOTO, AUTOSAVE_MS, IMAGES } from '../core/config.ts';
+import { printableOnly } from '../core/charset.ts';
+import { storageMode } from '../app/storage.ts';
+import { UndoHistory } from '../app/history.ts';
+import type { App, Params, ScreenApi } from '../app/app.ts';
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const dprNow = () => Math.min(window.devicePixelRatio || 1, 2);
+const CHARSET_NOTE = 'Some characters can’t be printed with the zine’s typewriter font, so they were left out.';
+
+interface View {
+  p: number;
+  wrap: HTMLDivElement;
+  canvas: HTMLCanvasElement;
+  badge: HTMLSpanElement;
+  busy: HTMLDivElement;
+  cssW: number;
+  wheelT?: ReturnType<typeof setTimeout>;
+}
+
+type Gesture =
+  | { type: 'tap' | 'pan' | 'none'; x: number; y: number; canPan: boolean; panX: number; panY: number }
+  | { type: 'pinch'; d0: number; z0: number };
+
+export async function mount(host: HTMLElement, params: Params, app: App): Promise<ScreenApi> {
+  const source = app.zine(params.id);
+  if (!source) {
+    void app.go('home', {}, { replace: true });
+    return { destroy() {} };
+  }
+  let zine: Zine = JSON.parse(JSON.stringify(source)) as Zine;
+  const spreads = spreadsOf(zine);
+  let selected = clamp(params.page || 1, 1, zine.pageCount);
+  let spreadIdx = spreads.findIndex((s) => s.includes(selected));
+  let views: View[] = [];
+  const thumbs = new Map<number, HTMLCanvasElement>();
+  let refs: { zoom?: Slider; dpi?: HTMLParagraphElement } = {};
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  let thumbTimer: ReturnType<typeof setTimeout> | undefined;
+  let dirty = false;
+  let destroyed = false;
+  const dirtyThumbs = new Set<number>();
+  const history = new UndoHistory<Zine>(zine);
+
+  const size = () => zinePageSize(zine);
+  const pageAt = (p: number): Page => zine.pages[p - 1]!;
+
+  // ------------------------------------------------------------ header
+  const nameBtn = h('button', { class: 'name-btn', type: 'button', title: 'Rename' });
+  const status = h('span', { class: 'save-status', 'aria-live': 'polite' });
+  const fmtEl = h('span', { class: 'fmt' });
+  const pagesEl = h('span', { class: 'pages hide-xs' });
+  const sub = h('p', { class: 'bar-sub' }, fmtEl, pagesEl, status);
+  nameBtn.addEventListener('click', rename);
+  const undoBtn = fab('undo', 'Undo', () => undo(), 'icon-btn');
+  const redoBtn = fab('redo', 'Redo', () => redo(), 'icon-btn');
+  undoBtn.title = 'Undo (Ctrl+Z)';
+  redoBtn.title = 'Redo (Ctrl+Shift+Z)';
+  const header = h(
+    'header',
+    { class: 'bar' },
+    fab('back', 'Back to library', () => leave('home'), 'icon-btn'),
+    h('div', { class: 'bar-titles' }, nameBtn, sub),
+    h(
+      'div',
+      { class: 'bar-actions' },
+      undoBtn,
+      redoBtn,
+      fab('book', 'Preview in 3D', () => leave('preview'), 'icon-btn'),
+      h('button', { class: 'btn light sm', type: 'button', onClick: () => leave('export') }, icon('share', 18), h('span', { class: 'hide-xs', text: 'Export' })),
+    ),
+  );
+
+  // ------------------------------------------------------------ layout
+  const spreadEl = h('div', { class: 'spread' });
+  const stageHint = h('p', { class: 'stage-hint' });
+  const stage = h('section', { class: 'stage', 'aria-label': 'Current spread' }, spreadEl, stageHint);
+  const panel = h('aside', { class: 'panel', 'aria-label': 'Page settings' });
+  const strip = h('nav', { class: 'strip', 'aria-label': 'Pages' });
+  const fileInput = h('input', { type: 'file', accept: IMAGES.acceptedTypes, class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true', 'data-testid': 'photo-input' });
+  const body = h('div', { class: 'editor-body' }, stage, panel, strip);
+  const screen = h('main', { class: 'screen editor' }, header, body, fileInput);
+  host.appendChild(screen);
+
+  function syncHeader(): void {
+    nameBtn.textContent = zine.name;
+    fmtEl.textContent = formatLabel(zine);
+    pagesEl.textContent = `· ${zine.pageCount} pages`;
+  }
+
+  function setStatus(s: 'saving' | 'saved' | 'error'): void {
+    const mem = storageMode() === 'memory';
+    status.textContent = s === 'saving' ? 'Saving…' : s === 'error' ? 'Not saved' : mem ? 'Saved for this session' : 'Saved';
+    status.dataset.state = s;
+  }
+
+  function syncUndo(): void {
+    undoBtn.disabled = !history.canUndo;
+    redoBtn.disabled = !history.canRedo;
+  }
+
+  // ------------------------------------------------------------ saving
+  /** A committed edit: one undo step (merged with the last if `key` matches), then autosave. */
+  function commit(key?: string): void {
+    history.record(zine, key);
+    syncUndo();
+    scheduleSave();
+  }
+  function scheduleSave(): void {
+    dirty = true;
+    setStatus('saving');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flush, AUTOSAVE_MS);
+  }
+  async function flush(): Promise<void> {
+    clearTimeout(saveTimer);
+    if (!dirty) return;
+    dirty = false;
+    zine.updatedAt = Date.now();
+    try {
+      await app.saveZine(zine);
+      if (!destroyed) setStatus('saved');
+    } catch (e) {
+      console.error(e);
+      if (!destroyed) setStatus('error');
+      toast('Couldn’t save. Your browser storage may be full.', 'error');
+    }
+  }
+
+  // ------------------------------------------------------------ undo / redo
+  function restore(snapshot: Zine | null): void {
+    if (!snapshot) return;
+    zine = snapshot;
+    syncHeader();
+    buildSpread();
+    buildPanel();
+    paintThumbs([...thumbs.keys()]);
+    syncUndo();
+    scheduleSave();
+  }
+  const undo = () => restore(history.undo());
+  const redo = () => restore(history.redo());
+
+  const onUndoKey = (e: KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    if (document.querySelector('.backdrop')) return; // a sheet is open
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) {
+      e.preventDefault();
+      undo();
+    } else if ((k === 'z' && e.shiftKey) || k === 'y') {
+      e.preventDefault();
+      redo();
+    }
+  };
+  document.addEventListener('keydown', onUndoKey);
+
+  async function leave(where: 'home' | 'preview' | 'export'): Promise<void> {
+    await flush();
+    if (where === 'home') void app.go('home', { focusId: zine.id });
+    else if (where === 'preview') void app.go('preview', { id: zine.id, from: 'editor', page: selected });
+    else void app.go('export', { id: zine.id, from: 'editor' });
+  }
+
+  async function rename(): Promise<void> {
+    const v = await promptDialog({
+      title: 'Rename zine',
+      label: 'Name in your library',
+      value: zine.name,
+      maxLength: TEXT_LIMITS.name,
+      clean: (s) => printableOnly(s).text,
+    });
+    if (!v) return;
+    zine.name = v;
+    zine.nameLinked = false;
+    syncHeader();
+    commit();
+  }
+
+  // ------------------------------------------------------------ stage
+  function photoCapable(p: number): boolean {
+    const r = pageRole(zine, p);
+    return r === 'cover' || r === 'photo';
+  }
+
+  function pageLabel(p: number): string {
+    const r = pageRole(zine, p);
+    if (r === 'cover') return 'Front cover';
+    if (r === 'back') return 'Back cover';
+    return `Page ${p}`;
+  }
+
+  function buildSpread(): void {
+    spreadEl.textContent = '';
+    const pages = spreads[spreadIdx]!;
+    spreadEl.classList.toggle('single', pages.length === 1);
+    views = pages.map((p) => makeView(p));
+    views.forEach((v) => spreadEl.appendChild(v.wrap));
+    sizeSpread();
+    stageHint.textContent = hintFor();
+  }
+
+  function hintFor(): string {
+    const p = selected;
+    if (photoCapable(p)) {
+      return pageAt(p).photo ? 'Drag to move the photo · pinch or scroll to zoom' : 'Tap the empty slot to add a photo, or drop one on it';
+    }
+    return 'Tap a page to edit it';
+  }
+
+  function makeView(p: number): View {
+    const canvas = h('canvas', { 'aria-hidden': 'true' });
+    const badge = h('span', { class: 'dpi-badge', hidden: true });
+    const busy = h('div', { class: 'pg-busy', hidden: true }, h('span', { class: 'spinner' }), h('span', { text: 'Adding photo…' }));
+    const wrap = h('div', { class: 'pg', tabindex: '0', role: 'button', 'data-page': p }, canvas, badge, busy, h('span', { class: 'pg-num', 'aria-hidden': 'true', text: pageLabel(p) }));
+    const v: View = { p, wrap, canvas, badge, busy, cssW: 0 };
+    wireView(v);
+    return v;
+  }
+
+  function sizeSpread(): void {
+    const r = stage.getBoundingClientRect();
+    const hintH = window.innerWidth >= 960 ? 54 : 30;
+    const pad = 12;
+    const { widthMm: W, heightMm: H } = size();
+    const aspect = W / H;
+    const availW = Math.max(80, r.width - pad * 2);
+    const availH = Math.max(80, r.height - pad * 2 - hintH);
+    const single = views.length === 1;
+    const pw = Math.floor(single ? Math.min(availW * 0.72, availH * aspect) : Math.min(availW / 2, availH * aspect));
+    const ph = Math.floor(pw / aspect);
+    views.forEach((v) => {
+      v.cssW = pw;
+      v.wrap.style.width = `${pw}px`;
+      v.wrap.style.height = `${ph}px`;
+      draw(v);
+    });
+  }
+
+  function draw(v: View): void {
+    if (!v.cssW) return;
+    const { info } = renderPageToCanvas(zine, v.p, v.cssW * dprNow(), { target: 'screen', getImage: peekPreview }, v.canvas);
+    v.wrap.classList.toggle('selected', v.p === selected);
+    v.wrap.setAttribute('aria-pressed', String(v.p === selected));
+    v.wrap.setAttribute('aria-label', `${pageLabel(v.p)}, ${pageRole(zine, v.p)} page${v.p === selected ? ', selected' : ''}`);
+    const st = info.photo ? dpiStatus(info.photo.dpi) : 'ok';
+    v.badge.hidden = st === 'ok';
+    if (st !== 'ok' && info.photo) {
+      v.badge.className = `dpi-badge ${st}`;
+      v.badge.textContent = st === 'low' ? `Low res · ${Math.round(info.photo.dpi)} DPI` : `${Math.round(info.photo.dpi)} DPI`;
+      v.badge.title = 'Below 300 DPI at this size';
+    }
+    if (v.p === selected) updateDpiLine(info);
+  }
+
+  let drawRaf = 0;
+  const pendingDraw = new Set<number>();
+  function redraw(p = selected): void {
+    pendingDraw.add(p);
+    if (!drawRaf) {
+      drawRaf = requestAnimationFrame(() => {
+        drawRaf = 0;
+        views.forEach((v) => pendingDraw.has(v.p) && draw(v));
+        pendingDraw.clear();
+      });
+    }
+    markThumb(p);
+  }
+
+  // ------------------------------------------------------------ gestures
+  function slotFor(p: number): Box {
+    const { widthMm: W, heightMm: H } = size();
+    return pageBoxes(pageRole(zine, p), W, H).photo!;
+  }
+
+  function clampPhoto(p: number, photo: Photo): void {
+    const src = peekPreview(photo.imageId);
+    if (!src) return;
+    const r = resolvePhoto(slotFor(p), photo, src.w, src.h);
+    photo.panX = r.panX;
+    photo.panY = r.panY;
+  }
+
+  function wireView(v: View): void {
+    const pointers = new Map<number, { x: number; y: number }>();
+    let g: Gesture | null = null;
+
+    const photoOf = () => pageAt(v.p).photo;
+    const boxFor = (photo: Photo) => (photo.mode === 'fit' ? fitInnerBox(slotFor(v.p)) : slotFor(v.p));
+    const dist = () => {
+      const [a, b] = [...pointers.values()];
+      return Math.hypot(a!.x - b!.x, a!.y - b!.y) || 1;
+    };
+
+    v.wrap.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      try {
+        v.wrap.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const photo = photoOf();
+      const canPan = Boolean(photoCapable(v.p) && photo && peekPreview(photo.imageId));
+      if (pointers.size === 1) {
+        g = { type: 'tap', x: e.clientX, y: e.clientY, canPan, panX: photo?.panX || 0, panY: photo?.panY || 0 };
+      } else if (pointers.size === 2 && canPan && photo) {
+        g = { type: 'pinch', d0: dist(), z0: photo.zoom };
+      }
+    });
+    v.wrap.addEventListener('pointermove', (e) => {
+      if (!pointers.has(e.pointerId) || !g) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const photo = photoOf();
+      if (g.type === 'pinch') {
+        if (pointers.size === 2 && photo) {
+          photo.zoom = clamp((g.z0 * dist()) / g.d0, PHOTO.zoomMin, PHOTO.zoomMax);
+          clampPhoto(v.p, photo);
+          refs.zoom?.setValue(photo.zoom);
+          if (v.p !== selected) select(v.p, false);
+          redraw(v.p);
+        }
+        return;
+      }
+      const dx = e.clientX - g.x;
+      const dy = e.clientY - g.y;
+      if (g.type === 'tap' && Math.hypot(dx, dy) > 5) g.type = g.canPan ? 'pan' : 'none';
+      if (g.type === 'pan' && photo) {
+        e.preventDefault();
+        const { widthMm: W } = size();
+        const mmPerPx = W / v.cssW;
+        const box = boxFor(photo);
+        photo.panX = g.panX + (dx * mmPerPx) / box.w;
+        photo.panY = g.panY + (dy * mmPerPx) / box.h;
+        clampPhoto(v.p, photo);
+        if (v.p !== selected) select(v.p, false);
+        redraw(v.p);
+      }
+    });
+    const end = (e: PointerEvent) => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.delete(e.pointerId);
+      if (!g) return;
+      if (g.type === 'tap' && pointers.size === 0) tapPage(v.p);
+      if ((g.type === 'pan' || g.type === 'pinch') && pointers.size === 0) commit();
+      if (pointers.size === 0) g = null;
+      else if (g.type === 'pinch') {
+        commit();
+        g = { type: 'none', x: 0, y: 0, canPan: false, panX: 0, panY: 0 };
+      }
+    };
+    v.wrap.addEventListener('pointerup', end);
+    v.wrap.addEventListener('pointercancel', end);
+
+    v.wrap.addEventListener(
+      'wheel',
+      (e) => {
+        const photo = photoOf();
+        if (!photo || !photoCapable(v.p)) return;
+        e.preventDefault();
+        photo.zoom = clamp(photo.zoom * Math.exp(-e.deltaY * 0.0015), PHOTO.zoomMin, PHOTO.zoomMax);
+        clampPhoto(v.p, photo);
+        if (v.p !== selected) select(v.p, false);
+        refs.zoom?.setValue(photo.zoom);
+        redraw(v.p);
+        clearTimeout(v.wheelT);
+        v.wheelT = setTimeout(() => commit(), 250);
+      },
+      { passive: false },
+    );
+
+    v.wrap.addEventListener('keydown', (e) => {
+      const photo = photoOf();
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        tapPage(v.p);
+        return;
+      }
+      if (!photo || !photoCapable(v.p) || e.ctrlKey || e.metaKey) return;
+      const step = e.shiftKey ? 0.1 : 0.02;
+      let used = true;
+      if (e.key === 'ArrowLeft') photo.panX -= step;
+      else if (e.key === 'ArrowRight') photo.panX += step;
+      else if (e.key === 'ArrowUp') photo.panY -= step;
+      else if (e.key === 'ArrowDown') photo.panY += step;
+      else if (e.key === '+' || e.key === '=') photo.zoom = clamp(photo.zoom * 1.1, PHOTO.zoomMin, PHOTO.zoomMax);
+      else if (e.key === '-') photo.zoom = clamp(photo.zoom / 1.1, PHOTO.zoomMin, PHOTO.zoomMax);
+      else used = false;
+      if (!used) return;
+      e.preventDefault();
+      clampPhoto(v.p, photo);
+      refs.zoom?.setValue(photo.zoom);
+      redraw(v.p);
+      commit(`nudge:${v.p}`);
+    });
+
+    // drag and drop a photo file
+    v.wrap.addEventListener('dragover', (e) => {
+      if (!photoCapable(v.p)) return;
+      e.preventDefault();
+      v.wrap.classList.add('drop');
+    });
+    v.wrap.addEventListener('dragleave', () => v.wrap.classList.remove('drop'));
+    v.wrap.addEventListener('drop', (e) => {
+      v.wrap.classList.remove('drop');
+      if (!photoCapable(v.p)) return;
+      e.preventDefault();
+      const files = [...(e.dataTransfer?.files || [])];
+      const file = files.find((f) => f.type.startsWith('image/')) || files[0];
+      if (file) void importPhoto(v.p, file);
+    });
+  }
+
+  function tapPage(p: number): void {
+    const empty = photoCapable(p) && !pageAt(p).photo;
+    if (p !== selected) select(p);
+    if (empty) openPicker(p);
+  }
+
+  // ------------------------------------------------------------ photos
+  let pickerTarget: number | null = null;
+  function openPicker(p: number): void {
+    pickerTarget = p;
+    fileInput.value = '';
+    fileInput.click();
+  }
+  fileInput.addEventListener('change', () => {
+    const f = fileInput.files?.[0];
+    if (f && pickerTarget) void importPhoto(pickerTarget, f);
+  });
+
+  async function importPhoto(p: number, file: File): Promise<void> {
+    const v = views.find((x) => x.p === p);
+    if (v) v.busy.hidden = false;
+    try {
+      const id = await importImageFile(file, zine.id);
+      if (destroyed) return;
+      const page = pageAt(p);
+      const keep = page.photo ? { mode: page.photo.mode } : {};
+      // The old photo stays stored until the editor closes, so undo can bring it back (D16b).
+      page.photo = { ...newPhoto(id), ...keep };
+      select(p);
+      redraw(p);
+      buildPanel();
+      commit();
+    } catch (err) {
+      toast((err as Error).message || 'Couldn’t add that photo.', 'error');
+    } finally {
+      if (v) v.busy.hidden = true;
+    }
+  }
+
+  function removePhoto(): void {
+    pageAt(selected).photo = null;
+    buildPanel();
+    redraw(selected);
+    stageHint.textContent = hintFor();
+    commit();
+  }
+
+  // ------------------------------------------------------------ selection
+  function select(p: number, rebuild = true): void {
+    const prev = selected;
+    selected = p;
+    history.breakMerge();
+    const si = spreads.findIndex((s) => s.includes(p));
+    if (si !== spreadIdx) {
+      spreadIdx = si;
+      buildSpread();
+      syncStrip();
+    } else {
+      views.forEach((v) => {
+        if (v.p === prev || v.p === p) redraw(v.p);
+      });
+    }
+    stageHint.textContent = hintFor();
+    if (rebuild) buildPanel();
+  }
+
+  function goSpread(i: number): void {
+    spreadIdx = i;
+    const pages = spreads[i]!;
+    selected = pages.find((p) => photoCapable(p)) || pages[0]!;
+    history.breakMerge();
+    buildSpread();
+    buildPanel();
+    syncStrip();
+  }
+
+  // ------------------------------------------------------------ panel
+  function buildPanel(): void {
+    panel.textContent = '';
+    refs = {};
+    const p = selected;
+    const role = pageRole(zine, p);
+    const page = pageAt(p);
+    const titles = {
+      cover: ['Front cover', 'Page 1 · photo and title'],
+      photo: [`Page ${p}`, 'Photo page'],
+      text: [`Page ${p}`, 'Text page'],
+      back: ['Back cover', `Page ${p} · blank or a short line`],
+    } as const;
+    panel.appendChild(h('div', { class: 'panel-head' }, h('h2', { text: titles[role][0] }), h('span', { class: 'panel-sub', text: titles[role][1] })));
+    if (role === 'cover') {
+      panel.appendChild(titleControls(page));
+      panel.appendChild(photoControls(page));
+    } else if (role === 'photo') {
+      panel.appendChild(photoControls(page));
+    } else if (role === 'text') {
+      panel.appendChild(textControls(page));
+    } else {
+      panel.appendChild(backControls(page));
+    }
+    panel.appendChild(backgroundControls(page));
+    if (role === 'photo' || role === 'text') panel.appendChild(proControls());
+    const v = views.find((x) => x.p === p);
+    if (v) draw(v);
+  }
+
+  function photoControls(page: Page): HTMLDivElement {
+    const has = Boolean(page.photo);
+    const add = h('button', { class: 'btn secondary sm', type: 'button', onClick: () => openPicker(selected) }, icon('imagePlus', 18), h('span', { text: has ? 'Replace photo' : 'Add photo' }));
+    const topRow = h('div', { class: 'row' }, add);
+    if (has) topRow.appendChild(fab('trash', 'Remove photo', removePhoto, 'icon-btn ink'));
+
+    const ph = page.photo || newPhoto('');
+    const modeText = (m: string) => (m === 'fill' ? 'Covers the slot; drag to choose the crop.' : 'Shows the whole photo with a paper border.');
+    const modeNote = h('p', { class: 'note', text: modeText(ph.mode) });
+    const mode = segmented({
+      label: 'Photo sizing',
+      options: [
+        { value: 'fill', label: 'Fill' },
+        { value: 'fit', label: 'Fit' },
+      ],
+      value: ph.mode,
+      onChange: (val) => {
+        if (!page.photo) return;
+        page.photo.mode = val as Photo['mode'];
+        page.photo.panX = 0;
+        page.photo.panY = 0;
+        mode.setValue(val);
+        modeNote.textContent = modeText(val);
+        redraw(selected);
+        commit();
+      },
+    });
+
+    const zoom = slider({
+      id: 'ctl-zoom',
+      label: 'Zoom',
+      min: PHOTO.zoomMin,
+      max: PHOTO.zoomMax,
+      step: 0.01,
+      value: ph.zoom,
+      format: (x) => `${x.toFixed(2)}×`,
+      onInput: (x) => {
+        if (!page.photo) return;
+        page.photo.zoom = x;
+        clampPhoto(selected, page.photo);
+        redraw(selected);
+      },
+      onChange: () => commit(),
+    });
+    refs.zoom = zoom;
+
+    const fine = slider({
+      id: 'ctl-rot',
+      label: 'Straighten',
+      min: PHOTO.fineRotateMin,
+      max: PHOTO.fineRotateMax,
+      step: 0.5,
+      value: ph.fine,
+      format: (x) => `${x > 0 ? '+' : ''}${x}°`,
+      onInput: (x) => {
+        if (!page.photo) return;
+        page.photo.fine = x;
+        clampPhoto(selected, page.photo);
+        redraw(selected);
+      },
+      onChange: () => commit(),
+    });
+    const quarter = (dir: number) => {
+      if (!page.photo) return;
+      page.photo.quarter = (page.photo.quarter + dir + 4) % 4;
+      clampPhoto(selected, page.photo);
+      redraw(selected);
+      commit();
+    };
+    const reset = h('button', { class: 'link-btn', type: 'button' }, 'Reset');
+    reset.addEventListener('click', () => {
+      if (!page.photo) return;
+      Object.assign(page.photo, { zoom: 1, quarter: 0, fine: 0, panX: 0, panY: 0 });
+      zoom.setValue(1);
+      fine.setValue(0);
+      redraw(selected);
+      commit();
+    });
+    const rotRow = h(
+      'div',
+      { class: 'row rot-row' },
+      h('span', { class: 'slider-label', text: 'Rotate' }),
+      fab('rotL', 'Rotate left 90°', () => quarter(-1), 'icon-btn ink'),
+      fab('rotR', 'Rotate right 90°', () => quarter(1), 'icon-btn ink'),
+      reset,
+    );
+    const dpi = h('p', { class: 'dpi-line' });
+    refs.dpi = dpi;
+    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }), mode, modeNote, zoom, rotRow, fine);
+    return h('div', { class: 'group' }, topRow, fs, dpi);
+  }
+
+  function updateDpiLine(info: DrawInfo): void {
+    const el = refs.dpi;
+    if (!el) return;
+    if (!info?.photo) {
+      el.textContent = '';
+      el.className = 'dpi-line';
+      return;
+    }
+    const d = Math.round(info.photo.dpi);
+    const st = dpiStatus(info.photo.dpi);
+    el.className = `dpi-line ${st}`;
+    el.textContent =
+      st === 'ok'
+        ? `Print quality: good (about ${d} DPI at this size).`
+        : st === 'warn'
+          ? `About ${d} DPI at this size: may print a little soft. Zoom out or use a larger photo.`
+          : `About ${d} DPI at this size: too low for a sharp print. Use a larger photo or zoom out.`;
+  }
+
+  type TextField = 'title' | 'caption' | 'body' | 'backText';
+
+  /**
+   * A text input whose edits are refused once the page is full, and which
+   * drops characters the print font doesn't have (D13f).
+   */
+  function guardedText({
+    id,
+    multiline,
+    field,
+    limit,
+    page,
+    rows = 3,
+    placeholder,
+    onAccepted,
+  }: {
+    id: string;
+    multiline: boolean;
+    field: TextField;
+    limit: number;
+    page: Page;
+    rows?: number;
+    placeholder: string;
+    onAccepted?: (v: string, t: PageTextLayout | null) => void;
+  }): { el: HTMLInputElement | HTMLTextAreaElement; meta: HTMLDivElement } {
+    const attrs = { class: 'field', id, maxlength: limit, placeholder, autocomplete: 'off', spellcheck: 'true' };
+    const el: HTMLInputElement | HTMLTextAreaElement = multiline ? h('textarea', { ...attrs, rows }) : h('input', { ...attrs, type: 'text' });
+    el.value = page[field] || '';
+    const counter = h('span', { class: 'counter' });
+    const full = h('span', { class: 'full-note', hidden: true });
+    let fullT: ReturnType<typeof setTimeout> | undefined;
+    const showNote = (text: string) => {
+      full.textContent = text;
+      full.hidden = false;
+      clearTimeout(fullT);
+      fullT = setTimeout(() => (full.hidden = true), text === CHARSET_NOTE ? 4000 : 2200);
+    };
+    let lastGood = el.value;
+    let caret = 0;
+    const showCount = () => {
+      counter.textContent = `${el.value.length} / ${limit}`;
+      counter.classList.toggle('near', el.value.length >= limit * 0.9);
+    };
+    showCount();
+    el.addEventListener('beforeinput', () => {
+      caret = el.selectionStart ?? el.value.length;
+    });
+    el.addEventListener('input', () => {
+      const clean = printableOnly(el.value);
+      if (clean.removed) {
+        const pos = Math.max(0, (el.selectionStart ?? clean.text.length) - (el.value.length - clean.text.length));
+        el.value = clean.text;
+        try {
+          el.setSelectionRange(pos, pos);
+        } catch {
+          // ignore
+        }
+        showNote(CHARSET_NOTE);
+      }
+      const next = el.value.slice(0, limit);
+      const t = pageTextLayout(zine, selected, { [field]: next });
+      if (t && !t.fits) {
+        el.value = lastGood;
+        try {
+          el.setSelectionRange(caret, caret);
+        } catch {
+          // ignore
+        }
+        showNote('That’s all that fits on this page.');
+        return;
+      }
+      if (next === lastGood) return;
+      lastGood = next;
+      page[field] = next;
+      showCount();
+      onAccepted?.(next, t);
+      redraw(selected);
+      commit(`text:${field}:${selected}`);
+    });
+    el.addEventListener('blur', () => history.breakMerge());
+    return { el, meta: h('div', { class: 'field-meta' }, full, counter) };
+  }
+
+  function titleControls(page: Page): HTMLDivElement {
+    const g = guardedText({
+      id: 'ctl-title',
+      multiline: false,
+      field: 'title',
+      limit: TEXT_LIMITS.title,
+      page,
+      placeholder: 'Your zine’s title',
+      onAccepted: (v) => {
+        if (zine.nameLinked) {
+          zine.name = v.trim() || 'Untitled zine';
+          syncHeader();
+        }
+      },
+    });
+    return h('div', { class: 'group' }, h('label', { class: 'field-label', for: 'ctl-title', text: 'Cover title' }), g.el, g.meta);
+  }
+
+  function textControls(page: Page): HTMLDivElement {
+    const wrap = h('div', { class: 'group' });
+    const seg = segmented({
+      label: 'Text style',
+      options: [
+        { value: 'caption', label: 'Caption', icon: 'caption' },
+        { value: 'full', label: 'Full page', icon: 'text' },
+        { value: 'blank', label: 'Blank', icon: 'blank' },
+      ],
+      value: page.textMode,
+      onChange: (val) => {
+        page.textMode = val as TextMode;
+        buildPanel();
+        redraw(selected);
+        commit();
+        panel.querySelector<HTMLElement>(`.seg-opt[data-v="${val}"]`)?.focus();
+      },
+    });
+    wrap.appendChild(seg);
+    if (page.textMode === 'caption') {
+      const g = guardedText({ id: 'ctl-caption', multiline: true, rows: 3, field: 'caption', limit: TEXT_LIMITS.caption, page, placeholder: 'A short line at the bottom of the page' });
+      wrap.append(h('label', { class: 'field-label', for: 'ctl-caption', text: 'Caption' }), g.el, g.meta);
+    } else if (page.textMode === 'full') {
+      const sizeNote = h('p', { class: 'note' });
+      const showSize = (t: PageTextLayout | null) => {
+        const r = fullTextRangePt(size().widthMm);
+        sizeNote.textContent = t
+          ? `Set at ${t.sizePt.toFixed(1)} pt. Text shrinks to fit, down to ${r.min.toFixed(1)} pt.`
+          : `Text starts at ${r.max.toFixed(1)} pt and shrinks to fit, down to ${r.min.toFixed(1)} pt.`;
+      };
+      showSize(pageTextLayout(zine, selected));
+      const g = guardedText({
+        id: 'ctl-body',
+        multiline: true,
+        rows: 7,
+        field: 'body',
+        limit: TEXT_LIMITS.full,
+        page,
+        placeholder: 'Write as much as the page holds',
+        onAccepted: (_, t) => showSize(t),
+      });
+      wrap.append(h('label', { class: 'field-label', for: 'ctl-body', text: 'Page text' }), g.el, g.meta, sizeNote);
+    } else {
+      wrap.appendChild(h('p', { class: 'note', text: 'This page prints empty. Good for breathing room.' }));
+    }
+    return wrap;
+  }
+
+  function backControls(page: Page): HTMLDivElement {
+    const wrap = h('div', { class: 'group' });
+    const seg = segmented({
+      label: 'Back cover',
+      options: [
+        { value: 'blank', label: 'Blank', icon: 'blank' },
+        { value: 'text', label: 'Short line', icon: 'text' },
+      ],
+      value: page.backMode,
+      onChange: (val) => {
+        page.backMode = val as BackMode;
+        buildPanel();
+        redraw(selected);
+        commit();
+        panel.querySelector<HTMLElement>(`.seg-opt[data-v="${val}"]`)?.focus();
+      },
+    });
+    wrap.appendChild(seg);
+    if (page.backMode === 'text') {
+      const g = guardedText({ id: 'ctl-back', multiline: false, field: 'backText', limit: TEXT_LIMITS.back, page, placeholder: 'A date, a credit, a thank-you' });
+      wrap.append(h('label', { class: 'field-label', for: 'ctl-back', text: 'Back cover line' }), g.el, g.meta);
+    }
+    return wrap;
+  }
+
+  function redrawAll(): void {
+    views.forEach((v) => redraw(v.p));
+    zine.pages.forEach((_, i) => markThumb(i + 1));
+  }
+
+  function backgroundControls(page: Page): HTMLDivElement {
+    const note = h('p', { class: 'note bg-note' });
+    const showNote = () => {
+      note.textContent = `Zine default: ${backgroundSummary(zineBackground(zine))}`;
+    };
+    showNote();
+    const seg = segmented({
+      label: 'Background for this page',
+      small: true,
+      options: patternOptions(app, { withDefault: true, icons: false }),
+      value: page.background || 'inherit',
+      onChange: (v) => {
+        if (v !== 'inherit' && !canUsePattern(app, v)) return;
+        page.background = v as PageBackground;
+        seg.setValue(v);
+        redraw(selected);
+        commit();
+      },
+    });
+    const open = h('button', { class: 'btn secondary sm', type: 'button' }, icon('paper', 18), h('span', { text: 'Zine background' }));
+    open.addEventListener('click', () =>
+      openBackgroundSheet({
+        app,
+        zine,
+        onChange: (bg, live) => {
+          zine.background = bg;
+          showNote();
+          redrawAll();
+          if (!live) commit();
+        },
+        hasOverrides: () => hasPageOverrides(zine),
+        onResetPages: () => {
+          zine.pages.forEach((pg) => (pg.background = 'inherit'));
+          seg.setValue('inherit');
+          redrawAll();
+          commit();
+        },
+        drawPreview: (canvas, bg) => {
+          const sample = { ...zine, background: bg };
+          renderPageToCanvas(sample, selected, 132 * dprNow(), { target: 'screen', getImage: peekPreview }, canvas);
+          const { widthMm: W, heightMm: H } = size();
+          canvas.style.width = '132px';
+          canvas.style.height = `${Math.round((132 * H) / W)}px`;
+        },
+      }),
+    );
+    return h('div', { class: 'group' }, h('p', { class: 'field-label', text: 'Background' }), seg, h('div', { class: 'row bg-row' }, note, open));
+  }
+
+  function proControls(): HTMLDivElement {
+    const item = (feature: string, ic: string, label: string, onUse: () => void) => {
+      const b = h('button', { class: 'chip pro-chip', type: 'button' }, icon(ic, 16), h('span', { text: label }));
+      if (!app.isAllowed(feature)) {
+        b.classList.add('locked');
+        b.appendChild(h('span', { class: 'lock-ic' }, icon('lock', 14)));
+      }
+      b.addEventListener('click', () => (app.isAllowed(feature) ? onUse() : app.openUpgrade()));
+      return b;
+    };
+    const soon = () => toast('Coming soon');
+    return h(
+      'div',
+      { class: 'group pro-group' },
+      h('p', { class: 'field-label', text: 'Layout' }),
+      h(
+        'div',
+        { class: 'chips wrap' },
+        item('layout.change', 'layout', 'Change layout', soon),
+        item('layout.swap', 'swap', 'Swap photo/text sides', () => {
+          zine = swapLayout(zine);
+          buildSpread();
+          buildPanel();
+          zine.pages.forEach((_, i) => markThumb(i + 1));
+          commit();
+          toast('Photo and text sides swapped');
+        }),
+        item('layout.custom', 'custom', 'Custom layout', soon),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------ strip
+  function buildStrip(): void {
+    strip.textContent = '';
+    thumbs.clear();
+    spreads.forEach((sp, i) => {
+      const label = sp.length === 1 ? (sp[0] === 1 ? 'Cover' : 'Back') : `${sp[0]}–${sp[1]}`;
+      const pages = h('span', { class: 'thumb-pages' });
+      sp.forEach((p) => {
+        const c = h('canvas', { 'aria-hidden': 'true' });
+        thumbs.set(p, c);
+        pages.appendChild(c);
+      });
+      const b = h(
+        'button',
+        { class: 'thumb', type: 'button', 'aria-label': sp.length === 1 ? (sp[0] === 1 ? 'Front cover' : 'Back cover') : `Pages ${label}` },
+        pages,
+        h('span', { class: 'thumb-label', text: label }),
+      );
+      b.addEventListener('click', () => goSpread(i));
+      strip.appendChild(b);
+    });
+    paintThumbs([...thumbs.keys()]);
+    syncStrip();
+  }
+
+  function syncStrip(): void {
+    [...strip.children].forEach((b, i) => {
+      if (i === spreadIdx) b.setAttribute('aria-current', 'true');
+      else b.removeAttribute('aria-current');
+    });
+    strip.children[spreadIdx]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  function paintThumbs(pages: number[]): void {
+    const { widthMm: W, heightMm: H } = size();
+    const thumbH = 54;
+    const tw = Math.round(thumbH * (W / H));
+    pages.forEach((p) => {
+      const c = thumbs.get(p);
+      if (!c) return;
+      c.style.width = `${tw}px`;
+      c.style.height = `${thumbH}px`;
+      renderPageToCanvas(zine, p, tw * dprNow(), { target: 'thumb', getImage: peekPreview }, c);
+    });
+  }
+
+  function markThumb(p: number): void {
+    dirtyThumbs.add(p);
+    clearTimeout(thumbTimer);
+    thumbTimer = setTimeout(() => {
+      paintThumbs([...dirtyThumbs]);
+      dirtyThumbs.clear();
+    }, 280);
+  }
+
+  // ------------------------------------------------------------ boot
+  syncHeader();
+  setStatus('saved');
+  syncUndo();
+  await preloadPreviews(zine.pages.map((p) => p.photo?.imageId));
+  if (destroyed) return { destroy() {} };
+  buildSpread();
+  buildPanel();
+  buildStrip();
+
+  const ro = new ResizeObserver(() => sizeSpread());
+  ro.observe(stage);
+  const offPreview = onPreviewLoaded(() => {
+    views.forEach((v) => redraw(v.p));
+    paintThumbs([...thumbs.keys()]);
+  });
+  const onHide = () => {
+    if (document.visibilityState === 'hidden') void flush();
+  };
+  document.addEventListener('visibilitychange', onHide);
+  // Typing in a field: keep the native undo out of the way of ours.
+  const onBeforeInput = (e: InputEvent) => {
+    if ((e.inputType === 'historyUndo' || e.inputType === 'historyRedo') && closestOf(e.target, '.panel')) e.preventDefault();
+  };
+  panel.addEventListener('beforeinput', onBeforeInput);
+
+  return {
+    onProChange() {
+      buildPanel();
+    },
+    async beforeLeave() {
+      await flush();
+    },
+    destroy() {
+      destroyed = true;
+      ro.disconnect();
+      offPreview();
+      document.removeEventListener('visibilitychange', onHide);
+      document.removeEventListener('keydown', onUndoKey);
+      clearTimeout(thumbTimer);
+      const done = dirty ? flush() : Promise.resolve();
+      // Photos this visit replaced or removed can go now that undo is gone (D16b).
+      void done.then(() => app.collectPhotos(zine.id));
+    },
+  };
+}

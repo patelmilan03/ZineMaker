@@ -206,3 +206,47 @@ export async function loadPrintSource(id: string, drawW: number, drawH: number):
     return loadPreview(id);
   }
 }
+
+/** Store an image made in the app (sample art). Moved here from the demo in M5 (D14a). */
+export async function importCanvas(canvas: HTMLCanvasElement, zineId: string, quality = 0.9): Promise<string> {
+  const blob = await canvasToBlob(canvas, 'image/jpeg', quality);
+  const w = canvas.width;
+  const h = canvas.height;
+  const { pw, ph } = previewSize(w, h);
+  const { blob: preview, canvas: pc } = await encodePreview(canvas, pw, ph);
+  const id = uid('i');
+  await store.putImage({ id, zineId, blob, w, h, pw, ph, preview, createdAt: Date.now() });
+  remember(id, { img: pc, w, h });
+  return id;
+}
+
+/** Copy an image record to another zine (for Duplicate). */
+export async function copyImage(id: string, zineId: string): Promise<string | null> {
+  const rec = await store.getImage(id);
+  if (!rec) return null;
+  const copy = { ...rec, id: uid('i'), zineId, createdAt: Date.now() };
+  await store.putImage(copy);
+  return copy.id;
+}
+
+/** Average colour of a loaded preview, for a zine's spine. */
+const colorCache = new Map<string, { r: number; g: number; b: number }>();
+export function averageColor(id: string): { r: number; g: number; b: number } | null {
+  const known = colorCache.get(id);
+  if (known) return known;
+  const entry = cache.get(id);
+  if (!entry) return null;
+  try {
+    const c = document.createElement('canvas');
+    c.width = 1;
+    c.height = 1;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(entry.img, 0, 0, 1, 1);
+    const [r = 0, g = 0, b = 0] = ctx.getImageData(0, 0, 1, 1).data;
+    const col = { r, g, b };
+    colorCache.set(id, col);
+    return col;
+  } catch {
+    return null;
+  }
+}

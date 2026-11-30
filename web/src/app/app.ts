@@ -1,0 +1,425 @@
+// App shell: state, URL routing between screens, shared sheets.
+// Ported from the demo's app.js; routing (D16a) and photo clean-up (D16b) are new.
+import { h, icon, toast, openSheet, closeAllSheets, confirmDialog, promptDialog, reducedMotion } from '../ui/dom.ts';
+import * as store from './storage.ts';
+import { isAllowed, APP, TEXT_LIMITS, type FormatKey } from '../core/config.ts';
+import { duplicateZine, imageIdsOf, formatLabel, type Zine } from '../core/model.ts';
+import { printableOnly } from '../core/charset.ts';
+import { copyImage, removeImage, useImageStore } from '../images/images.ts';
+import { ensureFonts } from '../render/fonts.ts';
+import { seedSamples } from './samples.ts';
+import { foldSteps } from '../ui/diagrams.ts';
+import { formatRoute, parseRoute, type From, type Route } from './router.ts';
+import * as home from '../ui/home.ts';
+import * as newZine from '../ui/newzine.ts';
+import * as editor from '../ui/editor.ts';
+import * as preview from '../ui/preview.ts';
+import * as exporter from '../ui/export.ts';
+
+export type ScreenName = Route['name'];
+
+export interface Params {
+  id?: string;
+  page?: number;
+  from?: From;
+  focusId?: string; // library: which zine to centre (not part of the URL)
+}
+
+export interface ScreenApi {
+  refresh?: (focusId?: string) => void;
+  onProChange?: () => void;
+  beforeLeave?: () => Promise<void>;
+  destroy: () => void;
+}
+
+export interface ScreenModule {
+  mount: (host: HTMLElement, params: Params, app: App) => Promise<ScreenApi>;
+}
+
+export interface GoOptions {
+  replace?: boolean; // replace the history entry instead of adding one
+  fromPop?: boolean; // the browser already changed the URL (Back/Forward)
+}
+
+const screens: Record<ScreenName, ScreenModule> = { home, new: newZine, editor, preview, export: exporter };
+
+interface State {
+  zines: Zine[];
+  pro: boolean;
+  search: string;
+}
+
+const state: State = { zines: [], pro: false, search: '' };
+let root: HTMLElement;
+let current: { name: ScreenName; host: HTMLElement; api: ScreenApi | null } | null = null;
+let navToken = 0;
+
+function routeFor(name: ScreenName, p: Params): Route {
+  switch (name) {
+    case 'home':
+      return { name: 'home' };
+    case 'new':
+      return { name: 'new' };
+    case 'editor':
+      return p.page && p.page > 1 ? { name: 'editor', id: p.id!, page: p.page } : { name: 'editor', id: p.id! };
+    case 'preview': {
+      const r: Route = { name: 'preview', id: p.id! };
+      if (p.page && p.page > 1) r.page = p.page;
+      if (p.from && p.from !== 'home') r.from = p.from;
+      return r;
+    }
+    case 'export':
+      return p.from && p.from !== 'home' ? { name: 'export', id: p.id!, from: p.from } : { name: 'export', id: p.id! };
+  }
+}
+
+function paramsFor(r: Route): Params {
+  if (r.name === 'home' || r.name === 'new') return {};
+  return { ...r };
+}
+
+export const app = {
+  state,
+
+  zine(id: string | undefined): Zine | null {
+    return state.zines.find((z) => z.id === id) || null;
+  },
+
+  isAllowed(feature: string): boolean {
+    return isAllowed(feature, state.pro);
+  },
+
+  async addZine(zine: Zine): Promise<void> {
+    state.zines.push(zine);
+    await store.putZine(zine);
+    void store.requestPersistence();
+  },
+
+  async saveZine(zine: Zine): Promise<void> {
+    const copy = JSON.parse(JSON.stringify(zine)) as Zine;
+    const i = state.zines.findIndex((z) => z.id === zine.id);
+    if (i >= 0) state.zines[i] = copy;
+    else state.zines.push(copy);
+    await store.putZine(copy);
+  },
+
+  async go(name: ScreenName, params: Params = {}, opts: GoOptions = {}): Promise<void> {
+    const token = ++navToken;
+    if (current?.api?.beforeLeave) {
+      try {
+        await current.api.beforeLeave();
+      } catch {
+        // keep going
+      }
+    }
+    if (token !== navToken) return;
+    closeAllSheets();
+    if (!opts.fromPop) {
+      const url = formatRoute(routeFor(name, params));
+      const here = location.pathname + location.search;
+      if (opts.replace || !current) history.replaceState(null, '', url);
+      else if (url !== here) history.pushState(null, '', url);
+    }
+    const prev = current;
+    const host = h('div', { class: 'screen-host enter' });
+    root.appendChild(host);
+    if (prev) {
+      try {
+        prev.api?.destroy?.();
+      } catch (e) {
+        console.error(e);
+      }
+      prev.host.classList.add('leave');
+      setTimeout(() => prev.host.remove(), reducedMotion() ? 0 : 220);
+    }
+    current = { name, host, api: null };
+    let api: ScreenApi | null = null;
+    try {
+      api = await screens[name].mount(host, params, app);
+    } catch (e) {
+      console.error(e);
+      toast('Something went wrong opening that screen.', 'error');
+    }
+    if (token !== navToken) {
+      api?.destroy?.();
+      host.remove();
+      return;
+    }
+    current = { name, host, api };
+    document.title = titleFor(name, params);
+    requestAnimationFrame(() => host.classList.remove('enter'));
+  },
+
+  /** Delete stored photos that no zine uses any more (D16b). */
+  async collectPhotos(zineId?: string): Promise<void> {
+    try {
+      const owners = await store.listImageOwners();
+      const used = new Map(state.zines.map((z) => [z.id, new Set(imageIdsOf(z))]));
+      for (const { id, zineId: owner } of owners) {
+        if (zineId && owner !== zineId) continue;
+        if (owner === 'pending') continue; // a Duplicate in progress
+        if (!used.get(owner)?.has(id)) await removeImage(id);
+      }
+    } catch (e) {
+      console.warn('[storage] photo clean-up failed', e);
+    }
+  },
+
+  // ---------------------------------------------------------- library actions
+  async deleteZineFlow(zine: Zine): Promise<void> {
+    const ok = await confirmDialog({
+      title: `Delete “${zine.name}”?`,
+      message: 'This removes the zine and its photos from this device. It can’t be undone.',
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
+    const i = state.zines.findIndex((z) => z.id === zine.id);
+    const neighbour = state.zines.slice().sort((a, b) => a.createdAt - b.createdAt);
+    const pos = neighbour.findIndex((z) => z.id === zine.id);
+    const next = neighbour[pos + 1] || neighbour[pos - 1];
+    if (i >= 0) state.zines.splice(i, 1);
+    try {
+      await store.deleteZine(zine.id);
+    } catch (e) {
+      console.error(e);
+    }
+    toast('Zine deleted');
+    current?.api?.refresh?.(next?.id);
+  },
+
+  async duplicateFlow(zine: Zine): Promise<void> {
+    const map: Record<string, string> = {};
+    for (const id of imageIdsOf(zine)) {
+      const copy = await copyImage(id, 'pending');
+      if (copy) map[id] = copy;
+    }
+    const copy = duplicateZine(zine, map);
+    // re-point copied images at the new zine id
+    for (const newId of Object.values(map)) {
+      const rec = await store.getImage(newId);
+      if (rec) await store.putImage({ ...rec, zineId: copy.id });
+    }
+    await app.addZine(copy);
+    toast('Duplicated');
+    current?.api?.refresh?.(copy.id);
+  },
+
+  async renameFlow(zine: Zine): Promise<void> {
+    const v = await promptDialog({
+      title: 'Rename zine',
+      label: 'Name in your library',
+      value: zine.name,
+      maxLength: TEXT_LIMITS.name,
+      clean: (s) => printableOnly(s).text,
+    });
+    if (!v) return;
+    await app.saveZine({ ...zine, name: v, nameLinked: false, updatedAt: Date.now() });
+    current?.api?.refresh?.(zine.id);
+  },
+
+  openMore(zine: Zine): void {
+    const item = (ic: string, label: string, sub: string | null, fn: () => void) =>
+      h(
+        'button',
+        { class: 'list-item', type: 'button', onClick: () => (sheet.close(), fn()) },
+        h('span', { class: 'li-ic' }, icon(ic, 20)),
+        h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: label }), sub ? h('span', { class: 'li-sub', text: sub }) : null),
+      );
+    const sheet = openSheet({
+      title: zine.name,
+      body: h(
+        'div',
+        { class: 'list' },
+        item('edit', 'Edit pages', formatLabel(zine), () => app.go('editor', { id: zine.id })),
+        item('book', 'Preview in 3D', null, () => app.go('preview', { id: zine.id, from: 'home' })),
+        item('rename', 'Rename', null, () => app.renameFlow(zine)),
+        item('copy', 'Duplicate', 'Copies pages and photos', () => app.duplicateFlow(zine)),
+        item('fold', 'How to fold', zine.format === 'mini' ? 'Step by step in 3D' : null, () => app.openFoldHelp(zine.format, zine)),
+      ),
+    });
+  },
+
+  // ---------------------------------------------------------- sheets
+  openUpgrade(): void {
+    const feat = (ic: string, title: string, text: string) =>
+      h(
+        'li',
+        { class: 'feat' },
+        h('span', { class: 'feat-ic' }, icon(ic, 20)),
+        h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: title }), h('span', { class: 'li-sub', text })),
+      );
+    const upgrade = h('button', { class: 'btn primary wide', type: 'button' }, icon('sparkle', 18), h('span', { text: 'Upgrade' }));
+    upgrade.addEventListener('click', () => toast('Coming soon'));
+    const later = h('button', { class: 'btn secondary wide', type: 'button', text: 'Not now' });
+    const sheet = openSheet({
+      title: `${APP.name} Pro`,
+      className: 'upgrade',
+      body: [
+        h('p', { class: 'sheet-lede', text: 'More room for bigger ideas.' }),
+        h(
+          'ul',
+          { class: 'feats' },
+          feat('book', 'Longer booklets', '12, 16 and 20 pages'),
+          feat('layout', 'More layouts', 'Alternate photo and text arrangements'),
+          feat('custom', 'Custom layouts', 'Resize and move photo and text slots'),
+          feat('pages', 'A3 and A5 sheets', 'Big-format zines and pocket sizes'),
+          feat('dots', 'Dot grid and paper controls', 'Dot backgrounds, grid spacing, ink colour and strength'),
+        ),
+        state.pro ? h('p', { class: 'note', text: 'Pro demo is on in the menu, so these are unlocked for testing.' }) : null,
+        h('div', { class: 'stack' }, upgrade, later),
+      ],
+    });
+    later.addEventListener('click', () => sheet.close());
+  },
+
+  openMenu(): void {
+    const sw = h('input', { type: 'checkbox', role: 'switch', id: 'pro-demo', class: 'switch' });
+    sw.checked = state.pro;
+    sw.addEventListener('change', async () => {
+      state.pro = sw.checked;
+      await store.setMeta('proDemo', state.pro);
+      toast(state.pro ? 'Pro unlocked for testing' : 'Back to the free tier');
+      current?.api?.onProChange?.();
+    });
+    const memory = store.storageMode() === 'memory';
+    const restore = h(
+      'button',
+      { class: 'list-item', type: 'button' },
+      h('span', { class: 'li-ic' }, icon('copy', 20)),
+      h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: 'Add the sample zines again' }), h('span', { class: 'li-sub', text: 'Three examples to explore' })),
+    );
+    const sheet = openSheet({
+      title: 'Menu',
+      body: [
+        h(
+          'div',
+          { class: 'list' },
+          h(
+            'label',
+            { class: 'list-item switch-row', for: 'pro-demo' },
+            h('span', { class: 'li-ic' }, icon('sparkle', 20)),
+            h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: 'Unlock Pro (demo)' }), h('span', { class: 'li-sub', text: 'Try Pro features for testing. No payment.' })),
+            sw,
+          ),
+          h(
+            'button',
+            { class: 'list-item', type: 'button', onClick: () => (sheet.close(), app.openUpgrade()) },
+            h('span', { class: 'li-ic' }, icon('lock', 20)),
+            h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: 'What’s in Pro' })),
+          ),
+          restore,
+        ),
+        h(
+          'div',
+          { class: 'privacy-card' },
+          h('span', { class: 'li-ic' }, icon('shield', 20)),
+          h(
+            'div',
+            {},
+            h('p', { class: 'li-title', text: 'Private by design' }),
+            h('p', { class: 'li-sub', text: 'Your zines and photos are stored in this browser only. Nothing is uploaded, and PDFs are made on this device.' }),
+            memory ? h('p', { class: 'li-sub warn-text', text: 'This browser isn’t letting the app save, so your zines last only until you close this page.' }) : null,
+          ),
+        ),
+        h('p', { class: 'version', text: `${APP.name} · ${APP.version}` }),
+      ],
+    });
+    restore.addEventListener('click', async () => {
+      sheet.close();
+      toast('Adding samples…');
+      const made = await seedSamples();
+      state.zines.push(...made);
+      current?.api?.refresh?.(made[made.length - 1]?.id);
+    });
+  },
+
+  /** Mini-zines get the 3D walkthrough; booklets (and fallbacks) get pictures. */
+  async openFoldHelp(format: FormatKey, zine?: Zine): Promise<void> {
+    if (format === 'mini' && zine) {
+      try {
+        const mod = await import('../tutorial/foldsheet.ts');
+        await mod.openFoldTutorial(app, zine);
+        return;
+      } catch (e) {
+        console.error('[fold3d]', e);
+      }
+    }
+    app.openFoldSteps2D(format);
+  },
+
+  openFoldSteps2D(format: FormatKey, note?: string): void {
+    const steps = foldSteps(format);
+    openSheet({
+      title: format === 'mini' ? 'How to fold a mini-zine' : 'How to fold a booklet',
+      className: 'fold-help',
+      body: [
+        note ? h('p', { class: 'note', text: note }) : null,
+        h(
+          'ol',
+          { class: 'fold-steps' },
+          steps.map((s, i) =>
+            h(
+              'li',
+              { class: 'fold-step' },
+              h('div', { class: 'diagram', html: s.svg }),
+              h(
+                'div',
+                { class: 'fold-copy' },
+                h('span', { class: 'step-n', text: String(i + 1) }),
+                h('div', {}, h('p', { class: 'li-title', text: s.title }), h('p', { class: 'li-sub', text: s.text })),
+              ),
+            ),
+          ),
+        ),
+      ],
+    });
+  },
+};
+
+export type App = typeof app;
+
+function titleFor(name: ScreenName, p: Params): string {
+  const z = app.zine(p.id);
+  const label: Record<ScreenName, string> = { home: '', new: 'New zine', editor: 'Edit', preview: 'Preview', export: 'Export' };
+  if (name === 'home') return APP.name;
+  return [z?.name, label[name], APP.name].filter(Boolean).join(' · ');
+}
+
+// ------------------------------------------------------------ boot
+export async function boot(el: HTMLElement): Promise<void> {
+  root = el;
+  const loading = h('div', { class: 'boot' }, h('span', { class: 'spinner light' }), h('p', { class: 'boot-text', text: 'Opening your zines…' }));
+  root.appendChild(loading);
+  await store.initStorage();
+  useImageStore(store.imageStore);
+  state.pro = Boolean(await store.getMeta('proDemo', false));
+  await Promise.race([ensureFonts(), new Promise((r) => setTimeout(r, 2500))]);
+  let zines: Zine[] = [];
+  try {
+    zines = await store.getAllZines();
+  } catch (e) {
+    console.error(e);
+  }
+  const seeded = await store.getMeta('seeded', false);
+  if (!zines.length && !seeded) {
+    loading.querySelector('.boot-text')!.textContent = 'Setting up three sample zines…';
+    try {
+      zines = await seedSamples();
+      await store.setMeta('seeded', true);
+    } catch (e) {
+      console.error('seeding failed', e);
+    }
+  }
+  state.zines = zines;
+  void app.collectPhotos();
+  loading.remove();
+  window.addEventListener('popstate', () => {
+    const r = parseRoute(location.pathname, location.search);
+    void app.go(r.name, paramsFor(r), { fromPop: true });
+  });
+  const r = parseRoute(location.pathname, location.search);
+  await app.go(r.name, paramsFor(r), { replace: true });
+}
+
+window.addEventListener('unhandledrejection', (e) => console.error('[zinemaker]', e.reason));

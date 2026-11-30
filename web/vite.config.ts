@@ -1,14 +1,39 @@
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 // Repo root, for the e2e harness pages that read the frozen demo and the
 // shared test images through Vite's /@fs/ (dev server only).
 const repoRoot = fileURLToPath(new URL('..', import.meta.url)).split('\\').join('/').replace(/\/$/, '');
+const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
-// Vite builds the web app; Vitest reuses the same config for tests.
+/** The `/*` block of public/_headers (Cloudflare Pages), so `vite preview` serves the same headers. */
+function siteHeaders(): Record<string, string> {
+  const out: Record<string, string> = {};
+  let inAll = false;
+  for (const line of fs.readFileSync(here('./public/_headers'), 'utf8').split(/\r?\n/)) {
+    if (!line.trim() || line.startsWith('#')) continue;
+    if (!/^\s/.test(line)) inAll = line.trim() === '/*';
+    else if (inAll) {
+      const i = line.indexOf(':');
+      out[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+    }
+  }
+  return out;
+}
+
+// Vite builds the web app (index.html) and the standalone fold tutorial the
+// Android app shows in a WebView (tutorial.html, D4c). Vitest reuses this config.
 export default defineConfig({
   define: { __ZM_REPO__: JSON.stringify(repoRoot) },
   server: { fs: { allow: [repoRoot] } },
+  preview: { headers: siteHeaders() },
+  build: {
+    chunkSizeWarningLimit: 800, // three.js (tutorial) and pdf-lib (export) load on demand
+    rollupOptions: {
+      input: { main: here('./index.html'), tutorial: here('./tutorial.html') },
+    },
+  },
   test: {
     include: ['test/**/*.test.ts'],
     environment: 'node',

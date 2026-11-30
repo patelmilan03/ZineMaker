@@ -518,3 +518,62 @@ Runtime: `pdf-lib` 1.17.1 (MIT, D3b), `@fontsource/courier-prime` 5.3.0 (OFL-1.1
 **Decision.** Two profile-mode screens outside the app: `lib/bench/jpeg_bench_main.dart` (the D3a benchmark) and `lib/bench/export_check_main.dart` (exports the golden booklet pattern as a 20-page A3 booklet with 12 MP photos, reports time and peak memory, and saves the PDF where `adb` can pull it). The golden zines are shared with the tests from `lib/bench/golden_cases.dart`, a port of `web/e2e/golden/cases.ts`.
 **Result (2026-11-30, OnePlus CPH2707, Android 16, profile build).** The 20-page A3 booklet (10 photo pages from 12 MP originals, 5 sheets, 10 sides) exported in 7.5 s: 7.3 s drawing and encoding pages, 6 ms placing them, 0.16 s saving. Peak RSS 441 MB (118 MB at start). The PDF is 12.8 MB, A3 sheets, and was pulled and checked by eye.
 
+
+---
+
+## D16. Web app at demo parity (M5)
+
+2026-11-30 · Claude Code's defaults, made while Milan was away ("go ahead" on M5 with no MVP scope picked). Every item below is reversible and waits for Milan's review; B5 is answered by default here.
+
+**Context.** M5 ports the demo's screens to TypeScript on top of M1–M3 (core, renderer, PDF): library carousel, new zine, editor, 3D preview, export, fold tutorial, booklet fold steps. Scope read as option (a): demo parity as the web MVP, no accounts, payments or ads; zines live only in the browser.
+
+### D16a. URL routing
+**Options.** Path URLs with the History API · hash URLs (`#/zine/…`) · no URLs (the demo).
+**Decision.** Path URLs: `/`, `/new`, `/zine/:id[?page=n]`, `/zine/:id/preview[?page=n&from=editor]`, `/zine/:id/export[?from=editor|preview]`. `web/src/app/router.ts` (pure, Vitest). Browser Back and Forward move between screens; a reload stays on the screen; a link to a zine that isn't in this browser goes to the library. Cloudflare Pages serves `index.html` for every path, so no redirect rules are needed.
+
+### D16b. Undo and redo (answers B5 by default; agreed with the M6 thread)
+**Decision.**
+- One step per committed edit. Buttons, toggles, photo add/replace/remove, swap and background changes are one step each. Slider drags and photo pan, pinch and wheel zoom are one step when released.
+- Typing in one text field merges into one step until a 1 s pause, a different field, or a page change.
+- History lasts for one editor visit, up to 100 steps. Undo and redo autosave.
+- Photos an edit replaced or removed stay stored until the editor closes, so undo can bring them back; then that zine's unused photos are deleted. The app also deletes orphaned photos at start-up.
+- Header buttons, plus Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl+Y (also inside text fields, where they replace the browser's own undo).
+- Snapshots of the whole zine (`web/src/app/history.ts`, Vitest). A zine is a few kB of JSON, so 100 snapshots are cheap.
+**Consequences.** Android (M6) follows the same rules. Leaving the editor (to the 3D preview, for example) ends its history.
+
+### D16c. Browser storage
+**Decision.** The demo's IndexedDB layout, unchanged (`zines`, `images` with a `zineId` index, `meta`), with the demo's in-memory fallback when a browser refuses storage (the menu says so). `navigator.storage.persist()` is asked when the first zine is created, not at start-up, because Firefox shows a prompt. The image pipeline uses this store through D14b's `ImageStore`.
+
+### D16d. Stored zines carry a format version
+**Decision.** Every saved zine gets `formatVersion: 1` (architecture §5). Readers treat a missing version as 1. The first model change (M7 photo layouts) adds a migration.
+
+### D16e. Characters the print font lacks (implements D13f)
+**Decision.** `web/src/core/charset.ts` lists the 358 characters both shipped Courier Prime weights map (read with fontTools from M4's merged TTFs). Text fields, the new zine's title and renames drop any other character as it's typed and show "Some characters can't be printed with the zine's typewriter font, so they were left out." Tabs become spaces; line breaks stay. Pure, so M6 ports it as is.
+**Consequences.** Emoji, ₹ and non-Latin scripts can't be typed until a font pack adds them (D13f).
+
+### D16f. "Screens match the handoff screenshots": compared with the live demo
+**Options.** Compare with the 7 handoff PNGs · drive the frozen demo and our app through the same steps and compare each screen.
+**Decision.** The second. The handoff PNGs were taken from that demo with other zines, window sizes and moments, so they can't be matched pixel for pixel; the demo itself can. `web/e2e/app/screens.spec.ts` opens both in the same Chromium (reduced motion), goes home → new → editor → 3D preview → export → fold tutorial step 6, and compares each screen with pixelmatch (threshold 0.1), failing above 1% of pixels. The editor's header is masked, because ours adds undo and redo buttons. Result at 1280×800 and Pixel 7 sizes: 0.000% on every screen except New zine (0.002%).
+
+### D16g. three.js upgraded to 0.187.0 (D4a, D11b)
+**Decision.** `three` and `@types/three` 0.187.0, pinned exactly. `shared/fixtures/web-only/foldmotion.json` regenerates byte-identically, and the tutorial's step-6 screen matches the r160 demo's (D16f). `PCFSoftShadowMap` (deprecated) became `PCFShadowMap`.
+
+### D16h. Fold tutorial as a standalone bundle for Android (D4c)
+**Decision.** The three.js tutorial takes page images instead of drawing them (`web/src/tutorial/scene.ts`). The web app feeds it pages from our renderer (`foldsheet.ts`); `web/tutorial.html` (`standalone.ts`) is the bundle M6 ships in a WebView. Interface agreed with the M6 thread, documented by M6 in `docs/fold-tutorial-bundle.md`: `window.zmTutorial.start({ pageWidthMm, pageHeightMm, filledPages, pages: { yours, numbers } })` with 8 PNG data URLs per mode in page order; events `ready`, `step`, `fallback`, `close`, `pictures` as JSON strings to `window.ZmTutorial.postMessage`. The bundle draws the cut line itself.
+
+### D16i. UI font
+**Decision.** Nunito from `@fontsource-variable/nunito` 5.3.0 (OFL-1.1), pinned, replacing the demo's inlined base64 font.
+
+### D16j. Hosting prepared, not set up
+**Decision.** Cloudflare Pages (D9). `web/wrangler.toml`, `web/public/_headers` (a CSP that allows only our own files, no referrer, long caching for hashed assets) and `docs/deploy.md`. A Playwright project (`app-prod`) runs the app flows on the production build with those headers, so the CSP is tested. Creating the Pages project needs Milan's Cloudflare account.
+
+### D16k. Kept from the demo for now
+- **"Unlock Pro (demo)" switch in the menu.** Anyone can turn on Pro features for free; there's nothing to buy until M9. Remove it before payments exist.
+- **"Nothing is uploaded" wording.** Still true in M5; it changes to the A2 line when Drive backup arrives (M8).
+- **HEIC photos.** The libheif decoder (D3d) isn't in M5: browsers that can't read HEIC show the demo's "Try a JPEG or PNG" message.
+
+### D16l. Version 0.5.0
+**Decision.** Web and app both move to 0.5.0 (`app/pubspec.yaml` `0.5.0+5`), skipping 0.4.0, which M4 didn't use. Fixtures regenerated (D13e).
+
+### D16m. Dependencies added in M5 (all free)
+Runtime: `three` 0.187.0 (MIT, upgraded from 0.160.0), `@fontsource-variable/nunito` 5.3.0 (OFL-1.1). Dev: `@types/three` 0.187.0 (MIT). All pinned exactly.
