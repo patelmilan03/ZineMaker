@@ -1,6 +1,6 @@
 # ZineMaker: milestones
 
-Status: **APPROVED by Milan** (2026-11-27). Current: **M4**, in progress (decision D15). M0–M2 done 2026-11-27; M3 merged 2026-11-30. Built one at a time; at the end of each: run the tests, report what changed, how to try it, what's next, then wait for a go-ahead.
+Status: **APPROVED by Milan** (2026-11-27). Current: **M4**, ready for review (decision D15). M0–M2 done 2026-11-27; M3 merged 2026-11-30. Built one at a time; at the end of each: run the tests, report what changed, how to try it, what's next, then wait for a go-ahead.
 
 Order follows Milan's suggestion: core logic and print output first, test-first, because they must be exactly right. Then the two apps reach demo parity, then the new free features (they change the data model, so they land before sync and backups exist), then accounts, money, ads and launch.
 
@@ -29,7 +29,7 @@ Order follows Milan's suggestion: core logic and print output first, test-first,
 - Playwright: export sample zines (mini, booklets 8–20, A4 and Letter), rasterise the PDFs, compare against goldens made from the demo.
 - **Done when:** web PDFs match the demo's per D3c for every sample; test sheet shows a 5.00 cm line.
 
-### M4. Print output on Flutter · in progress (decision D15)
+### M4. Print output on Flutter · ready for review (decision D15)
 - Renderer on `dart:ui` Canvas, PDF with `pdf`; JPEG encoder benchmark → **you pick** the encoder.
 - Golden images compared with M3's goldens.
 - **Done when:** Flutter PDFs match the web's per D3c for the same samples; export of a 20-page A3 booklet completes on a mid-range Android phone (you test on a real device).

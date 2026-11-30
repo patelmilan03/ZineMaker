@@ -31,6 +31,22 @@ const _photoSizes = {
   'small.png': (400, 300), // keeps the low-resolution case
 };
 
+/// Camera-sized synthetic JPEGs under the golden test-image ids. Top-level so
+/// the isolate closure captures nothing but the sizes (a closure inside a
+/// State method would try to send the State to the isolate and fail).
+Future<MemoryImageStore> _makeTestPhotos() async {
+  final store = MemoryImageStore();
+  var seed = 3;
+  for (final e in _photoSizes.entries) {
+    final (w, h) = e.value;
+    final s = seed++;
+    final rgba = await Isolate.run(() => synthPhoto(w, h, s));
+    final jpeg = await const AndroidJpegEncoder().encode(rgba, w, h, quality: 92);
+    await store.putImage(ImageRecord(id: e.key, zineId: 'check', bytes: jpeg.bytes, preview: jpeg.bytes, w: w, h: h, pw: w, ph: h, createdAt: 0));
+  }
+  return store;
+}
+
 class ExportCheckScreen extends StatefulWidget {
   const ExportCheckScreen({super.key});
 
@@ -51,21 +67,18 @@ class _ExportCheckScreenState extends State<ExportCheckScreen> {
   }
 
   Future<void> _prepare() async {
-    final store = MemoryImageStore();
-    var seed = 3;
-    for (final e in _photoSizes.entries) {
-      final (w, h) = e.value;
-      final s = seed++;
-      final rgba = await Isolate.run(() => synthPhoto(w, h, s));
-      final jpeg = await const AndroidJpegEncoder().encode(rgba, w, h, quality: 92);
-      await store.putImage(ImageRecord(id: e.key, zineId: 'check', bytes: jpeg.bytes, preview: jpeg.bytes, w: w, h: h, pw: w, ph: h, createdAt: 0));
+    try {
+      final store = await _makeTestPhotos();
+      if (!mounted) return;
+      setState(() {
+        _store = store;
+        _busy = false;
+        _status = 'Ready.';
+      });
+    } catch (e) {
+      debugPrint('EXPORTCHECK prepare failed: $e');
+      if (mounted) setState(() => _status = 'Failed to make test photos: $e');
     }
-    if (!mounted) return;
-    setState(() {
-      _store = store;
-      _busy = false;
-      _status = 'Ready.';
-    });
   }
 
   Future<void> _run() async {

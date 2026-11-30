@@ -516,4 +516,5 @@ Runtime: `pdf-lib` 1.17.1 (MIT, D3b), `@fontsource/courier-prime` 5.3.0 (OFL-1.1
 
 ### D15g. On-device checks
 **Decision.** Two profile-mode screens outside the app: `lib/bench/jpeg_bench_main.dart` (the D3a benchmark) and `lib/bench/export_check_main.dart` (exports the golden booklet pattern as a 20-page A3 booklet with 12 MP photos, reports time and peak memory, and saves the PDF where `adb` can pull it). The golden zines are shared with the tests from `lib/bench/golden_cases.dart`, a port of `web/e2e/golden/cases.ts`.
+**Result (2026-11-30, OnePlus CPH2707, Android 16, profile build).** The 20-page A3 booklet (10 photo pages from 12 MP originals, 5 sheets, 10 sides) exported in 7.5 s: 7.3 s drawing and encoding pages, 6 ms placing them, 0.16 s saving. Peak RSS 441 MB (118 MB at start). The PDF is 12.8 MB, A3 sheets, and was pulled and checked by eye.
 
