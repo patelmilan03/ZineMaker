@@ -36,3 +36,21 @@ The `flutter run` console also prints one `JPEGBENCH {...}` summary line per run
 
 - Source photos are synthetic, not camera photos. File sizes on real photos will differ; the time and memory comparison between encoders should hold.
 - The 4:4:4 variant of the Dart encoder (`DartJpegEncoder(chroma: JpegChroma.yuv444)`) exists in code but is not on the screen, to keep runs short.
+
+## Results (2026-11-30, OnePlus CPH2707, Android 16 / API 36, 8 cores, profile build)
+
+Each encoder ran on a fresh app launch (`runIndexSinceLaunch` 0).
+
+| | android-bitmap | dart-image-420 |
+|---|---|---|
+| Encode, 20 pages | **4.3 s** | 16.4 s |
+| Median / slowest page | 212 / 303 ms | 822 / 896 ms |
+| Whole run incl. drawing and checks | 10.9 s | 23.2 s |
+| Peak RSS | 368 MB | 389 MB |
+| RSS at start → rise | 122 → +245 MB | 238 → +151 MB |
+| Size, 20 pages | 46.2 MB (2.25 MB/page) | 46.9 MB (2.29 MB/page) |
+| PSNR mean / min | 39.72 / 38.36 dB | 39.72 / 38.36 dB |
+
+Android is about 3.8× faster at the same quality and about 1.7% smaller output. The starting RSS differed between the two launches, so compare peak RSS rather than the rise; the peaks are within 21 MB.
+
+Decision: pending Milan's pick.
