@@ -422,8 +422,14 @@ class BackgroundSettings {
   final double opacity;
   final PhotoMat photoMat;
 
-  BackgroundSettings copyWith({PatternKey? pattern}) =>
-      BackgroundSettings(pattern: pattern ?? this.pattern, spacingMm: spacingMm, color: color, opacity: opacity, photoMat: photoMat);
+  BackgroundSettings copyWith({PatternKey? pattern, double? spacingMm, InkKey? color, double? opacity, PhotoMat? photoMat}) =>
+      BackgroundSettings(
+        pattern: pattern ?? this.pattern,
+        spacingMm: spacingMm ?? this.spacingMm,
+        color: color ?? this.color,
+        opacity: opacity ?? this.opacity,
+        photoMat: photoMat ?? this.photoMat,
+      );
 
   Map<String, Object?> toJson() =>
       {'pattern': pattern.key, 'spacingMm': spacingMm, 'color': color.key, 'opacity': opacity, 'photoMat': photoMat.key};

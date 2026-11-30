@@ -1,6 +1,9 @@
 package dev.placeholder.zinemaker
 
+import android.app.Activity
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -16,8 +19,34 @@ class MainActivity : FlutterActivity() {
     private val encoderThread = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    // "Save to…" (ACTION_CREATE_DOCUMENT) for exported PDFs: one at a time.
+    private var pendingSave: MethodChannel.Result? = null
+    private var pendingBytes: ByteArray? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zinemaker/files").setMethodCallHandler { call, result ->
+            if (call.method != "saveDocument") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            if (pendingSave != null) {
+                result.error("busy", "A save is already open", null)
+                return@setMethodCallHandler
+            }
+            pendingSave = result
+            pendingBytes = call.argument<ByteArray>("bytes")
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = call.argument<String>("mime") ?: "application/pdf"
+                putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
+            }
+            try {
+                startActivityForResult(intent, SAVE_REQUEST)
+            } catch (e: Throwable) {
+                finishSave { it.error("no_picker", e.toString(), null) }
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zinemaker/jpeg").setMethodCallHandler { call, result ->
             if (call.method == "deviceInfo") {
                 result.success(
@@ -62,6 +91,37 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    @Deprecated("FlutterActivity is not a ComponentActivity; this is its result path")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != SAVE_REQUEST) return
+        val uri: Uri? = data?.data
+        val bytes = pendingBytes
+        if (resultCode != Activity.RESULT_OK || uri == null || bytes == null) {
+            finishSave { it.success(null) } // the user closed the picker
+            return
+        }
+        encoderThread.execute {
+            try {
+                contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
+                mainHandler.post { finishSave { it.success(uri.toString()) } }
+            } catch (e: Throwable) {
+                mainHandler.post { finishSave { it.error("write_failed", e.toString(), null) } }
+            }
+        }
+    }
+
+    private fun finishSave(reply: (MethodChannel.Result) -> Unit) {
+        val r = pendingSave
+        pendingSave = null
+        pendingBytes = null
+        if (r != null) reply(r)
+    }
+
+    companion object {
+        private const val SAVE_REQUEST = 4701
     }
 
     override fun onDestroy() {

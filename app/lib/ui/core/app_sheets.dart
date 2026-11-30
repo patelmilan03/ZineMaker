@@ -1,0 +1,239 @@
+// Sheets shared by several screens (the demo's app.js): menu, Pro upgrade,
+// a zine's More sheet, library actions and fold help.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+import '../../domain/core/config.dart';
+import '../../domain/core/model.dart';
+import '../../routing/routes.dart';
+import '../fold/diagrams.dart';
+import 'app_providers.dart';
+import 'theme.dart';
+import 'zm_icons.dart';
+import 'zm_widgets.dart';
+
+String formatLabelOf(Zine z) => formatLabel(z.format, z.paper);
+
+void openUpgrade(BuildContext context, WidgetRef ref) {
+  final pro = ref.read(libraryProvider).value?.pro ?? false;
+  Widget feat(String icon, String title, String text) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(12)),
+            child: Center(child: ZmIcon(icon, size: 20, color: Zm.ink)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: zmItemTitle),
+              Text(text, style: zmItemSub),
+            ]),
+          ),
+        ]),
+      );
+  showZmSheet<void>(
+    context,
+    title: '${app.name} Pro',
+    builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('More room for bigger ideas.', style: TextStyle(fontFamily: Zm.font, fontSize: 16, fontWeight: FontWeight.w700, color: Zm.ink2)),
+      const SizedBox(height: 10),
+      feat('book', 'Longer booklets', '12, 16 and 20 pages'),
+      feat('layout', 'More layouts', 'Alternate photo and text arrangements, swap sides'),
+      feat('custom', 'Custom layouts', 'Resize and move photo and text slots'),
+      feat('pages', 'A3 and A5 sheets', 'Big-format zines and pocket sizes'),
+      feat('dots', 'Dot grid and paper controls', 'Dot backgrounds, grid spacing, ink colour and strength'),
+      if (pro)
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Text('Pro demo is on in the menu, so these are unlocked for testing.', style: zmNoteInk),
+        ),
+      const SizedBox(height: 16),
+      ZmButton(label: 'Upgrade', icon: 'sparkle', wide: true, onPressed: () => toast(ctx, 'Coming soon')),
+      const SizedBox(height: 10),
+      ZmButton(label: 'Not now', kind: ZmButtonKind.secondary, wide: true, onPressed: () => Navigator.pop(ctx)),
+    ]),
+  );
+}
+
+/// True if [feature] is allowed; otherwise shows the Pro sheet.
+bool allowOrUpgrade(BuildContext context, WidgetRef ref, String feature) {
+  final ok = ref.read(libraryProvider).value?.isAllowed(feature) ?? false;
+  if (!ok) openUpgrade(context, ref);
+  return ok;
+}
+
+void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId)? onSamplesAdded}) {
+  showZmSheet<void>(
+    context,
+    title: 'Menu',
+    builder: (ctx) => Consumer(builder: (ctx, ref, _) {
+      final pro = ref.watch(libraryProvider).value?.pro ?? false;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ListItem(
+          icon: 'sparkle',
+          title: 'Unlock Pro (demo)',
+          sub: 'Try Pro features for testing. No payment.',
+          onTap: () => _setPro(ctx, ref, !pro),
+          trailing: Switch(value: pro, activeThumbColor: Zm.ink, onChanged: (v) => _setPro(ctx, ref, v)),
+        ),
+        ListItem(
+          icon: 'lock',
+          title: 'What’s in Pro',
+          onTap: () {
+            Navigator.pop(ctx);
+            openUpgrade(context, ref);
+          },
+        ),
+        ListItem(
+          icon: 'copy',
+          title: 'Add the sample zines again',
+          sub: 'Three examples to explore',
+          onTap: () async {
+            Navigator.pop(ctx);
+            toast(context, 'Adding samples…');
+            final made = await ref.read(libraryProvider.notifier).addSamples();
+            onSamplesAdded?.call(made.last.id);
+          },
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(16)),
+          child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ZmIcon('shield', size: 20, color: Zm.ink),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Private by design', style: zmItemTitle),
+                Text(
+                  'Your zines and photos are stored on this device only. Nothing is uploaded, and PDFs are made on this device.',
+                  style: zmItemSub,
+                ),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Text('${app.name} · ${app.version}', textAlign: TextAlign.center, style: zmNoteInk),
+      ]);
+    }),
+  );
+}
+
+Future<void> _setPro(BuildContext context, WidgetRef ref, bool pro) async {
+  await ref.read(libraryProvider.notifier).setPro(pro);
+  if (context.mounted) toast(context, pro ? 'Pro unlocked for testing' : 'Back to the free tier');
+}
+
+Future<void> deleteZineFlow(BuildContext context, WidgetRef ref, Zine zine) async {
+  final ok = await confirmDialog(
+    context,
+    title: 'Delete “${zine.name}”?',
+    message: 'This removes the zine and its photos from this device. It can’t be undone.',
+    confirmLabel: 'Delete',
+    danger: true,
+  );
+  if (!ok) return;
+  await ref.read(libraryProvider.notifier).delete(zine.id);
+  if (context.mounted) toast(context, 'Zine deleted');
+}
+
+Future<String?> duplicateFlow(BuildContext context, WidgetRef ref, Zine zine) async {
+  final copy = await ref.read(libraryProvider.notifier).duplicate(zine);
+  if (context.mounted) toast(context, 'Duplicated');
+  return copy.id;
+}
+
+Future<void> renameFlow(BuildContext context, WidgetRef ref, Zine zine) async {
+  final v = await promptDialog(context, title: 'Rename zine', label: 'Name in your library', value: zine.name, maxLength: textLimits.name);
+  if (v == null) return;
+  await ref.read(libraryProvider.notifier).rename(zine, v);
+}
+
+void openMore(BuildContext context, WidgetRef ref, Zine zine, {void Function(String id)? onFocus}) {
+  showZmSheet<void>(
+    context,
+    title: zine.name,
+    builder: (ctx) {
+      void go(VoidCallback f) {
+        Navigator.pop(ctx);
+        f();
+      }
+
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ListItem(icon: 'edit', title: 'Edit pages', sub: formatLabelOf(zine), onTap: () => go(() => openEditor(context, zine.id))),
+        ListItem(icon: 'book', title: 'Preview in 3D', onTap: () => go(() => openPreview(context, zine.id))),
+        ListItem(icon: 'rename', title: 'Rename', onTap: () => go(() => renameFlow(context, ref, zine))),
+        ListItem(
+          icon: 'copy',
+          title: 'Duplicate',
+          sub: 'Copies pages and photos',
+          onTap: () => go(() async {
+            final id = await duplicateFlow(context, ref, zine);
+            if (id != null) onFocus?.call(id);
+          }),
+        ),
+        ListItem(
+          icon: 'fold',
+          title: 'How to fold',
+          sub: zine.format == ZineFormat.mini ? 'Step by step in 3D' : null,
+          onTap: () => go(() => openFoldHelp(context, zine)),
+        ),
+      ]);
+    },
+  );
+}
+
+/// Mini-zines get the 3D walkthrough; booklets get pictures (D4c).
+void openFoldHelp(BuildContext context, Zine zine) {
+  if (zine.format == ZineFormat.mini) {
+    openFoldTutorial(context, zine.id);
+  } else {
+    openFoldSteps(context, mini: false);
+  }
+}
+
+void openFoldSteps(BuildContext context, {required bool mini, String? note}) {
+  final steps = foldSteps(mini: mini);
+  showZmSheet<void>(
+    context,
+    title: mini ? 'How to fold a mini-zine' : 'How to fold a booklet',
+    builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (note != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(note, style: zmNoteInk)),
+      for (var i = 0; i < steps.length; i++)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Container(
+              decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(16)),
+              padding: const EdgeInsets.all(8),
+              child: AspectRatio(aspectRatio: 1.6, child: SvgPicture.string(steps[i].svg)),
+            ),
+            const SizedBox(height: 10),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: const BoxDecoration(color: Zm.ink, shape: BoxShape.circle),
+                child: Center(
+                  child: Text('${i + 1}', style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Colors.white)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(steps[i].title, style: zmItemTitle),
+                  Text(steps[i].text, style: zmItemSub),
+                ]),
+              ),
+            ]),
+          ]),
+        ),
+    ]),
+  );
+}

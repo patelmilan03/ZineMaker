@@ -1,0 +1,130 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zinemaker/domain/core/config.dart';
+import 'package:zinemaker/domain/core/model.dart';
+import 'package:zinemaker/ui/editor/widgets/editor_screen.dart';
+import 'package:zinemaker/ui/export/widgets/export_screen.dart';
+import 'package:zinemaker/ui/new_zine/widgets/new_zine_screen.dart' show sizeNote;
+
+import 'support/test_app.dart';
+
+Zine _zine(String name, {ZineFormat format = ZineFormat.mini, int at = 1000}) => createZine(
+      CreateZineOptions(format: format, pageCount: 8, paper: Paper.a4, name: name),
+      ModelDeps(now: () => at),
+    );
+
+/// Pumps while real async work (database, files, images) completes.
+Future<void> settle(WidgetTester tester, {int rounds = 12}) async {
+  for (var i = 0; i < rounds; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+void main() {
+  late TestEnv env;
+
+  setUp(() async => env = await TestEnv.create());
+  tearDown(() async => env.dispose());
+
+  Future<void> start(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(env.app());
+    await settle(tester);
+  }
+
+  test('size note under the paper choice', () {
+    expect(sizeNote(ZineFormat.booklet, 8, Paper.a4), '2 sheets of 297 × 210 mm, finished pages 148.5 × 210 mm.');
+    expect(sizeNote(ZineFormat.mini, 8, Paper.letter), '1 sheet of 11 × 8.5 in, finished pages 2.8 × 4.3 in.');
+  });
+
+  testWidgets('home shows the empty state with no zines', (tester) async {
+    await start(tester);
+    expect(find.text('No zines yet'), findsOneWidget);
+    expect(find.text('Make a zine'), findsOneWidget);
+    expect(find.text('Your photos stay on this device. Nothing is uploaded.'), findsOneWidget);
+  });
+
+  testWidgets('home shows the most recently edited zine in the centre', (tester) async {
+    await tester.runAsync(() async {
+      await env.repo.put(_zine('First', at: 1000));
+      await env.repo.put(_zine('Second', at: 2000));
+    });
+    await start(tester);
+    expect(find.text('Second'), findsOneWidget);
+    expect(find.text('8 pages · Mini-zine · A4'), findsOneWidget);
+  });
+
+  testWidgets('New zine creates a booklet and opens the editor', (tester) async {
+    await start(tester);
+    await tester.tap(find.byTooltip('New'));
+    await settle(tester);
+    expect(find.text('New zine'), findsOneWidget);
+    await tester.tap(find.text('Stapled booklet'));
+    await tester.pump();
+    expect(find.text('Create 8-page booklet'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('new-title')), 300, scrollable: find.byType(Scrollable).first);
+    await tester.enterText(find.byKey(const Key('new-title')), 'Garden diary');
+    await tester.tap(find.byKey(const Key('create')));
+    await settle(tester);
+    expect(find.byType(EditorScreen), findsOneWidget);
+    final saved = await tester.runAsync(() => env.repo.all());
+    expect(saved!.single.name, 'Garden diary');
+    expect(saved.single.format, ZineFormat.booklet);
+    expect(saved.single.pages.first.title, 'Garden diary');
+  });
+
+  testWidgets('Pro page counts ask for an upgrade on the free tier', (tester) async {
+    await start(tester);
+    await tester.tap(find.byTooltip('New'));
+    await settle(tester);
+    await tester.tap(find.text('Stapled booklet'));
+    await tester.pump();
+    await tester.tap(find.text('16 pages'));
+    await settle(tester);
+    expect(find.text('ZineMaker Pro'), findsOneWidget);
+  });
+
+  testWidgets('editor: a caption saves, undo and redo restore it', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Undo me')));
+    await start(tester);
+    await tester.tap(find.byKey(const Key('edit-centre')));
+    await settle(tester);
+    expect(find.byType(EditorScreen), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Pages 2–3'));
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^Page 3, text page')));
+    await settle(tester);
+    await tester.enterText(find.byKey(const Key('field-caption')), 'Hello there');
+    await settle(tester, rounds: 20);
+    var z = await tester.runAsync(() => env.repo.all());
+    expect(z!.single.pages[2].caption, 'Hello there');
+    await tester.tap(find.byKey(const Key('undo')));
+    await settle(tester, rounds: 20);
+    expect(find.text('Hello there'), findsNothing);
+    z = await tester.runAsync(() => env.repo.all());
+    expect(z!.single.pages[2].caption, '');
+    await tester.tap(find.byKey(const Key('redo')));
+    await settle(tester, rounds: 20);
+    expect(find.text('Hello there'), findsWidgets);
+  });
+
+  testWidgets('export makes a fold test sheet and hands it to Save', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Print me')));
+    await start(tester);
+    await tester.tap(find.byTooltip('Export'));
+    await settle(tester);
+    expect(find.byType(ExportScreen), findsOneWidget);
+    expect(find.text('One side · cut the dashed line'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('export-test')), 300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.byKey(const Key('export-test')));
+    await settle(tester, rounds: 60);
+    expect(env.saver.saved, hasLength(1));
+    final (name, bytes) = env.saver.saved.single;
+    expect(name, endsWith('.pdf'));
+    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    expect(find.text('Test sheet saved'), findsOneWidget);
+  });
+}
