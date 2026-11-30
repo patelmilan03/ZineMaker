@@ -8,6 +8,7 @@ import { printableOnly } from '../core/charset.ts';
 import { copyImage, removeImage, useImageStore } from '../images/images.ts';
 import { ensureFonts } from '../render/fonts.ts';
 import { seedSamples } from './samples.ts';
+import { loadProStatus } from './pro.ts';
 import { foldSteps } from '../ui/diagrams.ts';
 import { formatRoute, parseRoute, type From, type Route } from './router.ts';
 import * as home from '../ui/home.ts';
@@ -49,8 +50,9 @@ interface State {
   search: string;
 }
 
-// Pro stays false until sign-in can unlock it (accounts, M8/M9). The demo's
-// "Unlock Pro" switch was removed before the site went live (D17).
+// Pro is true only when a signed Pro pass for this browser is stored
+// (app/pro.ts). The demo's "Unlock Pro" switch was removed before the site
+// went live (D17).
 const state: State = { zines: [], pro: false, search: '' };
 let root: HTMLElement;
 let current: { name: ScreenName; host: HTMLElement; api: ScreenApi | null } | null = null;
@@ -397,6 +399,11 @@ export async function boot(el: HTMLElement): Promise<void> {
     }
   }
   state.zines = zines;
+  try {
+    state.pro = (await loadProStatus()).pro;
+  } catch (e) {
+    console.warn('[pro] status check failed', e);
+  }
   void app.collectPhotos();
   loading.remove();
   window.addEventListener('popstate', () => {
