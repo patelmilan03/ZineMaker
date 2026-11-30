@@ -49,6 +49,8 @@ interface State {
   search: string;
 }
 
+// Pro stays false until sign-in can unlock it (accounts, M8/M9). The demo's
+// "Unlock Pro" switch was removed before the site went live (D17).
 const state: State = { zines: [], pro: false, search: '' };
 let root: HTMLElement;
 let current: { name: ScreenName; host: HTMLElement; api: ScreenApi | null } | null = null;
@@ -266,7 +268,6 @@ export const app = {
           feat('pages', 'A3 and A5 sheets', 'Big-format zines and pocket sizes'),
           feat('dots', 'Dot grid and paper controls', 'Dot backgrounds, grid spacing, ink colour and strength'),
         ),
-        state.pro ? h('p', { class: 'note', text: 'Pro demo is on in the menu, so these are unlocked for testing.' }) : null,
         h('div', { class: 'stack' }, upgrade, later),
       ],
     });
@@ -274,14 +275,6 @@ export const app = {
   },
 
   openMenu(): void {
-    const sw = h('input', { type: 'checkbox', role: 'switch', id: 'pro-demo', class: 'switch' });
-    sw.checked = state.pro;
-    sw.addEventListener('change', async () => {
-      state.pro = sw.checked;
-      await store.setMeta('proDemo', state.pro);
-      toast(state.pro ? 'Pro unlocked for testing' : 'Back to the free tier');
-      current?.api?.onProChange?.();
-    });
     const memory = store.storageMode() === 'memory';
     const restore = h(
       'button',
@@ -295,13 +288,6 @@ export const app = {
         h(
           'div',
           { class: 'list' },
-          h(
-            'label',
-            { class: 'list-item switch-row', for: 'pro-demo' },
-            h('span', { class: 'li-ic' }, icon('sparkle', 20)),
-            h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: 'Unlock Pro (demo)' }), h('span', { class: 'li-sub', text: 'Try Pro features for testing. No payment.' })),
-            sw,
-          ),
           h(
             'button',
             { class: 'list-item', type: 'button', onClick: () => (sheet.close(), app.openUpgrade()) },
@@ -393,7 +379,6 @@ export async function boot(el: HTMLElement): Promise<void> {
   root.appendChild(loading);
   await store.initStorage();
   useImageStore(store.imageStore);
-  state.pro = Boolean(await store.getMeta('proDemo', false));
   await Promise.race([ensureFonts(), new Promise((r) => setTimeout(r, 2500))]);
   let zines: Zine[] = [];
   try {
