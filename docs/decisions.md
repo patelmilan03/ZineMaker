@@ -548,5 +548,5 @@ Runtime: `pdf-lib` 1.17.1 (MIT, D3b), `@fontsource/courier-prime` 5.3.0 (OFL-1.1
 **Decision.** Nunito, cut from the demo's variable font into static 400/600/700/800 TTFs by `tool/make_ui_fonts.py` (OFL-1.1), so the app matches the demo's type. Colours, radii and shadows follow the demo's `app.css`. Navigation is a stack (home at the root) so Android's back gesture works everywhere; the demo's URL routing is web-only.
 
 ### D17h. Free and Pro in M6
-**Decision.** As in the demo: the menu's "Unlock Pro (demo)" switch, Pro chips with locks and the upgrade sheet ("Coming soon"). Sign-in, the 3-zine limit and export counting arrive with accounts (M8), payments in M9.
+**Decision.** As in the demo: the menu's "Unlock Pro (demo)" switch, Pro chips with locks and the upgrade sheet ("Coming soon"). Sign-in, the 3-zine limit and export counting arrive with accounts (M8), payments in M9. *Superseded by D18 (friend Pro keys, 2026-11-30): the switch is gone and free exports are counted per device.*
 
