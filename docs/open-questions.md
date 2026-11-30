@@ -8,7 +8,7 @@ Answers go into `docs/decisions.md` once approved; this file only tracks what's 
 
 **Resolved so far:** A4 → D2/D2c · B6 → D5-T4 · B7 → D5-P2 · B8 → D5-P1 · B9 → D5-T3 (replaced by the lifetime 5-zine rule) · B10 → D5-P3 · B11 → D5-P4 · B13 → D3c · C10 → D5-T2 · C11 → D5-T2/D6a (browser tokens; no own backend) · C12 → D3d · C1 → D7b · C2 → D7a (risk accepted) · C3 → D7c · C4 → D7d · C5 → D7c · C6 → D6a (risk accepted) · C7 → D6b (India → Paddle) · D4 → D7a · B15 → D6c · F1 → D13f.
 
-**New open items from Step 2:** confirm the export quota's month boundary is UTC (D6e) · verify RevenueCat Web Billing / Paddle sells one-time products (D6a) · pick the JPEG encoder for Flutter after the benchmark (D3a) · minimum Android version (D3d) · replace the placeholder app ID `dev.placeholder.zinemaker` before the first Play upload (D10) · whether to upgrade Flutter from 3.41.2 (D10).
+**New open items from Step 2:** confirm the export quota's month boundary is UTC (D6e) · verify RevenueCat Web Billing / Paddle sells one-time products (D6a) · minimum Android version (D3d) · replace the placeholder app ID `dev.placeholder.zinemaker` before the first Play upload (D10) · whether to upgrade Flutter from 3.41.2 (D10).
 
 ---
 

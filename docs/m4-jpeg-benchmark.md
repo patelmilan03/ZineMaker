@@ -53,4 +53,4 @@ Each encoder ran on a fresh app launch (`runIndexSinceLaunch` 0).
 
 Android is about 3.8× faster at the same quality and about 1.7% smaller output. The starting RSS differed between the two launches, so compare peak RSS rather than the rise; the peaks are within 21 MB.
 
-Decision: pending Milan's pick.
+Decision (Milan, 2026-11-30): the Android encoder, recorded in D3a.

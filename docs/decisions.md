@@ -87,7 +87,8 @@ Every decision Milan approves lands here: context, options, the decision and its
 ### D3a. Flutter: `dart:ui` Canvas + the `pdf` package
 **Options.** `pdf` (DavBfr, Apache-2.0) · Syncfusion PDF (commercial licence) · Android's native `PdfDocument` via a platform channel (Android only).
 **Decision.** Pages drawn with `dart:ui` Canvas through `PictureRecorder`, turned into images at 300 DPI, and placed on sheets with the `pdf` package.
-**Consequences.** `dart:ui` can encode PNG but not JPEG. In the print milestone Claude Code benchmarks a native Android JPEG encoder against a pure-Dart one and brings the numbers to Milan before choosing. Dashed cut lines through `pdf`'s graphics API are to be confirmed in that milestone. The same author's `printing` package can later open Android's print dialog (not decided).
+**Consequences.** `dart:ui` can encode PNG but not JPEG. In the print milestone Claude Code benchmarks a native Android JPEG encoder against a pure-Dart one and brings the numbers to Milan before choosing.
+**Encoder (2026-11-30, picked by Milan).** Android's `Bitmap.compress` through the `zinemaker/jpeg` method channel. On a OnePlus CPH2707 it encoded 20 A3-booklet pages (2480 × 3508 px, quality 92) in 4.3 s against 16.4 s for pure-Dart `package:image`, with identical PSNR and peak memory within 21 MB (`docs/m4-jpeg-benchmark.md`). Android only: there is no iPhone build planned or testable (no Apple developer account, iPhone or Mac), so no iOS encoder is written. Dashed cut lines through `pdf`'s graphics API are to be confirmed in that milestone. The same author's `printing` package can later open Android's print dialog (not decided).
 
 ### D3b. Web: keep pdf-lib 1.17.1
 **Options.** Keep pdf-lib 1.17.1 · `@cantoo/pdf-lib` (maintained fork, same API) · jsPDF (different API).
