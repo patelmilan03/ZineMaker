@@ -42,7 +42,7 @@ Messages are JSON strings sent with `window.ZmTutorial.postMessage(JSON.stringif
 | `step` | `index` (0-based) | The shown step changes | Nothing yet |
 | `fallback` | `reason` (text) | 3D can't run here (three.js or WebGL failed) | Closes the tutorial and shows the native picture steps with the reason |
 | `pictures` | — | The user asked for "the steps as pictures instead" | Closes the tutorial and shows the native picture steps |
-| `close` | — | The user closed the tutorial | Closes the tutorial screen |
+| `close` | — | The user closed the tutorial (also sent just before `pictures` or `fallback`) | Closes the tutorial screen after 250 ms unless `pictures` or `fallback` follows |
 
 Android's back button also closes the tutorial screen.
 

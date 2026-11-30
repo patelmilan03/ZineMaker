@@ -79,6 +79,16 @@ Future<void> _waitFor(WidgetTester t, Finder f, {Duration timeout = const Durati
   }
 }
 
+/// The single stored zine once [ok] holds (autosave is debounced).
+Future<Zine> _saved(WidgetTester t, AppServices s, bool Function(Zine) ok) async {
+  var z = (await s.repo.all()).single;
+  for (var i = 0; i < 50 && !ok(z); i++) {
+    await t.pump(const Duration(milliseconds: 100));
+    z = (await s.repo.all()).single;
+  }
+  return z;
+}
+
 /// A 3000 × 2000 test photo, like a phone picture, as PNG bytes.
 Future<Uint8List> _photoBytes() async {
   final art = await generateArt(SampleStyle.sea, 3000, 2000, 7);
@@ -126,7 +136,12 @@ void main() {
     await t.tap(find.byKey(const Key('add-photo')));
     await _waitFor(t, find.text('Replace photo'));
     await _settle(t);
+    // Autosave lands after a quiet moment.
     var zine = (await s.repo.all()).single;
+    for (var i = 0; i < 50 && zine.pages.first.photo == null; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+      zine = (await s.repo.all()).single;
+    }
     final imageId = zine.pages.first.photo!.imageId;
     final rec = await s.images.getImage(imageId);
     expect((rec!.w, rec.h), (3000, 2000));
@@ -141,21 +156,21 @@ void main() {
     await _settle(t, const Duration(seconds: 2));
     await t.tap(find.byKey(const Key('undo')));
     await _settle(t, const Duration(seconds: 2));
-    zine = (await s.repo.all()).single;
+    zine = await _saved(t, s, (z) => z.pages[2].caption.isEmpty);
     expect(zine.pages[2].caption, '');
     await t.tap(find.byKey(const Key('redo')));
     await _settle(t, const Duration(seconds: 2));
-    zine = (await s.repo.all()).single;
+    zine = await _saved(t, s, (z) => z.pages[2].caption.isNotEmpty);
     expect(zine.pages[2].caption, 'Salt in the air');
 
-    // 3D preview: turn two pages
+    // 3D preview: opens where the editor was (pages 2–3), then turn a page
     await t.tap(find.byTooltip('Preview in 3D'));
     await _waitFor(t, find.byType(PreviewScreen));
     await _settle(t);
-    expect(find.text('Front cover · 8 pages'), findsOneWidget);
+    expect(find.text('Pages 2–3 of 8'), findsOneWidget);
     await t.tap(find.byTooltip('Next page'));
     await _settle(t, const Duration(seconds: 2));
-    expect(find.text('Pages 2–3 of 8'), findsOneWidget);
+    expect(find.text('Pages 4–5 of 8'), findsOneWidget);
     await t.tap(find.byTooltip('Back to editor'));
     await _settle(t);
 
@@ -172,7 +187,7 @@ void main() {
     final pdf = PdfFile.parse(bytes);
     expect(pdf.pages, hasLength(1), reason: 'a mini-zine prints on one side of one sheet');
     expect(pdf.pages.single.placements, hasLength(8));
-    final jpegs = pdf.pages.single.images.values.where((i) => i.filter == 'DCTDecode');
+    final jpegs = pdf.pages.single.images.values.where((i) => i.filter == '/DCTDecode');
     expect(jpegs, hasLength(1), reason: 'only the cover has a photo');
 
     // The same zine, reloaded from storage, exports the same pages.

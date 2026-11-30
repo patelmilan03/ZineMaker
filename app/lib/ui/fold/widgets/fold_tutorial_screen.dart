@@ -3,6 +3,7 @@
 // bundle reports ready/step/close and asks for the picture steps when it
 // can't run (no WebGL). Interface: docs/fold-tutorial-bundle.md.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -55,6 +56,7 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
   late final WebViewController _web;
   bool _started = false;
   bool _left = false;
+  Timer? _closing;
 
   @override
   void initState() {
@@ -86,10 +88,14 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
       case 'ready':
         await _start();
       case 'close':
-        _leave();
+        // The bundle closes its sheet before asking for pictures or a
+        // fallback, so wait a moment for either before leaving.
+        _closing ??= Timer(const Duration(milliseconds: 250), _leave);
       case 'pictures':
+        _closing?.cancel();
         _leave(pictures: true);
       case 'fallback':
+        _closing?.cancel();
         _fallback(msg['reason'] as String?);
       default:
         break; // 'step': nothing to do in the app yet
@@ -116,6 +122,12 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
     final ctx = nav.context;
     nav.pop();
     if (pictures) openFoldSteps(ctx, mini: true, note: note);
+  }
+
+  @override
+  void dispose() {
+    _closing?.cancel();
+    super.dispose();
   }
 
   @override
