@@ -5,7 +5,7 @@
 
 export const APP = {
   name: 'ZineMaker', // working title, rename here only
-  version: '0.3.0', // SemVer, kept in sync with app/pubspec.yaml (D12)
+  version: '0.5.0', // SemVer, kept in sync with app/pubspec.yaml (D12)
 } as const;
 
 // ---------------------------------------------------------------------------

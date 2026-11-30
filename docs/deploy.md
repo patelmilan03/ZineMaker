@@ -1,0 +1,43 @@
+# Deploying the website (Cloudflare Pages)
+
+2026-11-30 · prepared in M5 (D16j). Nothing is deployed yet: these steps need Milan's Cloudflare account.
+
+The web app is static files (`web/dist/`). No server, no secrets, no environment variables at runtime.
+
+## What's already in the repo
+
+| File | What |
+|---|---|
+| `web/wrangler.toml` | Pages project name `zinemaker`, output folder `./dist` |
+| `web/public/_headers` | Security headers (CSP, no referrer, no camera/mic/location) and 1-year caching for `/assets/*` (file names are hashed) |
+| `web/tutorial.html` | The standalone fold tutorial (built too; Android ships its own copy, D16h) |
+
+Page routes such as `/zine/…/export` need no redirect file: when a Pages site has no `404.html`, Cloudflare serves `index.html` for every path.
+
+## Option A: connect the GitHub repo (recommended)
+
+Every push then builds automatically, and each branch gets its own preview URL.
+
+1. Sign in at dash.cloudflare.com (a free account is enough).
+2. Workers & Pages → Create → Pages → Connect to Git → pick `patelmilan03/ZineMaker`.
+3. Build settings:
+   - Production branch: `main`
+   - Framework preset: None
+   - Root directory: `web`
+   - Build command: `npm ci && npm run build`
+   - Build output directory: `dist`
+   - Environment variable: `NODE_VERSION` = `22`
+4. Save and deploy. The site appears at `https://zinemaker.pages.dev` (or a similar name if that one is taken).
+
+## Option B: upload from this PC
+
+1. `cd web`
+2. `npm run build`
+3. `npx wrangler login` (opens the browser to sign in)
+4. `npx wrangler pages deploy` (reads `wrangler.toml`; the first run creates the project)
+
+## After the first deploy
+
+- Open the site, make a zine, reload: it should still be there (IndexedDB).
+- Check the headers: `curl -I https://<site>.pages.dev/` shows `content-security-policy`.
+- A custom domain waits for the name check (milestones M11).

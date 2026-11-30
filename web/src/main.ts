@@ -1,4 +1,7 @@
-import { APP } from './core/config.ts';
+// ZineMaker web app entry (M5).
+import '@fontsource-variable/nunito/wght.css';
+import './render/fonts.ts';
+import './styles/app.css';
+import { boot } from './app/app.ts';
 
-const root = document.querySelector<HTMLDivElement>('#app');
-if (root) root.textContent = `${APP.name} ${APP.version}: web skeleton (M0)`;
+void boot(document.getElementById('app')!);
