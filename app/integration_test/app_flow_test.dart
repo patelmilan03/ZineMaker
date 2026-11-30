@@ -207,10 +207,16 @@ void main() {
     await _waitFor(t, find.text('Fold me'));
     await t.tap(find.byTooltip('More'));
     await _settle(t);
+    FoldTutorialScreen.messages.value = const [];
     await t.tap(find.text('How to fold'));
     await _waitFor(t, find.byType(FoldTutorialScreen));
-    // Give the bundle time to load three.js and report back.
-    await t.pump(const Duration(seconds: 5));
+    // The web bundle reports 'ready' once its 3D view is up.
+    final end = DateTime.now().add(const Duration(seconds: 30));
+    while (!FoldTutorialScreen.messages.value.contains('ready') && DateTime.now().isBefore(end)) {
+      await t.pump(const Duration(milliseconds: 250));
+    }
+    expect(FoldTutorialScreen.messages.value, contains('ready'));
+    expect(FoldTutorialScreen.messages.value, isNot(contains('fallback')));
     expect(find.byType(FoldTutorialScreen), findsOneWidget, reason: 'no fallback to pictures on a WebGL device');
     await s.db.close();
     await dir.delete(recursive: true);

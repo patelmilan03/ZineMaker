@@ -46,6 +46,10 @@ Future<Map<String, Object?>> tutorialStartMessage(Zine zine, PreviewCache previe
 class FoldTutorialScreen extends ConsumerStatefulWidget {
   const FoldTutorialScreen({super.key, required this.zineId});
 
+  /// Message types the bundle sent, in order; integration tests read it.
+  @visibleForTesting
+  static final messages = ValueNotifier<List<String>>(const []);
+
   final String zineId;
 
   @override
@@ -70,6 +74,9 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
         onNavigationRequest: (r) => r.url.startsWith('file:') || r.url.startsWith('about:')
             ? NavigationDecision.navigate
             : NavigationDecision.prevent,
+        // Start once the page has loaded (the web bundle sends 'ready' only
+        // after start, once the 3D view is up).
+        onPageFinished: (_) => _start(),
         onWebResourceError: (e) {
           if (e.isForMainFrame ?? true) _fallback('The 3D view couldn’t load here.');
         },
@@ -84,9 +91,10 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
     } catch (_) {
       return;
     }
+    FoldTutorialScreen.messages.value = [...FoldTutorialScreen.messages.value, '${msg['type']}'];
     switch (msg['type']) {
       case 'ready':
-        await _start();
+        await _start(); // no-op once started; older bundles send it on load
       case 'close':
         // The bundle closes its sheet before asking for pictures or a
         // fallback, so wait a moment for either before leaving.

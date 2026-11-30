@@ -6,16 +6,15 @@ The mini-zine "How to fold" tutorial exists only in TypeScript (three.js). The A
 
 ## Where the bundle comes from
 
-| When | File | Built by |
-|---|---|---|
-| Now (interim) | `app/assets/tutorial/index.html` | `node tool/tutorial_bundle/build.mjs` in `app/` (needs `npm ci` in `web/`). Bundles the frozen demo's `foldtutorial.js`, `foldmotion.js`, `dom.js`, `icons.js` and three.js r160 with the shims in `app/tool/tutorial_bundle/shims/`, plus the demo's CSS and fonts. |
-| After M5 merges | the web app's `tutorial.html` entry | M5's Vite build. Copy its single-file output to `app/assets/tutorial/index.html`. |
+`app/assets/tutorial/index.html` is the web app's `web/tutorial.html` (M5, `web/src/tutorial/standalone.ts`) built as one file by `node tool/tutorial_bundle/build.mjs` in `app/` (needs `npm ci` in `web/`). The script runs Vite on that entry alone and inlines the script, the CSS and the fonts. Rebuild it after any change to the web tutorial.
+
+(Until 2026-12-01 the app shipped an interim bundle made from the frozen demo's `foldtutorial.js`; same interface.)
 
 The file must be self-contained (scripts, styles and fonts inline) and must not fetch anything: the WebView loads it from the app's assets, offline.
 
 ## App → bundle
 
-When the page is ready, the app calls:
+When the page has loaded (WebView `onPageFinished`), the app calls:
 
 ```js
 window.zmTutorial.start({
@@ -38,7 +37,7 @@ Messages are JSON strings sent with `window.ZmTutorial.postMessage(JSON.stringif
 
 | `type` | Extra fields | When | The app |
 |---|---|---|---|
-| `ready` | — | The script has loaded and `zmTutorial.start` can be called | Renders the pages and calls `start` |
+| `ready` | — | The 3D view is up after `start` | Nothing (the app already called `start` on page load) |
 | `step` | `index` (0-based) | The shown step changes | Nothing yet |
 | `fallback` | `reason` (text) | 3D can't run here (three.js or WebGL failed) | Closes the tutorial and shows the native picture steps with the reason |
 | `pictures` | — | The user asked for "the steps as pictures instead" | Closes the tutorial and shows the native picture steps |
