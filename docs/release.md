@@ -29,8 +29,20 @@ over the previous one; the `+N` in pubspec is only used for local builds.
 3. Watch **Actions → Release APK**. When it's green, the APK is on the
    **Releases** page as `zinemaker-v0.6.0.apk`, and Discord gets a ping.
 
+**Don't create the release by hand** (GitHub UI, `gh release create`): just push
+the tag and the workflow creates it, with the APK attached. If a release for the
+tag already exists, the workflow attaches the APK to it instead (`gh release
+upload --clobber`), but let the workflow do it.
+
+GitHub always adds "Source code (zip)" and "Source code (tar.gz)" to every
+release; that can't be turned off. The APK is the separate `zinemaker-<tag>.apk`
+asset above them.
+
 You can also start the workflow by hand (Actions → Release APK → Run workflow)
-to get a signed APK as a run artifact without creating a release.
+to get a signed APK as a run artifact without creating a release. The run page
+then has the bare `zinemaker-<tag>.apk` (downloads as an APK, not a zip; for a
+manual run on `main` the file is `zinemaker-main.apk`) and a separate
+`…-symbols` artifact, which stays a zip.
 
 ## One-time setup
 
@@ -73,7 +85,7 @@ repository secret**:
 ### 3. Check it
 
 Actions → Release APK → Run workflow on `main`. It should end green with a
-`zinemaker-main-<n>` artifact containing the APK. Then push the first real tag.
+`zinemaker-main.apk` artifact (plus a `…-symbols` one). Then push the first real tag.
 
 ## Installing on a phone
 
