@@ -8,6 +8,7 @@ import '../../data/services/pro_service.dart';
 import '../../data/services/sample_zines.dart';
 import '../../domain/core/config.dart';
 import '../../domain/core/model.dart';
+import '../../domain/core/model.dart' as core show changeFormat;
 
 part 'app_providers.g.dart';
 
@@ -111,6 +112,15 @@ class Library extends _$Library {
     final v = name.trim();
     if (v.isEmpty) return;
     await save(zine.copyWith(name: v, nameLinked: false, updatedAt: DateTime.now().millisecondsSinceEpoch));
+  }
+
+  /// Switches a zine's format or page count from the library (not undoable;
+  /// the sheet asks first when pages would be lost). Photos only the dropped
+  /// pages used are deleted.
+  Future<void> changeFormat(Zine zine, ZineFormat format, int pageCount) async {
+    final r = core.changeFormat(zine, format, pageCount);
+    await save(r.zine.copyWith(updatedAt: DateTime.now().millisecondsSinceEpoch));
+    await _s.images.deleteUnused(zine.id, imageIdsOf(r.zine).toSet());
   }
 
   /// Sends a friend Pro key; unlocks Pro here when it works.
