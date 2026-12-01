@@ -7,9 +7,9 @@ compatibility_date = "2026-11-01"
 
 # Friend Pro keys (docs/friend-keys.md): the redeem function's database.
 [[d1_databases]]
-binding = "DB"
+binding = "zinemaker_keys"
 database_name = "zinemaker-keys"
-database_id = "00000000-0000-0000-0000-000000000000" # REPLACE with the id from `npx wrangler d1 create zinemaker-keys`
+database_id = "97a1f9eb-c604-4500-b127-0e80c309f8a2" # REPLACE with the id from `npx wrangler d1 create zinemaker-keys`
 migrations_dir = "migrations"
 
 [vars]
