@@ -1,0 +1,313 @@
+// The editor's view model: the zine being edited, the selected page, undo/redo
+// (B5, D16b) and autosave. Ported from the demo's ui/editor.js state logic;
+// widgets only call these methods and repaint.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+
+import '../../../data/repositories/zine_repository.dart';
+import '../../../domain/core/config.dart';
+import '../../../domain/core/layout.dart';
+import '../../../domain/core/model.dart';
+import '../../../domain/core/model.dart' as core show swapLayout;
+import '../../../domain/editing/history.dart';
+import '../../../domain/editing/text_rules.dart';
+import '../../../platform/render/render.dart' show pageTextLayout;
+
+enum TextField { title, caption, body, backText }
+
+enum TextEditResult { accepted, full, charsRemoved }
+
+enum SaveStatus { saved, saving, error }
+
+typedef ImageSizeOf = ({double w, double h})? Function(String imageId);
+
+class EditorController extends ChangeNotifier {
+  EditorController({
+    required Zine zine,
+    required this.repo,
+    required this.imageSize,
+    Clock? clock,
+    int initialPage = 1,
+    this.onSaved,
+  })  : _history = EditHistory<Zine>(zine, clock: clock),
+        _selected = initialPage.clamp(1, zine.pageCount),
+        _clock = clock ?? DateTime.now {
+    _photosSeen.addAll(imageIdsOf(zine));
+  }
+
+  final ZineRepository repo;
+  final ImageSizeOf imageSize;
+  final void Function(Zine zine)? onSaved;
+  final Clock _clock;
+  final EditHistory<Zine> _history;
+  final Set<String> _photosSeen = {};
+
+  int _selected;
+  SaveStatus _status = SaveStatus.saved;
+  Timer? _saveTimer;
+  bool _dirty = false;
+  bool _closed = false;
+  String? _savedJson;
+
+  Zine get zine => _history.value;
+  int get selected => _selected;
+  SaveStatus get status => _status;
+  bool get canUndo => _history.canUndo;
+  bool get canRedo => _history.canRedo;
+  List<List<int>> get spreads => spreadsOf(zine);
+  int get spreadIndex => spreads.indexWhere((s) => s.contains(_selected));
+  Page get page => zine.pages[_selected - 1];
+  PageRole get role => pageRole(zine, _selected);
+
+  bool photoCapable(int p) {
+    final r = pageRole(zine, p);
+    return r == PageRole.cover || r == PageRole.photo;
+  }
+
+  // ------------------------------------------------------------ selection
+
+  void select(int p) {
+    if (p == _selected) return;
+    _selected = p.clamp(1, zine.pageCount);
+    _history.breakCoalescing();
+    notifyListeners();
+  }
+
+  void goSpread(int i) {
+    final pages = spreads[i.clamp(0, spreads.length - 1)];
+    select(pages.firstWhere(photoCapable, orElse: () => pages.first));
+  }
+
+  // ------------------------------------------------------------ edits
+
+  Zine _withPage(Zine z, int p, Page page) {
+    final pages = List<Page>.of(z.pages);
+    pages[p - 1] = page;
+    return z.copyWith(pages: pages);
+  }
+
+  void _commit(Zine next, {String? coalesceKey}) {
+    _history.commit(next.copyWith(updatedAt: _clock().millisecondsSinceEpoch), coalesceKey: coalesceKey);
+    _changed();
+  }
+
+  void _changed() {
+    for (final id in imageIdsOf(zine)) {
+      _photosSeen.add(id);
+    }
+    _dirty = true;
+    _status = SaveStatus.saving;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: autosaveMs), flush);
+    notifyListeners();
+  }
+
+  int _limit(TextField f) => switch (f) {
+        TextField.title => textLimits.title,
+        TextField.caption => textLimits.caption,
+        TextField.body => textLimits.full,
+        TextField.backText => textLimits.back,
+      };
+
+  String textOf(TextField f) => switch (f) {
+        TextField.title => page.title,
+        TextField.caption => page.caption,
+        TextField.body => page.body,
+        TextField.backText => page.backText,
+      };
+
+  /// Sets text on the selected page. Refuses text that would not fit and
+  /// drops characters the print font lacks (D13f).
+  TextEditResult setText(TextField field, String value) {
+    final filtered = filterPrintable(value);
+    var text = filtered.text;
+    if (text.runes.length > _limit(field)) text = String.fromCharCodes(text.runes.take(_limit(field)));
+    final old = page;
+    final next = switch (field) {
+      TextField.title => old.copyWith(title: text),
+      TextField.caption => old.copyWith(caption: text),
+      TextField.body => old.copyWith(body: text),
+      TextField.backText => old.copyWith(backText: text),
+    };
+    var z = _withPage(zine, _selected, next);
+    final t = pageTextLayout(z, _selected);
+    if (t != null && !t.fits) return TextEditResult.full;
+    if (field == TextField.title && zine.nameLinked) {
+      final name = text.trim();
+      z = z.copyWith(name: name.isEmpty ? 'Untitled zine' : name);
+    }
+    if (text != textOf(field)) _commit(z, coalesceKey: 'p$_selected.${field.name}');
+    return filtered.removed ? TextEditResult.charsRemoved : TextEditResult.accepted;
+  }
+
+  void setTextMode(TextMode mode) {
+    if (page.textMode == mode) return;
+    _commit(_withPage(zine, _selected, page.copyWith(textMode: mode)));
+  }
+
+  void setBackMode(BackMode mode) {
+    if (page.backMode == mode) return;
+    _commit(_withPage(zine, _selected, page.copyWith(backMode: mode)));
+  }
+
+  void rename(String name) {
+    final v = filterPrintable(name).text.trim();
+    if (v.isEmpty || (v == zine.name && !zine.nameLinked)) return;
+    final cut = String.fromCharCodes(v.runes.take(textLimits.name));
+    _commit(zine.copyWith(name: cut, nameLinked: false));
+  }
+
+  // ------------------------------------------------------------ photos
+
+  /// Puts photo [imageId] on page [p], keeping the Fill/Fit choice.
+  void setPhoto(int p, String imageId) {
+    final old = zine.pages[p - 1];
+    final photo = newPhoto(imageId).copyWith(mode: old.photo?.mode);
+    _selected = p;
+    _history.breakCoalescing();
+    _commit(_withPage(zine, p, old.copyWith(photo: photo)));
+  }
+
+  /// Removes the photo. Its file stays until the editor closes (undo).
+  void removePhoto() {
+    if (page.photo == null) return;
+    _commit(_withPage(zine, _selected, page.copyWith(clearPhoto: true)));
+  }
+
+  Photo _clamped(int p, Photo photo) {
+    final src = imageSize(photo.imageId);
+    if (src == null) return photo;
+    final size = zinePageSize(zine);
+    final slot = pageBoxes(pageRole(zine, p), size.widthMm, size.heightMm).photo;
+    if (slot == null) return photo;
+    final r = resolvePhoto(slot, photo, src.w, src.h);
+    return photo.copyWith(panX: r.panX, panY: r.panY);
+  }
+
+  void _photoEdit(Photo Function(Photo) f, {bool live = false, int? pageNumber}) {
+    final p = pageNumber ?? _selected;
+    final pg = zine.pages[p - 1];
+    final photo = pg.photo;
+    if (photo == null) return;
+    final next = _withPage(zine, p, pg.copyWith(photo: _clamped(p, f(photo))));
+    if (live) {
+      _history.replace(next);
+      notifyListeners();
+    } else {
+      _commit(next);
+    }
+  }
+
+  /// Changes during a drag, pinch or slider move: shown at once, one undo
+  /// step when [endLive] runs on release.
+  void livePhoto(Photo Function(Photo) f, {int? page}) {
+    if (page != null && page != _selected) select(page);
+    _photoEdit(f, live: true);
+  }
+
+  void endLive() {
+    final live = _history.value;
+    _history.commit(live.copyWith(updatedAt: _clock().millisecondsSinceEpoch));
+    _changed();
+  }
+
+  void setPhotoMode(PhotoMode mode) {
+    if (page.photo == null || page.photo!.mode == mode) return;
+    _photoEdit((p) => p.copyWith(mode: mode, panX: 0, panY: 0));
+  }
+
+  void quarterTurn(int dir) => _photoEdit((p) => p.copyWith(quarter: ((p.quarter + dir) % 4 + 4) % 4));
+
+  void resetPhoto() => _photoEdit((p) => p.copyWith(zoom: 1, quarter: 0, fine: 0, panX: 0, panY: 0));
+
+  double clampZoom(double z) => math.min(photoLimits.zoomMax, math.max(photoLimits.zoomMin, z));
+
+  // ------------------------------------------------------------ backgrounds
+
+  void setPageBackground(PageBackground bg) {
+    if (page.background == bg) return;
+    _commit(_withPage(zine, _selected, page.copyWith(background: bg)));
+  }
+
+  void setZineBackground(BackgroundSettings bg) =>
+      _commit(zine.copyWith(background: BackgroundOverrides.of(bg)), coalesceKey: 'zine.background');
+
+  void resetPageBackgrounds() =>
+      _commit(zine.copyWith(pages: [for (final p in zine.pages) p.copyWith(background: PageBackground.inherit)]));
+
+  void swapLayout() => _commit(core.swapLayout(zine));
+
+  // ------------------------------------------------------------ undo/redo
+
+  void undo() => _travel(_history.undo);
+
+  void redo() => _travel(_history.redo);
+
+  void _travel(Zine Function() move) {
+    final before = zine;
+    move();
+    final after = zine;
+    if (identical(before, after)) return;
+    final changed = _firstChangedPage(before, after);
+    if (changed != null && !spreads[spreadIndex].contains(changed)) _selected = changed;
+    if (changed != null && pageRole(after, _selected) != pageRole(before, _selected)) _selected = changed;
+    _changed();
+  }
+
+  int? _firstChangedPage(Zine a, Zine b) {
+    if (a.layout != b.layout) return null;
+    for (var i = 0; i < a.pages.length; i++) {
+      if (jsonEncode(a.pages[i].toJson()) != jsonEncode(b.pages[i].toJson())) return i + 1;
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------ saving
+
+  Future<void> flush() async {
+    _saveTimer?.cancel();
+    if (!_dirty) return;
+    _dirty = false;
+    final z = zine;
+    final json = jsonEncode(z.toJson());
+    if (json == _savedJson) {
+      _setStatus(SaveStatus.saved);
+      return;
+    }
+    try {
+      await repo.put(z);
+      _savedJson = json;
+      onSaved?.call(z);
+      _setStatus(SaveStatus.saved);
+    } catch (e) {
+      debugPrint('[editor] save failed: $e');
+      _dirty = true;
+      _setStatus(SaveStatus.error);
+    }
+  }
+
+  void _setStatus(SaveStatus s) {
+    _status = s;
+    if (!_closed) notifyListeners();
+  }
+
+  /// Saves, then deletes photo files no page uses any more (undo is gone).
+  Future<void> close() async {
+    await flush();
+    _closed = true;
+    final used = imageIdsOf(zine).toSet();
+    for (final id in _photosSeen) {
+      if (!used.contains(id)) await repo.images.deleteImage(id);
+    }
+  }
+
+  @override
+  void dispose() {
+    _saveTimer?.cancel();
+    super.dispose();
+  }
+}

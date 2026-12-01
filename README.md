@@ -13,7 +13,7 @@ Make a zine from your photos, preview it in 3D, export a print-ready PDF, print,
 
 ## Run
 
-Web: `cd web`, `npm install`, `npm run dev`, open http://localhost:5173 (tests: `npm test`; browser tests: `npm run e2e`). Deploying: `docs/deploy.md`.
+Web: `cd web`, `npm install`, `npm run dev`, open http://localhost:5173 (tests: `npm test`; browser tests: `npm run e2e`). Deploying: `docs/deploy.md`. Android release APKs: `docs/release.md`.
 
 App: `cd app`, `flutter pub get`, `dart run build_runner build`, `flutter run` (tests: `flutter test`).
 

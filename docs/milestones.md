@@ -39,7 +39,7 @@ Order follows Milan's suggestion: core logic and print output first, test-first,
 - Undo/redo (B5 answered by default in D16b).
 - **Done when:** Playwright flows pass at phone and desktop sizes (create, add photo, edit text, preview, export); screens match `zinemaker-handoff/screens/`.
 
-### M6. Android app at demo parity
+### M6. Android app at demo parity · ready for review (decision D17)
 - Same screens in Flutter; Drift storage; `Transform` carousel and page turn; fold tutorial bundle in a WebView; booklet SVG steps; undo/redo.
 - **Done when:** integration tests pass on an emulator; the same zine exported on web and Android gives matching PDFs; you try it on your phone.
 

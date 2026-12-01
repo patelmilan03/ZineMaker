@@ -38,9 +38,20 @@ dependencies:
   riverpod_annotation: ^4.0.2
   pdf: 3.12.0 # exact: pdf_builder.dart uses two of its internal classes
   image: 4.10.0 # JPEG benchmark (lib/bench) and host tests. Exact: 4.11.0 does not compile against the archive 4.0.x that pdf 3.12 allows
+  drift: ^2.31.0
+  path_provider: ^2.1.6
+  path: ^1.9.1
+  image_picker: ^1.2.4
+  webview_flutter: ^4.14.1
+  flutter_svg: ^2.3.4
+  sqlite3_flutter_libs: ^0.5.42 # 0.6 is the end-of-life stub for sqlite3 3.x; drift 2.31 (the newest our Flutter allows) needs sqlite3 2.x
+  sqlite3: ^2.9.4
+  cryptography: ^2.9.0
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to
@@ -51,6 +62,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   riverpod_generator: ^4.0.3
   build_runner: ^2.15.1
+  drift_dev: ^2.31.0
+  fake_async: ^1.3.3
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -66,11 +79,27 @@ flutter:
   # Print font (D14c): Courier Prime from the same @fontsource files as the
   # web, merged to TTF by tool/make_fonts.py. OFL-1.1, see assets/fonts/OFL.txt.
   fonts:
+    # UI font (M6): Nunito from the demo's variable font, cut into static
+    # weights by tool/make_ui_fonts.py. OFL-1.1.
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito-Regular.ttf
+        - asset: assets/fonts/Nunito-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Nunito-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Nunito-ExtraBold.ttf
+          weight: 800
     - family: Courier Prime
       fonts:
         - asset: assets/fonts/CourierPrime-Regular.ttf
         - asset: assets/fonts/CourierPrime-Bold.ttf
           weight: 700
+
+  # Fold tutorial bundle for the WebView (D4c), built by
+  # tool/tutorial_bundle/build.mjs. See docs/fold-tutorial-bundle.md.
+  assets:
+    - assets/tutorial/index.html
 
   # To add assets to your application, add an assets section, like this:
   # assets:

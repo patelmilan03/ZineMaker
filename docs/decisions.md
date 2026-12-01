@@ -580,6 +580,38 @@ Runtime: `three` 0.187.0 (MIT, upgraded from 0.160.0), `@fontsource-variable/nun
 
 ---
 
+## D17. Android app at demo parity (M6)
+
+2026-11-30 · Claude Code's defaults while Milan was away (he said to leave product choices for later); each is reversible and listed for his review in the M6 PR. Undo/redo follows D16b, agreed with the M5 thread. (Numbered D17 because M5 records D16.)
+
+**Context.** M6 ports the demo's screens to Flutter: home carousel, new zine, editor, 3D preview, export, fold help. Storage is Drift (D5-T1), the carousel and page turn use `Transform` (D4b), the mini-zine fold tutorial runs in a WebView (D4c).
+
+### D17a. Storage layout
+**Decision.** `AppDatabase` (`lib/data/db/`) with three tables: `zines` (id, the model's JSON, `formatVersion` = 1, name, created/updated, sample, `revision` counting local saves for M8's backup), `photos` (id, zine id, original and preview sizes) and `meta` (key → JSON: `seeded`, `proDemo`). Photo files live in the app's support folder as `photos/<id>.orig` (untouched original) and `photos/<id>.preview.jpg` (1600 px, quality 85). Drift is pinned to 2.31 with `sqlite3` 2.x and `sqlite3_flutter_libs` 0.5 (newer Drift needs analyzer and Dart versions Flutter 3.41.2 doesn't allow, D10). Host tests use Windows' `winsqlite3.dll` or Linux's `libsqlite3`.
+
+### D17b. Undo/redo (B5 = D16b)
+**Decision.** One step per committed edit; slider, drag and pinch are one step on release; typing in one field merges until a 1 s pause, another field or another page; history lives for one editor visit, at most 100 steps. Photos removed by an edit are deleted only when the editor closes. Undo jumps to the page it changed. Buttons in the editor's top bar; Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y with a keyboard. Pure logic in `lib/domain/editing/history.dart`.
+
+### D17c. Characters the print font lacks (D13f in the editor)
+**Decision.** The allowed list is generated from the shipped Courier Prime TTFs by `tool/make_charset.py` into `lib/domain/core/charset.dart` (357 code points plus line breaks). The editor drops other characters as they're typed or pasted and says why; tabs become spaces.
+
+### D17d. Saving PDFs
+**Decision.** Android's system "Save to…" picker (Storage Access Framework, `ACTION_CREATE_DOCUMENT`) over the `zinemaker/files` channel in MainActivity.kt, so people choose Downloads, Drive or any folder and no storage permission is needed. "Save again" reopens it. Sharing (to a print app) is not in the demo and was left out.
+
+### D17e. Photos
+**Decision.** `image_picker` (Android's photo picker, no permission). The original file is stored untouched; Flutter's decoder applies EXIF orientation for the preview and sizes. HEIC goes through Android's decoder (D3d).
+
+### D17f. Fold tutorial in the WebView (D4c)
+**Decision.** The app ships the web app's tutorial (`web/tutorial.html`, M5) built into one self-contained `assets/tutorial/index.html` (957 KB) by `tool/tutorial_bundle/build.mjs`, loaded with `loadFlutterAsset`. The app calls `zmTutorial.start` when the page has loaded. Interface: `docs/fold-tutorial-bundle.md`. The tutorial is full-screen; Android's back button closes it. Only mini-zines have the 3D tutorial (as in the demo); booklets get the native picture steps. (The first M6 build used an interim bundle from the frozen demo, replaced on 2026-12-01.)
+
+### D17g. UI font and look
+**Decision.** Nunito, cut from the demo's variable font into static 400/600/700/800 TTFs by `tool/make_ui_fonts.py` (OFL-1.1), so the app matches the demo's type. Colours, radii and shadows follow the demo's `app.css`. Navigation is a stack (home at the root) so Android's back gesture works everywhere; the demo's URL routing is web-only.
+
+### D17h. Free and Pro in M6
+**Decision.** As in the demo: the menu's "Unlock Pro (demo)" switch, Pro chips with locks and the upgrade sheet ("Coming soon"). Sign-in, the 3-zine limit and export counting arrive with accounts (M8), payments in M9. *Superseded by D18 (friend Pro keys, 2026-11-30): the switch is gone and free exports are counted per device.*
+
+---
+
 ## D18. Leaving demo mode: Free/Pro gate and friend Pro keys
 
 2026-11-30 · Milan's answers in the thread "Separate Free and Pro with friend keys". Setup steps: `docs/friend-keys.md`.

@@ -1,0 +1,63 @@
+// Everything the screens need from storage and the platform, created once at
+// start-up (main.dart) and handed to Riverpod. Tests build one over an
+// in-memory database and a temp folder.
+
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../../platform/images/images.dart';
+import '../../platform/images/photo_import.dart';
+import '../../platform/images/preview_cache.dart';
+import '../../platform/jpeg/jpeg_encoder.dart';
+import '../../platform/pdf/pdf_builder.dart';
+import '../db/app_database.dart';
+import '../repositories/image_files.dart';
+import '../repositories/zine_repository.dart';
+import 'pdf_saver.dart';
+import 'pro_service.dart';
+
+class AppServices {
+  AppServices({
+    required this.db,
+    required this.repo,
+    required this.importer,
+    required this.saver,
+    required this.encoder,
+    ProService? pro,
+  })  : pro = pro ?? ProService(repo),
+        previews = PreviewCache((id) async {
+          final info = await repo.images.infoOf(id);
+          final bytes = info == null ? null : await repo.images.previewBytes(id);
+          if (info == null || bytes == null) return null;
+          return PreviewData(bytes, w: info.w, h: info.h, pw: info.pw, ph: info.ph);
+        });
+
+  final AppDatabase db;
+  final ZineRepository repo;
+  final PhotoImporter importer;
+  final PdfSaver saver;
+  final JpegEncoder encoder;
+  final PreviewCache previews;
+  final ProService pro;
+
+  FileImageStore get images => repo.images;
+
+  PdfBuilder pdfBuilder() => PdfBuilder(images: PrintImages(images), encoder: encoder);
+
+  /// The app's storage in its private folder on the device.
+  static Future<AppServices> open() async {
+    final dir = await getApplicationSupportDirectory();
+    final db = AppDatabase(NativeDatabase.createInBackground(File(p.join(dir.path, 'zinemaker.sqlite'))));
+    const encoder = AndroidJpegEncoder();
+    return AppServices(
+      db: db,
+      repo: ZineRepository(db, FileImageStore(db, dir)),
+      importer: PhotoImporter(encoder: encoder),
+      saver: const AndroidPdfSaver(),
+      encoder: encoder,
+    );
+  }
+}

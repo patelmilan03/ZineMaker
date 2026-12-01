@@ -99,8 +99,16 @@ class Photo implements PhotoTransform {
   @override
   final double panY;
 
-  Photo copyWith({String? imageId}) =>
-      Photo(imageId: imageId ?? this.imageId, mode: mode, zoom: zoom, quarter: quarter, fine: fine, panX: panX, panY: panY);
+  Photo copyWith({String? imageId, PhotoMode? mode, double? zoom, double? quarter, double? fine, double? panX, double? panY}) =>
+      Photo(
+        imageId: imageId ?? this.imageId,
+        mode: mode ?? this.mode,
+        zoom: zoom ?? this.zoom,
+        quarter: quarter ?? this.quarter,
+        fine: fine ?? this.fine,
+        panX: panX ?? this.panX,
+        panY: panY ?? this.panY,
+      );
 
   Map<String, Object?> toJson() =>
       {'imageId': imageId, 'mode': mode.key, 'zoom': zoom, 'quarter': quarter, 'fine': fine, 'panX': panX, 'panY': panY};

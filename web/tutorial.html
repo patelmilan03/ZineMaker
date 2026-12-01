@@ -7,7 +7,9 @@
     <title>How to fold a mini-zine</title>
     <style>
       body { overflow: auto; background: var(--surface); color: var(--ink); }
-      #tutorial { display: grid; gap: 12px; padding: 12px; max-width: 940px; margin: 0 auto; }
+      /* Full page in the app's WebView: undo .sheet's slide-up (translateY(100%)), height cap and shadow. */
+      #tutorial { display: grid; gap: 12px; padding: 12px; max-width: 940px; margin: 0 auto;
+        transform: none; max-height: none; min-height: 100vh; overflow: visible; border-radius: 0; box-shadow: none; }
       #tutorial .sheet-head { display: flex; align-items: center; justify-content: space-between; }
       #tutorial h2 { margin: 0; font-size: 20px; }
     </style>
