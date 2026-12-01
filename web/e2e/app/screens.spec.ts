@@ -9,6 +9,7 @@ import pixelmatch from 'pixelmatch';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { decodePng } from './png-read.ts';
 import { encodePngRgb } from '../../e2e-goldens/png.ts';
+import { TYPE } from '../../src/core/config.ts';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url)).split('\\').join('/').replace(/\/$/, '');
 const DEMO_URL = `/@fs/${repo}/zinemaker-handoff/app/index.html`;
@@ -68,6 +69,10 @@ const steps: Step[] = [
   {
     name: 'fold-tutorial',
     run: async (page) => {
+      // Ours shows free users an "exports left" box (2026-12-02) that the demo
+      // doesn't have; it makes the page taller, so scrolling to the link lands
+      // 40 px apart. Take it out of the flow so the screen behind the sheet lines up.
+      await page.locator('.quota-box').evaluateAll((els) => els.forEach((e) => ((e as HTMLElement).hidden = true)));
       await page.getByRole('button', { name: 'How to fold' }).click();
       await expect(page.locator('.f3-chip')).toBeVisible({ timeout: 20_000 });
       await settle(page, 2500);
@@ -92,6 +97,13 @@ test('every screen matches the frozen demo', async ({ browser }, info) => {
   // Same animation: no time-based differences between the two runs.
   for (const p of [demo, ours]) await p.emulateMedia({ reducedMotion: 'reduce' });
   await demo.goto(DEMO_URL);
+  // Deliberate change since the demo froze (2026-12-02): full-page text starts
+  // smaller. Give the demo's live config the same rule (same module instance
+  // the demo uses) so its export sheets and fold tutorial pages stay comparable.
+  await demo.evaluate(
+    async ([url, full]) => Object.assign((await import(url)).TYPE.full, full),
+    [`/@fs/${repo}/zinemaker-handoff/app/js/config.js`, { ...TYPE.full }] as const,
+  );
   await ours.goto('/');
   const results: string[] = [];
   const failures: string[] = [];
