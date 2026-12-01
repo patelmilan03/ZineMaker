@@ -2,7 +2,9 @@
 // Ported from the demo's ui/export.js; the PDF comes from M3's pipeline.
 import { h, icon, fab, toast } from './dom.ts';
 import { impose, printInstructions, type Imposition } from '../core/imposition.ts';
-import { PAPERS, isProFeature } from '../core/config.ts';
+import { PAPERS, isProFeature, FREE_EXPORTS_PER_MONTH } from '../core/config.ts';
+import { resetDate } from '../core/quota.ts';
+import { countExport, exportsLeftThisMonth } from '../app/pro.ts';
 import { formatLabel, type Zine } from '../core/model.ts';
 import { renderPageToCanvas } from '../render/render.ts';
 import { peekPreview, preloadPreviews } from '../images/images.ts';
@@ -203,6 +205,14 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ export
   async function run(test: boolean): Promise<void> {
     if (running) return;
+    if (!test && !app.state.pro) {
+      const left = await exportsLeftThisMonth(FREE_EXPORTS_PER_MONTH);
+      if (left <= 0) {
+        const back = resetDate(Date.now()).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+        toast(`You’ve used your ${FREE_EXPORTS_PER_MONTH} free PDFs this month. They come back on ${back}, or unlock Pro.`, 'error');
+        return app.openUpgrade();
+      }
+    }
     running = true;
     cancelled = false;
     overlay.hidden = false;
@@ -223,6 +233,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           if (text && !cancelled) progLabel.textContent = text;
         },
       });
+      if (!test && !app.state.pro) await countExport();
       lastResult = { blob: out.blob, name: pdfFilename(zine, test), test };
       overlay.hidden = true;
       running = false;

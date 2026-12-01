@@ -1,6 +1,16 @@
 # Cloudflare Pages project for the web app (docs/deploy.md).
-# Only used by `npx wrangler pages deploy`; the Git integration ignores it
-# except for the output folder.
+# Since friend keys (docs/friend-keys.md) this file is the source of truth for
+# the project's bindings, also for the Git integration's builds.
 name = "zinemaker"
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-11-01"
+
+# Friend Pro keys (docs/friend-keys.md): the redeem function's database.
+[[d1_databases]]
+binding = "zinemaker_keys"
+database_name = "zinemaker-keys"
+database_id = "97a1f9eb-c604-4500-b127-0e80c309f8a2" # REPLACE with the id from `npx wrangler d1 create zinemaker-keys`
+migrations_dir = "migrations"
+
+[vars]
+PRO_KID = "k1"

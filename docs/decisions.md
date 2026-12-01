@@ -610,3 +610,23 @@ Runtime: `three` 0.187.0 (MIT, upgraded from 0.160.0), `@fontsource-variable/nun
 ### D17h. Free and Pro in M6
 **Decision.** As in the demo: the menu's "Unlock Pro (demo)" switch, Pro chips with locks and the upgrade sheet ("Coming soon"). Sign-in, the 3-zine limit and export counting arrive with accounts (M8), payments in M9. *Superseded by D18 (friend Pro keys, 2026-11-30): the switch is gone and free exports are counted per device.*
 
+---
+
+## D18. Leaving demo mode: Free/Pro gate and friend Pro keys
+
+2026-11-30 · Milan's answers in the thread "Separate Free and Pro with friend keys". Setup steps: `docs/friend-keys.md`.
+
+### D18a. Pro comes only from a signed Pro pass
+**Decision.** The demo's "Unlock Pro" switch is gone on both platforms. Pro is true only when the app holds a pass `zmp1.<payload>.<signature>` signed with Ed25519 by a key the app knows (`PRO_PASS_KEYS` / `proPassKeys`), whose `sub` is this device's id. Same shape as the account Pro pass planned in `pro-accounts-payments.md` §8.3, so accounts reuse it.
+
+### D18b. One-time friend keys checked by Cloudflare
+**Decision.** Keys are redeemed at `/api/v1/redeem`, a Cloudflare Pages Function with a D1 database, on the same origin as the website (no CORS, no CSP change). Only key hashes are stored. Each key unlocks **2 devices**; keys can be revoked; 10 attempts per hour per caller. Offline signed keys were rejected because they can't be one-time. Passes carry the key's public id so key-Pro can be **claimed by an account later**.
+
+### D18c. What Free means until accounts
+**Decision.** The Pro features in the tier map stay locked. Free users don't sign in. The free export allowance applies now: **20 print-ready PDFs per calendar month, counted per device** (the test sheet and Save again don't count), until accounts move it server-side (M8). The 3-zine limit waits for accounts.
+
+### D18d. Where to enter a key
+**Decision.** Neither app has a Settings screen, so "Enter a Pro key" is in the menu and on the Pro sheet ("I have a Pro key").
+
+### D18e. Dependencies
+Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permission. Web: none (WebCrypto).

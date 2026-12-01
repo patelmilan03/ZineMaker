@@ -47,6 +47,14 @@ export const FREE_ZINE_LIMIT = 3;
 /** Print-ready PDF exports a free account gets per calendar month (D6e). */
 export const FREE_EXPORTS_PER_MONTH = 20;
 
+/**
+ * Public keys that may sign a Pro pass (see core/pro.ts), by key id, as
+ * base64url of the raw 32-byte Ed25519 public key. Keep the current key and
+ * the next one here so the signing key can be rotated without a lock-out.
+ * Empty until the friend-key signer exists: with no keys, no pass is accepted.
+ */
+export const PRO_PASS_KEYS: Readonly<Record<string, string>> = {};
+
 export function isAllowed(featureKey: string, proUnlocked: boolean): boolean {
   const tier = TIERS[featureKey];
   if (tier === undefined) return false; // unknown features stay locked

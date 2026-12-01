@@ -8,6 +8,7 @@ import { printableOnly } from '../core/charset.ts';
 import { copyImage, removeImage, useImageStore } from '../images/images.ts';
 import { ensureFonts } from '../render/fonts.ts';
 import { seedSamples } from './samples.ts';
+import { loadProStatus, redeemKey } from './pro.ts';
 import { foldSteps } from '../ui/diagrams.ts';
 import { formatRoute, parseRoute, type From, type Route } from './router.ts';
 import * as home from '../ui/home.ts';
@@ -49,8 +50,9 @@ interface State {
   search: string;
 }
 
-// Pro stays false until sign-in can unlock it (accounts, M8/M9). The demo's
-// "Unlock Pro" switch was removed before the site went live (D17).
+// Pro is true only when a signed Pro pass for this browser is stored
+// (app/pro.ts). The demo's "Unlock Pro" switch was removed before the site
+// went live (D17).
 const state: State = { zines: [], pro: false, search: '' };
 let root: HTMLElement;
 let current: { name: ScreenName; host: HTMLElement; api: ScreenApi | null } | null = null;
@@ -89,6 +91,47 @@ export const app = {
 
   isAllowed(feature: string): boolean {
     return isAllowed(feature, state.pro);
+  },
+
+  /** Pro just changed (a key was redeemed): redraw the open screen. */
+  setPro(pro: boolean): void {
+    state.pro = pro;
+    current?.api?.onProChange?.();
+  },
+
+  openRedeem(): void {
+    const id = `k-${Math.random().toString(36).slice(2, 7)}`;
+    const input = h('input', { class: 'field', id, type: 'text', maxlength: 40, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'ZM-XXXX-XXXX-XXXX-XXXX' });
+    const msg = h('p', { class: 'note', role: 'status' });
+    const ok = h('button', { class: 'btn primary', type: 'submit' }, 'Unlock Pro');
+    const cancel = h('button', { class: 'btn secondary', type: 'button' }, 'Cancel');
+    const form = h(
+      'form',
+      { class: 'dialog-form' },
+      h('p', { class: 'sheet-lede', text: 'Got a Pro key from a friend? Enter it here. One key works on two devices.' }),
+      h('label', { class: 'field-label', for: id, text: 'Pro key' }),
+      input,
+      msg,
+      h('div', { class: 'dialog-actions' }, cancel, ok),
+    );
+    const sheet = openSheet({ title: 'Enter a Pro key', className: 'dialog', body: form });
+    cancel.addEventListener('click', () => sheet.close());
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!input.value.trim()) return input.focus();
+      ok.disabled = true;
+      msg.textContent = 'Checking…';
+      const r = await redeemKey(input.value);
+      ok.disabled = false;
+      if (!r.ok) {
+        msg.textContent = r.message;
+        return;
+      }
+      sheet.close();
+      app.setPro(true);
+      toast(`Pro unlocked (${r.devicesUsed} of ${r.maxDevices} devices used on this key)`);
+    });
+    input.focus();
   },
 
   async addZine(zine: Zine): Promise<void> {
@@ -252,7 +295,9 @@ export const app = {
         h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: title }), h('span', { class: 'li-sub', text })),
       );
     const upgrade = h('button', { class: 'btn primary wide', type: 'button' }, icon('sparkle', 18), h('span', { text: 'Upgrade' }));
-    upgrade.addEventListener('click', () => toast('Coming soon'));
+    upgrade.addEventListener('click', () => toast('Buying Pro is coming soon'));
+    const haveKey = h('button', { class: 'btn secondary wide', type: 'button', text: 'I have a Pro key' });
+    haveKey.addEventListener('click', () => (sheet.close(), app.openRedeem()));
     const later = h('button', { class: 'btn secondary wide', type: 'button', text: 'Not now' });
     const sheet = openSheet({
       title: `${APP.name} Pro`,
@@ -268,7 +313,7 @@ export const app = {
           feat('pages', 'A3 and A5 sheets', 'Big-format zines and pocket sizes'),
           feat('dots', 'Dot grid and paper controls', 'Dot backgrounds, grid spacing, ink colour and strength'),
         ),
-        h('div', { class: 'stack' }, upgrade, later),
+        h('div', { class: 'stack' }, upgrade, ...(state.pro ? [] : [haveKey]), later),
       ],
     });
     later.addEventListener('click', () => sheet.close());
@@ -293,6 +338,12 @@ export const app = {
             { class: 'list-item', type: 'button', onClick: () => (sheet.close(), app.openUpgrade()) },
             h('span', { class: 'li-ic' }, icon('lock', 20)),
             h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: 'What’s in Pro' })),
+          ),
+          h(
+            'button',
+            { class: 'list-item', type: 'button', onClick: () => (sheet.close(), app.openRedeem()) },
+            h('span', { class: 'li-ic' }, icon('sparkle', 20)),
+            h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: state.pro ? 'Pro is unlocked' : 'Enter a Pro key' }), h('span', { class: 'li-sub', text: state.pro ? 'Thanks for supporting ZineMaker' : 'Got one from a friend?' })),
           ),
           restore,
         ),
@@ -397,6 +448,11 @@ export async function boot(el: HTMLElement): Promise<void> {
     }
   }
   state.zines = zines;
+  try {
+    state.pro = (await loadProStatus()).pro;
+  } catch (e) {
+    console.warn('[pro] status check failed', e);
+  }
   void app.collectPhotos();
   loading.remove();
   window.addEventListener('popstate', () => {
