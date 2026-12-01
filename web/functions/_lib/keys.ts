@@ -105,12 +105,12 @@ export async function redeem(env: Env, body: unknown, who: string, nowSec = Math
   await env.DB
     .prepare(
       `INSERT INTO redemptions (key_hash, device_id, redeemed_at)
-       SELECT ?1, ?2, ?3
-       WHERE EXISTS (SELECT 1 FROM redemptions WHERE key_hash = ?1 AND device_id = ?2)
-          OR (SELECT COUNT(*) FROM redemptions WHERE key_hash = ?1) < ?4
+       SELECT ?, ?, ?
+       WHERE EXISTS (SELECT 1 FROM redemptions WHERE key_hash = ? AND device_id = ?)
+          OR (SELECT COUNT(*) FROM redemptions WHERE key_hash = ?) < ?
        ON CONFLICT(key_hash, device_id) DO NOTHING`,
     )
-    .bind(hash, deviceId, nowSec, row.max_devices)
+    .bind(hash, deviceId, nowSec, hash, deviceId, hash, row.max_devices)
     .run();
   const mine = await env.DB.prepare('SELECT 1 AS x FROM redemptions WHERE key_hash = ? AND device_id = ?').bind(hash, deviceId).first();
   if (!mine) return { ok: false, status: 409, error: 'key-full' };
