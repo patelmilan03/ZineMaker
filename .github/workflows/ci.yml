@@ -148,3 +148,14 @@ jobs:
           version: 2.122.1
       - run: supabase db start
       - run: supabase test db
+
+  functions:
+    # M8 Edge Functions: handler tests with fakes (no network, no database).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: 2.4.5
+      - run: deno check supabase/functions/*/index.ts
+      - run: deno test supabase/functions/tests
