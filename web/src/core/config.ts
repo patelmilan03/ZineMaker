@@ -53,7 +53,7 @@ export const FREE_EXPORTS_PER_MONTH = 20;
  * the next one here so the signing key can be rotated without a lock-out.
  * Empty until the friend-key signer exists: with no keys, no pass is accepted.
  */
-export const PRO_PASS_KEYS: Readonly<Record<string, string>> = {};
+export const PRO_PASS_KEYS: Readonly<Record<string, string>> = {k1:'6NBntikswl8HgkzohZlvEXvo6UrXdZuUA2sEbLg-lK0'};
 
 export function isAllowed(featureKey: string, proUnlocked: boolean): boolean {
   const tier = TIERS[featureKey];

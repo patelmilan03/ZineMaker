@@ -11,6 +11,8 @@ import type { Box, PageRole, PhotoTransform } from '../src/core/layout.ts';
 import * as T from '../src/core/textfit.ts';
 import * as M from '../src/core/model.ts';
 import type { Zine } from '../src/core/model.ts';
+import * as TP from '../src/core/template.ts';
+import type { Template } from '../src/core/template.ts';
 import { createFoldMotion } from '../src/core/foldmotion.ts';
 import { serialize } from './serialize.ts';
 
@@ -407,6 +409,58 @@ function foldCases(): FixtureCase[] {
   return cases;
 }
 
+
+// ---------------------------------------------------------------- template (M8)
+const tDeps = (id: string) => ({ now: () => NOW, newId: () => id });
+
+function templateSources(): { label: string; zine: Zine; opts: TP.TemplateOptions; id: string }[] {
+  const mini = M.createZine({ format: 'mini', pageCount: 8, paper: 'a5', name: 'Tiny', background: 'dots' }, fixedDeps('zmini'));
+  mini.pages[3]!.photo = { ...M.newPhoto('img-x'), mode: 'fit' };
+  const old: Zine = { ...M.createZine({ format: 'booklet', pageCount: 8, paper: 'a4', name: 'Old' }, fixedDeps('zold')), background: undefined };
+  return [
+    { label: 'filled booklet, text removed', zine: filledZine(), opts: {}, id: 't_fixture01' },
+    { label: 'filled booklet, keep my text, named', zine: filledZine(), opts: { keepText: true, name: 'Summer look' }, id: 't_fixture02' },
+    { label: 'mini with a Fit slot, blank name', zine: mini, opts: { name: '   ' }, id: 't_fixture03' },
+    { label: 'zine saved before backgrounds', zine: old, opts: {}, id: 't_fixture04' },
+  ];
+}
+
+function templateCases(): FixtureCase[] {
+  const cases: FixtureCase[] = [];
+  for (const s of templateSources()) {
+    const t = TP.templateFromZine(s.zine, s.opts, tDeps(s.id));
+    cases.push({ name: `templateFromZine ${s.label}`, fn: 'templateFromZine', input: { zine: s.zine, options: s.opts, id: s.id }, expected: t });
+    cases.push({ name: `zineFromTemplate ${s.label}`, fn: 'zineFromTemplate', input: { template: t, now: NOW, id: 'zfromtpl' }, expected: TP.zineFromTemplate(t, tDeps('zfromtpl')) });
+  }
+  return cases;
+}
+
+/** Whole template documents every validator (web, Dart, backend) must accept or reject. */
+function templateDocs(): FixtureFile[] {
+  const [a, b, c] = templateSources().map((s) => TP.templateFromZine(s.zine, s.opts, tDeps(s.id)));
+  const valid: Record<string, Template> = { 'booklet-no-text': a!, 'booklet-keep-text': b!, 'mini-fit-slot': c! };
+  const bad = (f: (t: any) => void) => { const t = JSON.parse(JSON.stringify(a)); f(t); return t; };
+  const invalid: Record<string, Template> = {
+    'wrong-kind': bad((t) => { t.kind = 'zinemaker.zine'; }),
+    'future-format-version': bad((t) => { t.formatVersion = 2; }),
+    'bad-id': bad((t) => { t.id = 'zine-123'; }),
+    'empty-name': bad((t) => { t.name = ''; }),
+    'name-too-long': bad((t) => { t.name = 'x'.repeat(61); }),
+    'extra-field': bad((t) => { t.zine.thumbnail = 'data:image/png;base64,AAAA'; }),
+    'photo-with-image': bad((t) => { t.zine.pages[0].photo = { mode: 'fill', imageId: 'img-cover' }; }),
+    'hex-colour': bad((t) => { t.zine.background.color = '#8a8a8a'; }),
+    'opacity-too-low': bad((t) => { t.zine.background.opacity = 0.05; }),
+    'mini-with-12-pages': bad((t) => { t.zine.format = 'mini'; t.zine.pageCount = 12; }),
+    'page-count-mismatch': bad((t) => { t.zine.pageCount = 16; }),
+    'text-without-keep-text': bad((t) => { t.zine.pages[2].caption = 'The first morning.'; }),
+    'missing-page-field': bad((t) => { delete t.zine.pages[1].textMode; }),
+  };
+  return [
+    ...Object.entries(valid).map(([n, t]) => ({ path: `templates/valid/${n}.json`, content: serialize(t) })),
+    ...Object.entries(invalid).map(([n, t]) => ({ path: `templates/invalid/${n}.json`, content: serialize(t) })),
+  ];
+}
+
 /** Every fixture file, in a fixed order. */
 export function buildFixtures(): FixtureFile[] {
   return [
@@ -416,6 +470,8 @@ export function buildFixtures(): FixtureFile[] {
     file('photo.json', 'layout', 'resolvePhoto over modes, turns, angles, zooms, pans and image shapes; dpiStatus.', photoCases()),
     file('textfit.json', 'textfit', 'Courier Prime measure, wrapText, layoutAt and fitText on real page boxes. measure "courierPrime" = courierMeasureEm.', textfitCases()),
     file('model.json', 'model', 'createZine, roles, swap, duplicate, filled count, format changes, backgrounds, labels. Clock and ids are fixed.', modelCases()),
+    file('template.json', 'template', 'templateFromZine and zineFromTemplate (M8). Clock and ids are fixed.', templateCases()),
+    ...templateDocs(),
     file('web-only/foldmotion.json', 'foldmotion', 'Web-only (D4c, D11a): fold poses at 5 points of every step. Matrices are three.js column-major elements.', foldCases()),
   ];
 }

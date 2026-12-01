@@ -7,7 +7,7 @@
 - **Free users never sign in.** Free limits (3 zines for life, 20 PDF exports a month) are counted on the device. Free users see ads.
 - **Pro needs an account** (email or Google), works on web and Android, removes ads, and adds **saved custom templates** synced across devices.
 - **Supabase** runs sign-in, the database and the backend functions (free plan, kept awake by a GitHub Actions job).
-- **Google Play Billing** sells Pro in the Android app, **Razorpay** sells it on the website (all countries). **RevenueCat** handles Play and is the one record of who has Pro; our backend records Razorpay payments into it.
+- Payments (Play Billing, Razorpay, RevenueCat) → moved to [payments.md](payments.md) (deferred until after a workable product).
 - The backend never receives photos. Zines and photos stay on the device (plus the manual `.zine` backup file).
 - The app trusts only a **signed, expiring Pro pass** from our backend.
 
@@ -26,45 +26,38 @@
 | T2 | Free users can't save templates; they get 3 built-in ones (the 3 samples reworked into 3 slightly different looks) |
 | T3 | Templates apply to new zines only |
 | T4 | After Pro ends, templates kept 45 days then deleted; big notice at purchase and refund |
-| Prices | ₹59 first month then ₹99/month; ₹199 for 3 months (no renewal); ₹799/year; ₹1,599 lifetime |
-| O21 | After a free user's first export, one screen offers both ₹59/1 month and ₹199/3 months side by side ("best value" on 3 months); each once per account |
-| O20 | Razorpay for all web buyers; Paddle dropped; Stripe not used |
-| RC | Keep RevenueCat (Play + single entitlement record) |
 | O22 | Ads: permanent small bottom banner for free users; a large inline ad on the export screen replaces the full-page ad |
 | Email | Resend as the custom email sender |
 | Backups | Database backups start once real users are on board |
+| Payments | Prices, first-export offer (O21), Razorpay (O20), RevenueCat (RC) → moved to [payments.md](payments.md) (deferred until after a workable product). |
 
 ## 3. Still open (not blocking the start of M8)
 | # | Question | Recommendation |
 |---|---|---|
 | O6 | Offline Pro pass lifetime | 14 days, refreshed every 24 h online |
-| O8 | After a chargeback | Pro off, account flagged, web purchases blocked until support |
 | O9 | Play Integrity / reCAPTCHA checks on API calls | Monitor first, enforce before launch |
-| O10 | Refund policy | 14 days for one-time purchases; subscriptions cancel at period end |
 | O11 | Device cap for Pro accounts | None at launch (friend keys have their own 2-device rule) |
 | O12 | What survives account deletion | Hashed-id purchase records for tax and fraud only |
+| Pay | Chargeback (O8) and refund policy (O10) → moved to [payments.md](payments.md) (deferred until after a workable product). |
 | O23 | Show the email one-time code, the magic link, or both | One-time code (works across devices, no link setup) |
 
 ## 4. System shape
 
 ```
  Web app (Cloudflare Pages)            Android app (Flutter)
- supabase-js · Razorpay Checkout       supabase_flutter · purchases_flutter (Play)
+ supabase-js                           supabase_flutter
             │  Supabase session (rotating refresh tokens)
             ▼
  Supabase: Auth · Postgres (row-level security) · Edge Functions · pg_cron
    ├─ /entitlement      signs the Pro pass
-   ├─ /razorpay/order   creates orders/subscriptions server-side
-   ├─ /webhooks/razorpay   (X-Razorpay-Signature, HMAC-SHA256 of raw body)
-   ├─ /webhooks/revenuecat (Authorization header)
    ├─ templates sync (via Postgres + RLS)
-   └─ pg_cron: reconciliation, 45-day template clean-up
-            │
-            └─► RevenueCat REST API (Play state; records Razorpay purchases; deletion)
+   └─ pg_cron: 45-day template clean-up
 
  GitHub Actions: keepalive query every 3 days (Discord alert on failure)
  Zines and photos: device only
 ```
+
+Payment parts of this diagram (Razorpay, RevenueCat, Play, webhooks, reconciliation) → moved to [payments.md](payments.md) (deferred until after a workable product).
 
 ## 5. Sign-in and sessions
 - Supabase Auth with **Google** and **email** (one-time code and/or magic link, O23), email confirmed before buying.
@@ -75,55 +68,30 @@
 - Sign-in appears only for Buy, Restore, or templates.
 
 ## 6. Pro entitlement
-### 6.1 Products
-| Product id | Price | Play | Razorpay |
-|---|---|---|---|
-| `pro_monthly` | ₹59 first month, then ₹99 | Auto-renewing base plan + intro offer | Subscription plan + first-cycle offer |
-| `pro_3month` | ₹199, no renewal | Prepaid plan | One-time order granting 90 days |
-| `pro_yearly` | ₹799 | Auto-renewing | Subscription plan |
-| `pro_lifetime` | ₹1,599 | One-time product | One-time order |
-All map to one RevenueCat entitlement `pro`. The ₹59 and ₹199 offers are once per account, checked server-side.
+Until payments land, Pro status comes from the existing **friend-key pass** only, not from purchases (Milan, 2026-12-01). Products, prices, purchase flows, webhooks, reconciliation, refunds and chargebacks (old §6.1, §6.3–6.6) → moved to [payments.md](payments.md) (deferred until after a workable product).
 
-### 6.2 Source of truth and the Pro pass
-- A `purchases` table in Postgres records every purchase from both stores; Pro = any purchase currently active (subscription in period, 3-month pack within 90 days, lifetime not refunded) or a manual grant.
+### 6.2 The Pro pass
+- For now Pro = a valid friend-key pass or a manual grant. The `purchases` table that later decides Pro → moved to [payments.md](payments.md).
 - The app calls the entitlement function after sign-in, purchase, restore, and every 24 h online. It returns a pass signed with our Ed25519 key: `{ sub, pro, until, iat, exp, kid }`. Same `zmp1` shape as the friend-key pass.
 - Apps verify with the embedded public key; offline the pass is trusted until `exp` (O6). Zines are never deleted, only Pro features pause.
 
-### 6.3 Purchase flows
-- **Android:** `purchases_flutter` → Play → RevenueCat validates/acknowledges → app calls entitlement refresh → backend asks RevenueCat → pass. SDK "success" alone never unlocks Pro. Pending payments (UPI) show "Payment pending".
-- **Web:** app asks the backend to create the Razorpay order/subscription (amount and plan set server-side, user id in notes) → Razorpay Checkout → backend verifies the payment signature and the webhook → records purchase → records it in RevenueCat → pass.
-- **Restore:** Play's restore on Android; signing in on web.
-
-### 6.4 Webhooks (both providers)
-- Verify first (Razorpay HMAC of the raw body; RevenueCat auth header, constant-time compare), cap size, then store the event with `UNIQUE(provider, event_id)`; duplicates return 200 and do nothing.
-- After storing, re-fetch the truth (Razorpay payment/subscription API, RevenueCat customer API) and apply it in one transaction. Answer 200 only after the event is stored.
-- Each purchase moves one way: `pending → active → (expired | refunded | charged_back | revoked)`; out-of-order events can't resurrect a refunded purchase.
-
-### 6.5 Reconciliation
-Daily `pg_cron` job re-checks purchases changed in the last 30 days plus a random sample, fixes differences, and alerts (Discord) on any fix or repeated webhook failures.
-
-### 6.6 Refunds, chargebacks, fraud
-- Refund or chargeback → Pro off at next pass refresh; templates locked and deleted after 45 days (T4); chargeback flags the account (O8).
-- Subscriptions cancelled → Pro until the period ends.
-- Razorpay disputes arrive as `payment.dispute.*` events.
-- Card testing and repeated checkouts are slowed by the rate limits in §8.
-
 ### 6.7 Account deletion
-Deletes the Supabase user, templates, sessions and the RevenueCat customer automatically; keeps only what O12 allows. Web deletion page satisfies Play.
+Deletes the Supabase user, templates, sessions automatically (and the RevenueCat customer, once payments exist); keeps only what O12 allows. Web deletion page satisfies Play.
 
 ## 7. Templates (Pro)
 ### 7.1 What a template is
 A zine with the personal parts removed: format, page count, paper, layout, backgrounds, text modes and styles, photo slots keeping only Fill/Fit. Photos are never included; words only with "keep my text".
 
-Example (format version 1):
+Example (format version 1; full shape in `shared/schema/template.v1.json`, matching the real zine model):
 ```json
 { "kind": "zinemaker.template", "formatVersion": 1, "id": "t_m3k9q2ab7f", "name": "Summer look",
   "keepText": false,
   "zine": { "format": "booklet", "pageCount": 12, "paper": "a4", "layout": "photo-left",
-    "background": { "pattern": "dots", "spacingMm": 5, "color": "#8a8a8a", "opacity": 0.35, "photoMat": "grid" },
-    "pages": [ { "role": "cover", "background": "inherit", "slot": { "mode": "fill" } },
-               { "role": "text", "background": "none", "textMode": "full" } ] } }
+    "background": { "pattern": "dots", "spacingMm": 5, "color": "grey", "opacity": 0.55, "photoMat": "grid" },
+    "pages": [ { "photo": { "mode": "fill" }, "title": "", "textMode": "caption", "caption": "", "body": "",
+                 "backMode": "blank", "backText": "", "background": "inherit" } ] } }
 ```
+Pages have no `role` (it follows from page number and layout); `photo` holds only the slot's Fill/Fit choice. `pages` is abbreviated here; it always has `pageCount` entries.
 - `templateFromZine(zine, {keepText})` and `zineFromTemplate(t)` are pure core functions on both platforms, covered by shared fixtures.
 - **Spec:** `shared/schema/template.v1.json` (JSON Schema). Web and the backend validate with it; Dart is tested against the same valid/invalid fixture files.
 - **Versioning:** integer `formatVersion`, migrations on the device; an app never edits a template newer than it understands.
@@ -146,11 +114,10 @@ Example (format version 1):
 |---|---|---|
 | Sign-in, sign-up, email codes | Supabase Auth | Supabase's built-in limits (tightened in dashboard) + CAPTCHA |
 | Entitlement refresh | user | 30 / hour |
-| Create Razorpay order/subscription | user | 5 / 10 min, 20 / day |
-| Create Razorpay order/subscription | IP | 20 / hour |
 | Template writes | user | 60 / hour |
 | Account deletion | user | 3 / day |
-| Webhooks | — | Not limited; rejected first if the signature fails |
+
+Payment rate limits (Razorpay orders, webhooks) → moved to [payments.md](payments.md) (deferred until after a workable product).
 
 Counted in a Postgres `rate_buckets` table inside the Edge Functions; constants in one file.
 
@@ -166,19 +133,16 @@ Counted in a Postgres `rate_buckets` table inside the Edge Functions; constants 
 - Custom SMTP via Resend for auth emails.
 - Backups: added once real users are on board (weekly `pg_dump` from GitHub Actions or the $25 Pro plan).
 
-## 11. Things to verify before M9
-- Play: a Play-selling app may unlock Pro bought on the website (ask Play support in writing).
-- Razorpay: international cards approval, subscription offers for the first cycle, UPI autopay limits.
-- RevenueCat: recording Razorpay purchases through its API for a custom store, and Play prepaid plans.
-- GST registration and invoices for Razorpay sales (accountant).
+## 11. Things to verify before payments
+→ moved to [payments.md](payments.md) (deferred until after a workable product).
 
 ## 12. Milestones
 - **M8 Accounts and templates:** Supabase project wiring, sign-in (Google + email), sessions, schema and RLS, template format and sync, the 3 built-in templates, rate limits, account deletion, keepalive.
-- **M9 Pro and payments:** RevenueCat + Play products, Razorpay orders/subscriptions and webhooks, Pro pass, intro-offer screen, reconciliation, refunds and chargebacks, the 45-day clean-up.
+- **M9 Pro and payments** → moved to [payments.md](payments.md) (deferred until after a workable product).
 - **M10 Ads and consent.**
 
 ## 13. Accounts
-See `accounts-setup.md` for step-by-step setup and what Claude wires in.
+See `accounts-setup.md` for step-by-step setup and what Claude wires in. Payment accounts (Play Console billing, Razorpay, RevenueCat) are in `payments.md`.
 
 ## 14. Earlier decisions this replaces
 - D5-P1, D5-P2, D5-T3 Drive backup → dropped (S1).
