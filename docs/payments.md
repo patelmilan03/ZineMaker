@@ -13,6 +13,17 @@
 | O20 | Razorpay for all web buyers; Paddle dropped; Stripe not used |
 | RC | Keep RevenueCat (Play + single entitlement record) |
 
+### Fees per sale (approximate, at about ₹86 per US dollar)
+| Price | Paddle (5% + $0.50, dropped) | Google Play (15%) | Razorpay (~2%) |
+|---|---|---|---|
+| ₹59 | ≈ ₹46 | ≈ ₹9 | ≈ ₹1 |
+| ₹99 | ≈ ₹48 | ≈ ₹15 | ≈ ₹2 |
+| ₹199 | ≈ ₹53 | ≈ ₹30 | ≈ ₹4 |
+| ₹799 | ≈ ₹83 | ≈ ₹120 | ≈ ₹16 |
+| ₹1,599 | ≈ ₹123 | ≈ ₹240 | ≈ ₹32 |
+
+Razorpay international cards cost more (about 3%).
+
 ## Still open (from §3)
 | # | Question | Recommendation |
 |---|---|---|

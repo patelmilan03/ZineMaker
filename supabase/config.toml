@@ -1,0 +1,21 @@
+# Supabase CLI config for local runs and CI (M8). Only what differs from the
+# CLI defaults is listed. No secrets here: local keys are the CLI's fixed dev keys.
+project_id = "zinemaker"
+
+[db]
+major_version = 15
+
+[auth]
+site_url = "https://zinemaker-3q0.pages.dev"
+additional_redirect_urls = ["dev.milanpatel.zinemaker://login-callback"]
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+
+[auth.email]
+enable_confirmations = true
+
+[studio]
+enabled = false
+
+[analytics]
+enabled = false
