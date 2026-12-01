@@ -1,5 +1,7 @@
 # ZineMaker: architecture decisions
 
+> 2026-11-30: D5 (Drive backup, Google-only sign-in, sign in to create), D6 (no backend, Firestore, Paddle) and D7b (full-page export ad) are superseded by [pro-accounts-payments.md](pro-accounts-payments.md).
+
 Every decision Milan approves lands here: context, options, the decision and its consequences. Newest at the bottom. Product (free vs Pro) decisions stay in `free-vs-pro.md`; open items are tracked in `open-questions.md`.
 
 ---

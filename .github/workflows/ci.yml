@@ -1,18 +1,69 @@
 name: CI
 
+# Pull requests run the jobs their changes touch; pushes to main do the same
+# against the pushed range. Branch pushes are covered by the pull_request run
+# (no double runs). Skipped jobs count as passing for required checks because
+# the filtering is done with job-level `if:`, not workflow-level `paths:`.
 on:
   push:
+    branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+  pull-requests: read # paths-filter lists PR files through the API
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      app: ${{ steps.filter.outputs.app }}
+      e2e: ${{ steps.filter.outputs.e2e }}
+      shared: ${{ steps.filter.outputs.shared }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          # Negated patterns (!...) need this quantifier. The other filters have none.
+          predicate-quantifier: some-with-excludes
+          filters: |
+            web:
+              - 'web/**'
+            app:
+              - 'app/**'
+            # Both sides read these: shared/fixtures (written by web, read by
+            # app tests), shared/goldens, shared/test-images, and this workflow.
+            shared:
+              - 'shared/**'
+              - '.github/workflows/ci.yml'
+            # Print goldens and the app flows run in a real browser against the
+            # whole web app, and the goldens are built from the frozen demo.
+            # Unit tests, fixture scripts and docs cannot change their result.
+            e2e:
+              - 'web/**'
+              - 'zinemaker-handoff/**'
+              - '!web/test/**'
+              - '!web/scripts/**'
+              - '!web/fixtures/**'
+              - '!web/wrangler.toml'
+              - '!**/*.md'
+
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.shared == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -26,28 +77,37 @@ jobs:
 
   e2e:
     # Print goldens (M3, D14): our PDFs vs the frozen demo in Chromium.
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true' || needs.changes.outputs.shared == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - name: Cache Playwright browsers
-        uses: actions/cache@v4
+        id: playwright-cache
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
-      - run: npx playwright install --with-deps chromium
+      # Cache hit: the browser is already there, only the system libraries are needed.
+      - name: Install Chromium and system deps
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install system deps only
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - run: npm run e2e
       - name: Upload diffs and PDFs on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: print-golden-diffs
           path: |
@@ -56,17 +116,20 @@ jobs:
           retention-days: 14
 
   app:
+    needs: changes
+    if: needs.changes.outputs.app == 'true' || needs.changes.outputs.shared == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.41.2
           channel: stable
           cache: true
+          pub-cache: true # explicit: caches ~/.pub-cache as well as the SDK
       - run: flutter pub get
       - name: Generated code is up to date
         run: |
