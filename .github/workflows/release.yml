@@ -27,7 +27,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -39,7 +39,7 @@ jobs:
       # Pin the JDK: ubuntu-latest's default JDK moves on its own and
       # Gradle 8.14 cannot parse JDK 25 (seen in ModuNote, 2026-11).
       - name: Set up Java 17 (for Gradle)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -104,7 +104,7 @@ jobs:
           ls -lh dist/
 
       - name: Upload APK + symbols (run artifact)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zinemaker-${{ github.ref_name }}-${{ github.run_number }}
           path: |
