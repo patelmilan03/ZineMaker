@@ -115,15 +115,16 @@ Deletes the Supabase user, templates, sessions and the RevenueCat customer autom
 ### 7.1 What a template is
 A zine with the personal parts removed: format, page count, paper, layout, backgrounds, text modes and styles, photo slots keeping only Fill/Fit. Photos are never included; words only with "keep my text".
 
-Example (format version 1):
+Example (format version 1; full shape in `shared/schema/template.v1.json`, matching the real zine model):
 ```json
 { "kind": "zinemaker.template", "formatVersion": 1, "id": "t_m3k9q2ab7f", "name": "Summer look",
   "keepText": false,
   "zine": { "format": "booklet", "pageCount": 12, "paper": "a4", "layout": "photo-left",
-    "background": { "pattern": "dots", "spacingMm": 5, "color": "#8a8a8a", "opacity": 0.35, "photoMat": "grid" },
-    "pages": [ { "role": "cover", "background": "inherit", "slot": { "mode": "fill" } },
-               { "role": "text", "background": "none", "textMode": "full" } ] } }
+    "background": { "pattern": "dots", "spacingMm": 5, "color": "grey", "opacity": 0.55, "photoMat": "grid" },
+    "pages": [ { "photo": { "mode": "fill" }, "title": "", "textMode": "caption", "caption": "", "body": "",
+                 "backMode": "blank", "backText": "", "background": "inherit" } ] } }
 ```
+Pages have no `role` (it follows from page number and layout); `photo` holds only the slot's Fill/Fit choice. `pages` is abbreviated here; it always has `pageCount` entries.
 - `templateFromZine(zine, {keepText})` and `zineFromTemplate(t)` are pure core functions on both platforms, covered by shared fixtures.
 - **Spec:** `shared/schema/template.v1.json` (JSON Schema). Web and the backend validate with it; Dart is tested against the same valid/invalid fixture files.
 - **Versioning:** integer `formatVersion`, migrations on the device; an app never edits a template newer than it understands.

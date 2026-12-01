@@ -1,0 +1,104 @@
+{
+  "kind": "zinemaker.template",
+  "formatVersion": 1,
+  "id": "t_fixture03",
+  "name": "My template",
+  "keepText": false,
+  "zine": {
+    "format": "mini",
+    "pageCount": 8,
+    "paper": "a5",
+    "layout": "photo-left",
+    "background": {
+      "pattern": "dots",
+      "spacingMm": 5,
+      "color": "grey",
+      "opacity": 0.55,
+      "photoMat": "grid"
+    },
+    "pages": [
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": {
+          "mode": "fit"
+        },
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      }
+    ]
+  }
+}

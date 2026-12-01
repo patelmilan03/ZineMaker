@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://zinemaker-3q0.pages.dev/schema/template.v1.json",
+  "title": "ZineMaker template, format version 1",
+  "description": "A zine with the personal parts removed (docs/pro-accounts-payments.md §7.1). Never holds photos or image data; text only when keepText is true. Checks the schema can't express (pages.length == pageCount, text empty when keepText is false) live in the validators next to it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "formatVersion", "id", "name", "keepText", "zine"],
+  "properties": {
+    "kind": { "const": "zinemaker.template" },
+    "formatVersion": { "const": 1 },
+    "id": { "type": "string", "pattern": "^t_[a-z0-9]{6,40}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "keepText": { "type": "boolean" },
+    "zine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "pageCount", "paper", "layout", "background", "pages"],
+      "properties": {
+        "format": { "enum": ["mini", "booklet"] },
+        "pageCount": { "enum": [8, 12, 16, 20] },
+        "paper": { "enum": ["a4", "letter", "a3", "a5"] },
+        "layout": { "enum": ["photo-left", "text-left"] },
+        "background": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pattern", "spacingMm", "color", "opacity", "photoMat"],
+          "properties": {
+            "pattern": { "enum": ["none", "squares", "dots"] },
+            "spacingMm": { "enum": [3, 4, 5, 6, 8, 10] },
+            "color": { "enum": ["grey", "blue", "green", "sepia", "pink"] },
+            "opacity": { "type": "number", "minimum": 0.15, "maximum": 1 },
+            "photoMat": { "enum": ["grid", "plain"] }
+          }
+        },
+        "pages": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 20,
+          "items": { "$ref": "#/definitions/page" }
+        }
+      },
+      "if": { "properties": { "format": { "const": "mini" } } },
+      "then": { "properties": { "pageCount": { "const": 8 } } }
+    }
+  },
+  "definitions": {
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["photo", "title", "textMode", "caption", "body", "backMode", "backText", "background"],
+      "properties": {
+        "photo": {
+          "description": "The photo slot's Fill/Fit choice, or null when the page had no photo. Never an image.",
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["mode"],
+              "properties": { "mode": { "enum": ["fill", "fit"] } }
+            }
+          ]
+        },
+        "title": { "type": "string", "maxLength": 200 },
+        "textMode": { "enum": ["caption", "full", "blank"] },
+        "caption": { "type": "string", "maxLength": 2000 },
+        "body": { "type": "string", "maxLength": 8000 },
+        "backMode": { "enum": ["blank", "text"] },
+        "backText": { "type": "string", "maxLength": 2000 },
+        "background": { "enum": ["inherit", "none", "squares", "dots"] }
+      }
+    }
+  }
+}
