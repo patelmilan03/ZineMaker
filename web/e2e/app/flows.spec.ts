@@ -156,6 +156,26 @@ test('library: open a sample, rename it, duplicate it', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('change format: a booklet becomes a mini-zine, and back in the editor with undo', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openHome(page);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: /Change format/ }).click();
+  await page.locator('.sheet [data-format="mini"]').click();
+  await page.getByTestId('apply-format').click();
+  await expect(page.locator('.home-meta')).toContainText('8 pages · Mini-zine · A4');
+  // Editor: back to a booklet from the format line, then undo.
+  await page.getByRole('button', { name: 'Edit Soft Geometry' }).click();
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.getByTestId('format-label').click();
+  await page.locator('.sheet [data-format="booklet"]').click();
+  await page.getByTestId('apply-format').click();
+  await expect(page.getByTestId('format-label')).toHaveText('Booklet · A4');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.getByTestId('format-label')).toHaveText('Mini-zine · A4');
+  expect(errors).toEqual([]);
+});
+
 test('a link to a missing zine goes to the library', async ({ page }) => {
   await page.goto('/zine/does-not-exist/export');
   await expect(page).toHaveURL(/\/$/, { timeout: 30_000 });
