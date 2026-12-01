@@ -1,0 +1,150 @@
+{
+  "kind": "zinemaker.template",
+  "formatVersion": 1,
+  "id": "t_fixture02",
+  "name": "Summer look",
+  "keepText": true,
+  "zine": {
+    "format": "booklet",
+    "pageCount": 12,
+    "paper": "letter",
+    "layout": "photo-left",
+    "background": {
+      "pattern": "squares",
+      "spacingMm": 5,
+      "color": "grey",
+      "opacity": 0.55,
+      "photoMat": "grid"
+    },
+    "pages": [
+      {
+        "photo": {
+          "mode": "fill"
+        },
+        "title": "Road Trip",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": {
+          "mode": "fit"
+        },
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "The first morning.",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": {
+          "mode": "fill"
+        },
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "full",
+        "caption": "",
+        "body": "A whole page of words.",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "blank",
+        "caption": "hidden while blank",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "full",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": {
+          "mode": "fill"
+        },
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "dots"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "none"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "text",
+        "backText": "Made at home.",
+        "background": "inherit"
+      }
+    ]
+  }
+}

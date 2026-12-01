@@ -22,15 +22,10 @@ Console menus move around; if a name below doesn't match exactly, look for the n
 |---|---|---|
 | Supabase project URL, anon/publishable key | No | App config, committed |
 | Supabase service role key | **Yes** | Edge Function secrets only |
-| RevenueCat public SDK key (Android) | No | App config, committed |
-| RevenueCat secret API key | **Yes** | Edge Function secret `REVENUECAT_SECRET_KEY` |
-| RevenueCat webhook auth value | **Yes** | Edge Function secret `REVENUECAT_WEBHOOK_AUTH` + RevenueCat dashboard |
-| Razorpay key id | No | Web config |
-| Razorpay key secret, webhook secret | **Yes** | Edge Function secrets `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` |
 | Resend API key | **Yes** | Supabase SMTP settings only |
 | Pro pass signing key (private) | **Yes** | Edge Function secret `PASS_SIGNING_KEY`; Claude generates it on your laptop |
+| Payment keys (RevenueCat, Razorpay, Play) | — | see `payments.md` |
 | Supabase anon key for keepalive, Discord webhook | **Yes** (Discord) | GitHub Actions secrets |
-| Play service account JSON | **Yes** | Uploaded only into RevenueCat; delete the local file afterwards |
 
 ## 1. Supabase (sign-in, database, backend functions)
 
@@ -56,57 +51,8 @@ Console menus move around; if a name below doesn't match exactly, look for the n
 
 **Hand over:** nothing; tell Claude when it's done.
 
-## 3. Google Play Console (Android, Play Billing)
-
-**You do**
-1. play.google.com/console → sign up as a **personal** developer (or organisation if you register a business), pay the **$25** fee, complete identity verification. This can take a few days.
-2. **Create app:** name "ZineMaker", app, free (Pro is an in-app purchase), accept the declarations.
-3. **Payments profile:** Settings → Payments profile → add your bank account (India) and tax details.
-4. **Upload a build:** Test and release → Testing → **Internal testing** → release the signed `.aab`. Play only lets you create products after a build that includes Play Billing has been uploaded, so Claude adds the billing library first.
-5. **Create the products** (ids are permanent):
-   - Monetize → Products → **Subscriptions** → `pro_monthly` (₹99/month, auto-renewing, plus an introductory offer of ₹59 for the first month, new customers only), `pro_yearly` (₹799/year), and `pro_3month` as a **prepaid** (non-renewing) plan at ₹199 for 3 months.
-   - Monetize → Products → **One-time products** → `pro_lifetime` at ₹1,599.
-   - Activate them.
-6. **License testers:** Settings → License testing → add your Gmail and any testers. Their purchases are free test purchases.
-7. **Closed test before going public:** new personal accounts must run a **closed test with at least 12 testers for 14 days in a row** before Production is unlocked. Start this as soon as the app is usable; it's the longest wait on the list.
-8. **Service account for RevenueCat:** follow RevenueCat's guide "Google Play service account credentials" exactly and download its JSON key. It can take up to 36 hours before Google accepts it.
-9. **Real-time notifications:** Monetize → Monetization setup → **Real-time developer notifications** → paste the Pub/Sub topic that RevenueCat shows you (step 5.3).
-
-**Hand over:** confirmation of each step. The service account JSON goes **only** into RevenueCat, never to Claude or the repo.
-
-**Claude wires it in:** `purchases_flutter`, Buy and Restore in the app, the first-export offer screen.
-
-## 4. Razorpay (payments on the website, all countries)
-
-**You do**
-1. razorpay.com → sign up, complete KYC (PAN, bank account, business type; individual/sole proprietor is fine). Test mode works straight away; live mode after activation.
-2. Website review: the site needs pricing, terms, privacy, refund and contact pages (Claude adds them). Add `zinemaker-3q0.pages.dev` as the website.
-3. Request **international payments** so buyers outside India can pay by card.
-4. **Plans:** Subscriptions → Plans: Monthly ₹99 (first cycle ₹59 via an offer), Yearly ₹799. The ₹199 3-month pack and ₹1,599 lifetime are one-time orders created by our backend.
-5. **API keys:** Account & Settings → API keys → generate (test first). Key id is public, key secret is a secret.
-6. **Webhooks:** Account & Settings → Webhooks → URL from Claude (a Supabase Edge Function), events `payment.captured`, `order.paid`, `subscription.*`, `refund.*`, `payment.dispute.*`, with a secret.
-
-**Hand over:** key id. Key secret and webhook secret go into Supabase secrets (`RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`).
-
-**Note:** Razorpay is not merchant of record; GST and invoices are yours. Ask an accountant.
-
-## 5. RevenueCat (one record of who has Pro)
-
-**You do**
-1. app.revenuecat.com → sign up (free until $2,500 a month tracked revenue) → **Create project** "ZineMaker".
-2. **Apps & providers → Add → Google Play Store:** package `dev.milanpatel.zinemaker`, upload the **service account JSON** from Play step 8. Then delete that file from your computer.
-3. Same page: turn on **Google real-time developer notifications**, copy the **Pub/Sub topic**, and paste it into Play (Play step 9).
-4. No web store in RevenueCat: our backend records Razorpay purchases through RevenueCat's API.
-5. **Product catalog:**
-   - **Entitlements → New:** `pro`.
-   - **Products:** `pro_monthly`, `pro_3month`, `pro_yearly`, `pro_lifetime` from Play, plus matching products for Razorpay purchases; attach all to `pro`.
-   - **Offerings:** `default` with monthly, 3-month, yearly and lifetime, and `first_export` with the ₹59 and ₹199 offers.
-6. **Integrations → Webhooks → Add:** URL of the Supabase Edge Function Claude gives you, both sandbox and production, and an **Authorization header value**: a long random string Claude generates on your laptop (also stored as `REVENUECAT_WEBHOOK_AUTH`).
-7. **API keys:** note the **public** SDK key for Android; create a **secret key (v2)** with read and write access to customers, for the backend.
-
-**Hand over:** the Android public SDK key. The secret key goes into Supabase secrets (`REVENUECAT_SECRET_KEY`).
-
-**Claude wires it in:** RevenueCat SDK in the Android app, logged in with the Supabase user id; webhook handler, reconciliation and account deletion in the backend.
+## 3–5. Google Play Console, Razorpay, RevenueCat
+→ moved to [payments.md](payments.md) (deferred until after a workable product). Play Console sign-up, app creation and the 12-tester closed test are not payments and still apply when the Android app ships; they are kept in `payments.md` §Setup so the Play steps stay in one place.
 
 ## 6. Email sending (Resend)
 
@@ -129,8 +75,5 @@ Claude drafts these from what the app actually does; you read and approve them. 
 | Step | Unblocks |
 |---|---|
 | Supabase + Google OAuth consent | M8 sign-in, templates |
+| Payment accounts | see `payments.md` |
 | Resend (+ domain before real users) | Email sign-in for everyone |
-| Play Console + first internal build | Play products, the 12-tester clock |
-| Razorpay test mode | Web purchase testing |
-| RevenueCat | M9 purchases |
-| Razorpay live + Play production | Launch |
