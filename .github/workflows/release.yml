@@ -103,13 +103,20 @@ jobs:
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/zinemaker-${{ github.ref_name }}.apk"
           ls -lh dist/
 
-      - name: Upload APK + symbols (run artifact)
+      # archive: false uploads the bare .apk (single file only; `name` is ignored
+      # and the file name becomes the artifact name), so it downloads as an APK.
+      - name: Upload APK (run artifact)
         uses: actions/upload-artifact@v7
         with:
-          name: zinemaker-${{ github.ref_name }}-${{ github.run_number }}
-          path: |
-            app/dist/*.apk
-            app/build/symbols/
+          path: app/dist/zinemaker-${{ github.ref_name }}.apk
+          archive: false
+          retention-days: 30
+
+      - name: Upload symbols (run artifact)
+        uses: actions/upload-artifact@v7
+        with:
+          name: zinemaker-${{ github.ref_name }}-${{ github.run_number }}-symbols
+          path: app/build/symbols/
           retention-days: 30
 
       - name: Create GitHub Release
@@ -120,10 +127,15 @@ jobs:
         run: |
           PRERELEASE=""
           case "$TAG" in *-*) PRERELEASE="--prerelease" ;; esac
-          gh release create "$TAG" "dist/zinemaker-$TAG.apk" $PRERELEASE \
-            --title "ZineMaker $TAG" \
-            --notes "Android build #${{ github.run_number }} (${GITHUB_SHA:0:7}). Install the APK on an arm64 phone (allow installs from unknown sources)." \
-            --verify-tag
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Release already exists (e.g. made by hand): just attach the APK.
+            gh release upload "$TAG" "dist/zinemaker-$TAG.apk" --clobber
+          else
+            gh release create "$TAG" "dist/zinemaker-$TAG.apk" $PRERELEASE \
+              --title "ZineMaker $TAG" \
+              --notes "Android build #${{ github.run_number }} (${GITHUB_SHA:0:7}). Install the APK on an arm64 phone (allow installs from unknown sources)." \
+              --verify-tag
+          fi
 
       - name: Cleanup sensitive files
         if: always()
