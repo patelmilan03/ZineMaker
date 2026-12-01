@@ -11,6 +11,7 @@ import {
   type FormatKey,
   type PaperKey,
   type PatternKey,
+  type TextSize,
 } from './config.ts';
 import type { PageRole, PhotoTransform } from './layout.ts';
 
@@ -37,6 +38,7 @@ export interface Page {
   backMode: BackMode; // back cover
   backText: string;
   background: PageBackground; // page override
+  textSize?: TextSize; // full-page text size; missing = medium
 }
 
 export interface Zine {

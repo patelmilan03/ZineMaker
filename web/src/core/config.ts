@@ -45,7 +45,7 @@ export const TIERS: Readonly<Record<string, Tier>> = {
 /** Zine creations a free account gets for its lifetime (D5-T3). */
 export const FREE_ZINE_LIMIT = 3;
 /** Print-ready PDF exports a free account gets per calendar month (D6e). */
-export const FREE_EXPORTS_PER_MONTH = 20;
+export const FREE_EXPORTS_PER_MONTH = 5;
 
 /**
  * Public keys that may sign a Pro pass (see core/pro.ts), by key id, as
@@ -105,10 +105,15 @@ export const TYPE = {
   lineHeight: 1.35,
   // size = clamp(pageWidthMm / divisor, min, max)
   caption: { divisor: 8, min: 8, max: 14 },
-  full: { maxDivisor: 6, maxMin: 10, maxMax: 22, minDivisor: 10, minMin: 7, minMax: 11 },
+  full: { maxDivisor: 10, maxMin: 8, maxMax: 14, minDivisor: 10, minMin: 7, minMax: 11 },
   title: { maxDivisor: 4, maxMax: 36, minPt: 9, maxLines: 3 },
   back: { divisor: 10, min: 7, max: 11 },
 } as const;
+
+/** Full-page text size choice; scales the starting (largest) size. Missing on a page = medium. */
+export type TextSize = 'small' | 'medium' | 'large';
+export const TEXT_SIZES: readonly TextSize[] = ['small', 'medium', 'large'];
+export const TEXT_SIZE_SCALE: Record<TextSize, number> = { small: 0.8, medium: 1, large: 1.3 };
 
 // ---------------------------------------------------------------------------
 // Print + image settings.

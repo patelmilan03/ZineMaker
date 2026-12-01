@@ -8,7 +8,8 @@ import { printableOnly } from '../core/charset.ts';
 import { copyImage, removeImage, useImageStore } from '../images/images.ts';
 import { ensureFonts } from '../render/fonts.ts';
 import { seedSamples } from './samples.ts';
-import { loadProStatus, redeemKey } from './pro.ts';
+import { loadProStatus, redeemKey, savedProKey } from './pro.ts';
+import { formatProKey } from '../core/prokey.ts';
 import { foldSteps } from '../ui/diagrams.ts';
 import { formatRoute, parseRoute, type From, type Route } from './router.ts';
 import * as home from '../ui/home.ts';
@@ -102,6 +103,15 @@ export const app = {
   openRedeem(): void {
     const id = `k-${Math.random().toString(36).slice(2, 7)}`;
     const input = h('input', { class: 'field', id, type: 'text', maxlength: 40, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'ZM-XXXX-XXXX-XXXX-XXXX' });
+    // Hyphens go in as the key is typed; pastes with or without them are reformatted.
+    input.addEventListener('input', () => {
+      const atEnd = input.selectionStart === input.value.length;
+      const v = formatProKey(input.value);
+      if (v !== input.value) {
+        input.value = v;
+        if (atEnd) input.setSelectionRange(v.length, v.length);
+      }
+    });
     const msg = h('p', { class: 'note', role: 'status' });
     const ok = h('button', { class: 'btn primary', type: 'submit' }, 'Unlock Pro');
     const cancel = h('button', { class: 'btn secondary', type: 'button' }, 'Cancel');
@@ -321,6 +331,28 @@ export const app = {
 
   openMenu(): void {
     const memory = store.storageMode() === 'memory';
+    // The redeemed friend key, with a copy button (filled in once read).
+    const keyRow = h('div', { class: 'list-item key-row', hidden: true });
+    if (state.pro) {
+      void savedProKey().then((key) => {
+        if (!key) return;
+        const copy = h('button', { class: 'btn secondary sm', type: 'button', 'aria-label': 'Copy Pro key' }, icon('copy', 16), h('span', { text: 'Copy' }));
+        copy.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(key);
+            toast('Pro key copied');
+          } catch {
+            toast('Couldn’t copy. Select the key and copy it instead.', 'error');
+          }
+        });
+        keyRow.append(
+          h('span', { class: 'li-ic' }, icon('lock', 20)),
+          h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: 'Your Pro key' }), h('span', { class: 'li-sub key-code', text: key })),
+          copy,
+        );
+        keyRow.hidden = false;
+      });
+    }
     const restore = h(
       'button',
       { class: 'list-item', type: 'button' },
@@ -345,6 +377,7 @@ export const app = {
             h('span', { class: 'li-ic' }, icon('sparkle', 20)),
             h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: state.pro ? 'Pro is unlocked' : 'Enter a Pro key' }), h('span', { class: 'li-sub', text: state.pro ? 'Thanks for supporting ZineMaker' : 'Got one from a friend?' })),
           ),
+          keyRow,
           restore,
         ),
         h(

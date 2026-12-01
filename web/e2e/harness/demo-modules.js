@@ -4,3 +4,4 @@
 export * as storage from '../../../zinemaker-handoff/app/js/storage.js';
 export * as images from '../../../zinemaker-handoff/app/js/images.js';
 export * as pdf from '../../../zinemaker-handoff/app/js/pdf.js';
+export * as config from '../../../zinemaker-handoff/app/js/config.js';

@@ -3,7 +3,12 @@
 // its buildPdf on the same zines and test photos as ours.ts.
 import { goldenCase } from '../golden/cases.ts';
 import { loadTestImages, repoUrl, toBase64 } from './shared.ts';
-import { storage, images, pdf } from './demo-modules.js';
+import { storage, images, pdf, config as demoConfig } from './demo-modules.js';
+import { TYPE } from '../../src/core/config.ts';
+
+// Deliberate change since the demo froze (2026-12-02): full-page text starts
+// smaller. Give the demo the same size rule so the rest stays comparable.
+Object.assign(demoConfig.TYPE.full, TYPE.full);
 
 const DEMO = 'zinemaker-handoff/app';
 

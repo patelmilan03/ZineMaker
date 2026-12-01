@@ -10,6 +10,7 @@ import 'package:cryptography/cryptography.dart';
 
 import '../../domain/core/config.dart';
 import '../../domain/core/pro.dart';
+import '../../domain/core/pro_key.dart';
 import '../../domain/core/quota.dart';
 import '../repositories/zine_repository.dart';
 
@@ -76,6 +77,7 @@ class ProService {
   static const _passMeta = 'proPass';
   static const _deviceMeta = 'deviceId';
   static const _exportMeta = 'exportLog';
+  static const _keyMeta = 'proKey';
 
   /// A random id for this install, made once (same shape as the web's).
   Future<String> deviceId() async {
@@ -143,7 +145,14 @@ class ProService {
     }
     final s = await savePass(pass);
     if (!s.pro) return const RedeemFailed('The key worked but this app couldn’t verify it. Please update the app.');
+    await _repo.setMeta(_keyMeta, formatProKey(key));
     return Redeemed((data['devicesUsed'] as num?)?.toInt() ?? 1, (data['maxDevices'] as num?)?.toInt() ?? 2);
+  }
+
+  /// The friend key redeemed on this device, to show (and copy) in the menu.
+  Future<String?> savedKey() async {
+    final v = await _repo.getMeta(_keyMeta);
+    return v is String ? v : null;
   }
 
   Future<int> exportsLeftThisMonth(int limit) async =>

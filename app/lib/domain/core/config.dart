@@ -57,7 +57,7 @@ const Map<String, Tier> tiers = {
 const freeZineLimit = 3;
 
 /// Print-ready PDF exports a free account gets per calendar month (D6e).
-const freeExportsPerMonth = 20;
+const freeExportsPerMonth = 5;
 
 /// Public keys that may sign a Pro pass (domain/core/pro.dart), by key id, as
 /// base64url of the raw 32-byte Ed25519 key. Same values as web's PRO_PASS_KEYS.
@@ -251,10 +251,24 @@ const typeSettings = TypeSettings(
   advanceEm: 1228 / 2048,
   lineHeight: 1.35,
   caption: ClampRule(divisor: 8, min: 8, max: 14),
-  full: FullTextRule(maxDivisor: 6, maxMin: 10, maxMax: 22, minDivisor: 10, minMin: 7, minMax: 11),
+  full: FullTextRule(maxDivisor: 10, maxMin: 8, maxMax: 14, minDivisor: 10, minMin: 7, minMax: 11),
   title: TitleRule(maxDivisor: 4, maxMax: 36, minPt: 9, maxLines: 3),
   back: ClampRule(divisor: 10, min: 7, max: 11),
 );
+
+/// Full-page text size choice; scales the starting (largest) size. Missing on
+/// a page = medium. Same values as web's TEXT_SIZE_SCALE.
+enum TextSize {
+  small('small', 0.8),
+  medium('medium', 1),
+  large('large', 1.3);
+
+  const TextSize(this.key, this.scale);
+  final String key;
+  final double scale;
+
+  static TextSize parse(String? key) => values.firstWhere((v) => v.key == key, orElse: () => medium);
+}
 
 // ---------------------------------------------------------------------------
 // Print + image settings.

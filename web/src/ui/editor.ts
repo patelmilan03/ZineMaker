@@ -23,7 +23,7 @@ import {
 } from '../core/model.ts';
 import { openBackgroundSheet, patternOptions, canUsePattern } from './background.ts';
 import { importImageFile, peekPreview, preloadPreviews, onPreviewLoaded } from '../images/images.ts';
-import { TEXT_LIMITS, PHOTO, AUTOSAVE_MS, IMAGES } from '../core/config.ts';
+import { TEXT_LIMITS, PHOTO, AUTOSAVE_MS, IMAGES, type TextSize } from '../core/config.ts';
 import { printableOnly } from '../core/charset.ts';
 import { storageMode } from '../app/storage.ts';
 import { UndoHistory } from '../app/history.ts';
@@ -779,7 +779,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     } else if (page.textMode === 'full') {
       const sizeNote = h('p', { class: 'note' });
       const showSize = (t: PageTextLayout | null) => {
-        const r = fullTextRangePt(size().widthMm);
+        const r = fullTextRangePt(size().widthMm, page.textSize);
         sizeNote.textContent = t
           ? `Set at ${t.sizePt.toFixed(1)} pt. Text shrinks to fit, down to ${r.min.toFixed(1)} pt.`
           : `Text starts at ${r.max.toFixed(1)} pt and shrinks to fit, down to ${r.min.toFixed(1)} pt.`;
@@ -795,7 +795,23 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         placeholder: 'Write as much as the page holds',
         onAccepted: (_, t) => showSize(t),
       });
-      wrap.append(h('label', { class: 'field-label', for: 'ctl-body', text: 'Page text' }), g.el, g.meta, sizeNote);
+      const sizeSeg = segmented({
+        label: 'Text size',
+        options: [
+          { value: 'small', label: 'Small' },
+          { value: 'medium', label: 'Medium' },
+          { value: 'large', label: 'Large' },
+        ],
+        value: page.textSize ?? 'medium',
+        onChange: (val) => {
+          if (val === 'medium') delete page.textSize;
+          else page.textSize = val as TextSize;
+          redraw(selected);
+          commit();
+          showSize(pageTextLayout(zine, selected));
+        },
+      });
+      wrap.append(h('label', { class: 'field-label', for: 'ctl-body', text: 'Page text' }), g.el, g.meta, sizeSeg, sizeNote);
     } else {
       wrap.appendChild(h('p', { class: 'note', text: 'This page prints empty. Good for breathing room.' }));
     }
