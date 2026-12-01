@@ -62,7 +62,7 @@ const freeExportsPerMonth = 20;
 /// Public keys that may sign a Pro pass (domain/core/pro.dart), by key id, as
 /// base64url of the raw 32-byte Ed25519 key. Same values as web's PRO_PASS_KEYS.
 /// Empty until the friend-key signer exists: with no keys, no pass is accepted.
-const Map<String, String> proPassKeys = {};
+const Map<String, String> proPassKeys = {'k1':'6NBntikswl8HgkzohZlvEXvo6UrXdZuUA2sEbLg-lK0'};
 
 /// Where friend Pro keys are redeemed (the website's /api/v1/redeem).
 const proApiBase = 'https://zinemaker-3q0.pages.dev';
