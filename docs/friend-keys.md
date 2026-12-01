@@ -52,15 +52,21 @@ Run these in `web/` in a terminal.
 
 If the Pages project isn't called `zinemaker` in the dashboard, use its real name in `--project-name` and in `name` in `wrangler.toml`.
 
-## Making keys
+## Making and handing out friend keys
 
-```
-cd web
-node scripts/make-keys.ts 5 "Asha" > keys.txt
-npx wrangler d1 execute zinemaker-keys --remote --file keys-<number>.sql
-```
+Run these in PowerShell from the repo's `web` folder (`cd "C:\Milan\Code\solo projects\ZineMaker\web"`). Sign in to Cloudflare once first: `npx wrangler login`.
 
-`keys.txt` is the only copy of the keys: keep it. Both files are gitignored. Up to 200 keys per run; the label is just for you.
+1. **Make the keys.** For 3 keys labelled for Asha:
+   `node scripts/make-keys.ts 3 "Asha" > keys-asha.txt`
+   This writes the keys to `keys-asha.txt` and prints a line like `Wrote keys-1796077209.sql`. Up to 200 keys per run; the label is only for you.
+2. **Upload them** (only their hashes go to Cloudflare), using the .sql name it printed:
+   `npx wrangler d1 execute zinemaker-keys --remote --file keys-1796077209.sql`
+   Until this runs, the keys don't work.
+3. **Keep `keys-asha.txt`** somewhere safe (password manager or a private note). It's the only copy of the keys; Cloudflare can't show them again. You can delete the `.sql` file. Both are gitignored.
+4. **Send each friend one key**, e.g.: "Here's a ZineMaker Pro key: ZM-7HNP-DFZN-ZEWE-5AGS. On https://zinemaker-3q0.pages.dev or in the Android app, open Menu → Enter a Pro key. It works on 2 of your devices."
+5. **Check it** (optional): "Looking things up" below shows how many devices each key is on.
+
+Each line in the keys file looks like `ZM-7HNP-DFZN-ZEWE-5AGS  # Asha 1  (id 1b5831eb97)`. The id is what you use to revoke a key; it's safe to share, the key is not.
 
 ## Looking things up
 
