@@ -923,15 +923,22 @@ class _StyleBar extends ConsumerWidget {
           if (v != null && !c.setTextAlign(v, usual)) onRefused();
         },
       ),
-      DropdownButton<FontId>(
+      // Capped and ellipsised so long names ("Playfair Display (Pro)") fit a
+      // narrow panel (landscape phones).
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 200),
+        child: DropdownButton<FontId>(
         key: Key('font-${field.name}'),
         value: font,
         isDense: true,
+        isExpanded: true,
         items: [
           for (final f in FontId.values)
             DropdownMenuItem(
               value: f,
               child: Text((lib?.isAllowed(f.feature) ?? false) || f == font ? f.label : '${f.label} (Pro)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontFamily: f.family, fontWeight: f == FontId.display ? FontWeight.w700 : FontWeight.w400)),
             ),
         ],
@@ -940,6 +947,7 @@ class _StyleBar extends ConsumerWidget {
           if (!allowOrUpgrade(context, ref, v.feature)) return;
           if (!c.setTextFont(v)) onRefused();
         },
+      ),
       ),
     ]);
   }
