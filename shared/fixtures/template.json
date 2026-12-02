@@ -2109,6 +2109,1439 @@
         "createdAt": 1764201600000,
         "updatedAt": 1764201600000
       }
+    },
+    {
+      "name": "templateFromZine styled text, keep my text",
+      "fn": "templateFromZine",
+      "input": {
+        "zine": {
+          "id": "zfilled",
+          "name": "Road Trip",
+          "nameLinked": true,
+          "format": "booklet",
+          "pageCount": 12,
+          "paper": "letter",
+          "layout": "photo-left",
+          "background": {
+            "pattern": "squares",
+            "spacingMm": 5,
+            "color": "grey",
+            "opacity": 0.55,
+            "photoMat": "grid"
+          },
+          "pages": [
+            {
+              "photo": {
+                "imageId": "img-cover",
+                "mode": "fill",
+                "zoom": 1,
+                "quarter": 0,
+                "fine": 0,
+                "panX": 0,
+                "panY": 0
+              },
+              "title": "Road Trip",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit",
+              "textStyle": {
+                "font": "display",
+                "marks": {
+                  "title": [
+                    {
+                      "start": 0,
+                      "end": 3,
+                      "italic": true
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "photo": {
+                "imageId": "img-a",
+                "mode": "fit",
+                "zoom": 1.5,
+                "quarter": 1,
+                "fine": -3,
+                "panX": 0.1,
+                "panY": -0.2
+              },
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "The first morning.",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit",
+              "textStyle": {
+                "align": "justify",
+                "font": "serif",
+                "marks": {
+                  "caption": [
+                    {
+                      "start": 4,
+                      "end": 9,
+                      "bold": true,
+                      "underline": true
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "photo": {
+                "imageId": "img-a",
+                "mode": "fill",
+                "zoom": 1,
+                "quarter": 0,
+                "fine": 0,
+                "panX": 0,
+                "panY": 0
+              },
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "full",
+              "caption": "",
+              "body": "A whole page of words.",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "blank",
+              "caption": "hidden while blank",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "full",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": {
+                "imageId": "img-b",
+                "mode": "fill",
+                "zoom": 1,
+                "quarter": 0,
+                "fine": 0,
+                "panX": 0,
+                "panY": 0
+              },
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "dots"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "none"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "text",
+              "backText": "Made at home.",
+              "background": "inherit",
+              "textStyle": {
+                "align": "right"
+              }
+            }
+          ],
+          "createdAt": 1764201600000,
+          "updatedAt": 1764201600000
+        },
+        "options": {
+          "keepText": true
+        },
+        "id": "t_fixture05"
+      },
+      "expected": {
+        "kind": "zinemaker.template",
+        "formatVersion": 1,
+        "id": "t_fixture05",
+        "name": "Road Trip",
+        "keepText": true,
+        "zine": {
+          "format": "booklet",
+          "pageCount": 12,
+          "paper": "letter",
+          "layout": "photo-left",
+          "background": {
+            "pattern": "squares",
+            "spacingMm": 5,
+            "color": "grey",
+            "opacity": 0.55,
+            "photoMat": "grid"
+          },
+          "pages": [
+            {
+              "photo": {
+                "mode": "fill"
+              },
+              "title": "Road Trip",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit",
+              "textStyle": {
+                "font": "display",
+                "marks": {
+                  "title": [
+                    {
+                      "start": 0,
+                      "end": 3,
+                      "italic": true
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "photo": {
+                "mode": "fit"
+              },
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "The first morning.",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit",
+              "textStyle": {
+                "align": "justify",
+                "font": "serif",
+                "marks": {
+                  "caption": [
+                    {
+                      "start": 4,
+                      "end": 9,
+                      "bold": true,
+                      "underline": true
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "photo": {
+                "mode": "fill"
+              },
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "full",
+              "caption": "",
+              "body": "A whole page of words.",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "blank",
+              "caption": "hidden while blank",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "full",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": {
+                "mode": "fill"
+              },
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "dots"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "none"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "text",
+              "backText": "Made at home.",
+              "background": "inherit",
+              "textStyle": {
+                "align": "right"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "zineFromTemplate styled text, keep my text",
+      "fn": "zineFromTemplate",
+      "input": {
+        "template": {
+          "kind": "zinemaker.template",
+          "formatVersion": 1,
+          "id": "t_fixture05",
+          "name": "Road Trip",
+          "keepText": true,
+          "zine": {
+            "format": "booklet",
+            "pageCount": 12,
+            "paper": "letter",
+            "layout": "photo-left",
+            "background": {
+              "pattern": "squares",
+              "spacingMm": 5,
+              "color": "grey",
+              "opacity": 0.55,
+              "photoMat": "grid"
+            },
+            "pages": [
+              {
+                "photo": {
+                  "mode": "fill"
+                },
+                "title": "Road Trip",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit",
+                "textStyle": {
+                  "font": "display",
+                  "marks": {
+                    "title": [
+                      {
+                        "start": 0,
+                        "end": 3,
+                        "italic": true
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "photo": {
+                  "mode": "fit"
+                },
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "caption",
+                "caption": "The first morning.",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit",
+                "textStyle": {
+                  "align": "justify",
+                  "font": "serif",
+                  "marks": {
+                    "caption": [
+                      {
+                        "start": 4,
+                        "end": 9,
+                        "bold": true,
+                        "underline": true
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "photo": {
+                  "mode": "fill"
+                },
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "full",
+                "caption": "",
+                "body": "A whole page of words.",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "blank",
+                "caption": "hidden while blank",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "full",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit"
+              },
+              {
+                "photo": {
+                  "mode": "fill"
+                },
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "dots"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "none"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "text",
+                "backText": "Made at home.",
+                "background": "inherit",
+                "textStyle": {
+                  "align": "right"
+                }
+              }
+            ]
+          }
+        },
+        "now": 1764201600000,
+        "id": "zfromtpl"
+      },
+      "expected": {
+        "id": "zfromtpl",
+        "name": "Road Trip",
+        "nameLinked": true,
+        "format": "booklet",
+        "pageCount": 12,
+        "paper": "letter",
+        "layout": "photo-left",
+        "background": {
+          "pattern": "squares",
+          "spacingMm": 5,
+          "color": "grey",
+          "opacity": 0.55,
+          "photoMat": "grid"
+        },
+        "pages": [
+          {
+            "photo": null,
+            "title": "Road Trip",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit",
+            "textStyle": {
+              "font": "display",
+              "marks": {
+                "title": [
+                  {
+                    "start": 0,
+                    "end": 3,
+                    "italic": true
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "The first morning.",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit",
+            "textStyle": {
+              "align": "justify",
+              "font": "serif",
+              "marks": {
+                "caption": [
+                  {
+                    "start": 4,
+                    "end": 9,
+                    "bold": true,
+                    "underline": true
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "full",
+            "caption": "",
+            "body": "A whole page of words.",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "blank",
+            "caption": "hidden while blank",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "full",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "dots"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "none"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "text",
+            "backText": "Made at home.",
+            "background": "inherit",
+            "textStyle": {
+              "align": "right"
+            }
+          }
+        ],
+        "createdAt": 1764201600000,
+        "updatedAt": 1764201600000
+      }
+    },
+    {
+      "name": "templateFromZine styled text, text removed",
+      "fn": "templateFromZine",
+      "input": {
+        "zine": {
+          "id": "zfilled",
+          "name": "Road Trip",
+          "nameLinked": true,
+          "format": "booklet",
+          "pageCount": 12,
+          "paper": "letter",
+          "layout": "photo-left",
+          "background": {
+            "pattern": "squares",
+            "spacingMm": 5,
+            "color": "grey",
+            "opacity": 0.55,
+            "photoMat": "grid"
+          },
+          "pages": [
+            {
+              "photo": {
+                "imageId": "img-cover",
+                "mode": "fill",
+                "zoom": 1,
+                "quarter": 0,
+                "fine": 0,
+                "panX": 0,
+                "panY": 0
+              },
+              "title": "Road Trip",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit",
+              "textStyle": {
+                "font": "display",
+                "marks": {
+                  "title": [
+                    {
+                      "start": 0,
+                      "end": 3,
+                      "italic": true
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "photo": {
+                "imageId": "img-a",
+                "mode": "fit",
+                "zoom": 1.5,
+                "quarter": 1,
+                "fine": -3,
+                "panX": 0.1,
+                "panY": -0.2
+              },
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "The first morning.",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit",
+              "textStyle": {
+                "align": "justify",
+                "font": "serif",
+                "marks": {
+                  "caption": [
+                    {
+                      "start": 4,
+                      "end": 9,
+                      "bold": true,
+                      "underline": true
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "photo": {
+                "imageId": "img-a",
+                "mode": "fill",
+                "zoom": 1,
+                "quarter": 0,
+                "fine": 0,
+                "panX": 0,
+                "panY": 0
+              },
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "full",
+              "caption": "",
+              "body": "A whole page of words.",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "blank",
+              "caption": "hidden while blank",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "full",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": {
+                "imageId": "img-b",
+                "mode": "fill",
+                "zoom": 1,
+                "quarter": 0,
+                "fine": 0,
+                "panX": 0,
+                "panY": 0
+              },
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "dots"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "none"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "text",
+              "backText": "Made at home.",
+              "background": "inherit",
+              "textStyle": {
+                "align": "right"
+              }
+            }
+          ],
+          "createdAt": 1764201600000,
+          "updatedAt": 1764201600000
+        },
+        "options": {},
+        "id": "t_fixture06"
+      },
+      "expected": {
+        "kind": "zinemaker.template",
+        "formatVersion": 1,
+        "id": "t_fixture06",
+        "name": "Road Trip",
+        "keepText": false,
+        "zine": {
+          "format": "booklet",
+          "pageCount": 12,
+          "paper": "letter",
+          "layout": "photo-left",
+          "background": {
+            "pattern": "squares",
+            "spacingMm": 5,
+            "color": "grey",
+            "opacity": 0.55,
+            "photoMat": "grid"
+          },
+          "pages": [
+            {
+              "photo": {
+                "mode": "fill"
+              },
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit",
+              "textStyle": {
+                "font": "display"
+              }
+            },
+            {
+              "photo": {
+                "mode": "fit"
+              },
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit",
+              "textStyle": {
+                "align": "justify",
+                "font": "serif"
+              }
+            },
+            {
+              "photo": {
+                "mode": "fill"
+              },
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "full",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "blank",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "full",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "inherit"
+            },
+            {
+              "photo": {
+                "mode": "fill"
+              },
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "dots"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "blank",
+              "backText": "",
+              "background": "none"
+            },
+            {
+              "photo": null,
+              "title": "",
+              "textMode": "caption",
+              "caption": "",
+              "body": "",
+              "backMode": "text",
+              "backText": "",
+              "background": "inherit",
+              "textStyle": {
+                "align": "right"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "zineFromTemplate styled text, text removed",
+      "fn": "zineFromTemplate",
+      "input": {
+        "template": {
+          "kind": "zinemaker.template",
+          "formatVersion": 1,
+          "id": "t_fixture06",
+          "name": "Road Trip",
+          "keepText": false,
+          "zine": {
+            "format": "booklet",
+            "pageCount": 12,
+            "paper": "letter",
+            "layout": "photo-left",
+            "background": {
+              "pattern": "squares",
+              "spacingMm": 5,
+              "color": "grey",
+              "opacity": 0.55,
+              "photoMat": "grid"
+            },
+            "pages": [
+              {
+                "photo": {
+                  "mode": "fill"
+                },
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit",
+                "textStyle": {
+                  "font": "display"
+                }
+              },
+              {
+                "photo": {
+                  "mode": "fit"
+                },
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit",
+                "textStyle": {
+                  "align": "justify",
+                  "font": "serif"
+                }
+              },
+              {
+                "photo": {
+                  "mode": "fill"
+                },
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "full",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "blank",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "full",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "inherit"
+              },
+              {
+                "photo": {
+                  "mode": "fill"
+                },
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "dots"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "blank",
+                "backText": "",
+                "background": "none"
+              },
+              {
+                "photo": null,
+                "title": "",
+                "textMode": "caption",
+                "caption": "",
+                "body": "",
+                "backMode": "text",
+                "backText": "",
+                "background": "inherit",
+                "textStyle": {
+                  "align": "right"
+                }
+              }
+            ]
+          }
+        },
+        "now": 1764201600000,
+        "id": "zfromtpl"
+      },
+      "expected": {
+        "id": "zfromtpl",
+        "name": "Untitled zine",
+        "nameLinked": true,
+        "format": "booklet",
+        "pageCount": 12,
+        "paper": "letter",
+        "layout": "photo-left",
+        "background": {
+          "pattern": "squares",
+          "spacingMm": 5,
+          "color": "grey",
+          "opacity": 0.55,
+          "photoMat": "grid"
+        },
+        "pages": [
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit",
+            "textStyle": {
+              "font": "display"
+            }
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit",
+            "textStyle": {
+              "align": "justify",
+              "font": "serif"
+            }
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "full",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "blank",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "full",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "inherit"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "dots"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "blank",
+            "backText": "",
+            "background": "none"
+          },
+          {
+            "photo": null,
+            "title": "",
+            "textMode": "caption",
+            "caption": "",
+            "body": "",
+            "backMode": "text",
+            "backText": "",
+            "background": "inherit",
+            "textStyle": {
+              "align": "right"
+            }
+          }
+        ],
+        "createdAt": 1764201600000,
+        "updatedAt": 1764201600000
+      }
     }
   ]
 }

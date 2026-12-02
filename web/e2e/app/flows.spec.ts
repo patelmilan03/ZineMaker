@@ -217,3 +217,56 @@ test('standalone fold tutorial bundle (D4c) reports ready and steps', async ({ p
   expect(after).toContainEqual({ type: 'close' });
   expect(errors).toEqual([]);
 });
+
+test('rich text: bold a word, align, pick a font; Pro fonts are locked; fonts measure like the tables', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openHome(page);
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('button', { name: 'Create mini-zine' }).click();
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await selectPage(page, 'Pages 2–3', 3);
+  const caption = page.locator('#ctl-caption');
+  await caption.click();
+  await page.keyboard.type('Hello zine');
+  await caption.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(2, 2));
+  const bar = page.locator('.style-bar');
+  await bar.getByRole('button', { name: 'Bold' }).click();
+  await expect(bar.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true');
+  await bar.getByLabel('Alignment').selectOption('right');
+  await bar.getByLabel('Font').selectOption('serif');
+  // Characters still count as plain text.
+  await expect(page.locator('.counter')).toHaveText('10 / 140');
+  // A Pro font opens the upgrade sheet and is not applied.
+  await bar.getByLabel('Font').selectOption('hand');
+  await expect(page.getByText('What’s in Pro').or(page.locator('.sheet')).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(bar.getByLabel('Font')).toHaveValue('serif');
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.reload();
+  await selectPage(page, 'Pages 2–3', 3);
+  await expect(page.locator('.style-bar').getByLabel('Font')).toHaveValue('serif');
+  await expect(page.locator('.style-bar').getByLabel('Alignment')).toHaveValue('right');
+
+  // The browser draws each bundled font as wide as the shared advance tables say.
+  const { FONTS, FONT_IDS } = await import('../../src/core/config.ts');
+  const { fontCharEm } = await import('../../src/core/richtext.ts');
+  const sample = 'Zines, folded by hand.';
+  for (const id of FONT_IDS) {
+    const f = FONTS[id];
+    for (const bold of [false, true]) {
+      const w = await page.evaluate(
+        async ({ css, text }) => {
+          await document.fonts.load(css, text);
+          const ctx = document.createElement('canvas').getContext('2d')!;
+          ctx.font = css;
+          ctx.fontKerning = 'none';
+          return ctx.measureText(text).width;
+        },
+        { css: `${bold ? f.bold : f.regular} 100px "${f.family}"`, text: sample },
+      );
+      const em = [...sample].reduce((s, ch) => s + fontCharEm(id, bold, ch.codePointAt(0)!), 0);
+      expect(Math.abs(w - em * 100), `${id} bold=${bold}`).toBeLessThan(1);
+    }
+  }
+  expect(errors).toEqual([]);
+});

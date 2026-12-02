@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../domain/core/config.dart';
 import '../../../domain/core/layout.dart';
 import '../../../domain/core/model.dart';
+import '../../../domain/core/rich_text.dart' show MarkFlag;
 import '../../../platform/images/photo_import.dart';
 import '../../../platform/render/render.dart' show pageTextLayout, RenderTarget;
 import '../../../routing/routes.dart';
@@ -850,6 +851,104 @@ class _GuardedTextState extends State<_GuardedText> {
         Text('$n / $_limit',
             style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: n >= _limit * 0.9 ? Zm.near : Zm.ink2)),
       ]),
+      const SizedBox(height: 6),
+      ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _text,
+        builder: (context, v, _) => _StyleBar(
+          controller: widget.controller,
+          field: widget.field,
+          selection: v.selection,
+          onRefused: () => _say('That’s all that fits on this page.'),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// Bold / italic / underline for the selection, block alignment and font.
+class _StyleBar extends ConsumerWidget {
+  const _StyleBar({required this.controller, required this.field, required this.selection, required this.onRefused});
+
+  final EditorController controller;
+  final TextField field;
+  final TextSelection selection;
+  final VoidCallback onRefused;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lib = ref.watch(libraryProvider).value;
+    final c = controller;
+    final len = c.textOf(field).length;
+    final a = selection.isValid ? selection.start.clamp(0, len) : len;
+    final b = selection.isValid ? selection.end.clamp(0, len) : len;
+    final usual = field == TextField.backText ? BlockAlign.center : BlockAlign.left;
+    final style = c.page.textStyle;
+    final font = style?.font ?? defaultFont;
+    Widget markBtn(MarkFlag flag, String label, TextStyle look) {
+      final on = c.hasTextMark(field, a, b, flag);
+      return Semantics(
+        button: true,
+        toggled: on,
+        label: flag.name,
+        child: ZmChip(
+          key: Key('style-${field.name}-${flag.name}'),
+          label: label,
+          selected: on,
+          onLight: true,
+          onPressed: () {
+            if (!c.toggleTextMark(field, a, b, flag)) onRefused();
+          },
+        ),
+      );
+    }
+
+    return Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      markBtn(MarkFlag.bold, 'B', const TextStyle(fontWeight: FontWeight.w800)),
+      markBtn(MarkFlag.italic, 'I', const TextStyle(fontStyle: FontStyle.italic)),
+      markBtn(MarkFlag.underline, 'U', const TextStyle(decoration: TextDecoration.underline)),
+      DropdownButton<BlockAlign>(
+        key: Key('align-${field.name}'),
+        value: style?.align ?? usual,
+        isDense: true,
+        items: [
+          for (final (al, label) in const [
+            (BlockAlign.left, 'Left'),
+            (BlockAlign.center, 'Centre'),
+            (BlockAlign.right, 'Right'),
+            (BlockAlign.justify, 'Justify'),
+          ])
+            DropdownMenuItem(value: al, child: Text(label)),
+        ],
+        onChanged: (v) {
+          if (v != null && !c.setTextAlign(v, usual)) onRefused();
+        },
+      ),
+      // Capped and ellipsised so long names ("Playfair Display (Pro)") fit a
+      // narrow panel (landscape phones).
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 200),
+        child: DropdownButton<FontId>(
+        key: Key('font-${field.name}'),
+        value: font,
+        isDense: true,
+        isExpanded: true,
+        items: [
+          for (final f in FontId.values)
+            DropdownMenuItem(
+              value: f,
+              child: Text((lib?.isAllowed(f.feature) ?? false) || f == font ? f.label : '${f.label} (Pro)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontFamily: f.family, fontWeight: f == FontId.display ? FontWeight.w700 : FontWeight.w400)),
+            ),
+        ],
+        onChanged: (v) {
+          if (v == null || v == font) return;
+          if (!allowOrUpgrade(context, ref, v.feature)) return;
+          if (!c.setTextFont(v)) onRefused();
+        },
+      ),
+      ),
     ]);
   }
 }

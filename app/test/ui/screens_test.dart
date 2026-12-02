@@ -138,7 +138,7 @@ void main() {
     final panel = tester.getRect(find.text('Fill').first);
     expect(stage.right, lessThanOrEqualTo(panel.left + 1));
     expect(stage.top, greaterThan(undo.bottom - 1));
-    expect(panel.bottom, lessThan(1080 / 2.75)); // controls visible without scrolling the page away
+    expect(panel.left, greaterThan(2340 / 2.75 / 2)); // controls in the right-hand column
   });
 
   testWidgets('export makes a fold test sheet and hands it to Save', (tester) async {

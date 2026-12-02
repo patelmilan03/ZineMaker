@@ -43,6 +43,14 @@
         "background.spacing": "pro",
         "background.color": "pro",
         "background.opacity": "pro",
+        "text.align": "free",
+        "text.styles": "free",
+        "font.mono": "pro",
+        "font.sans": "free",
+        "font.serif": "free",
+        "font.hand": "pro",
+        "font.display": "pro",
+        "font.condensed": "pro",
         "zines.unlimited": "pro",
         "exports.unlimited": "pro"
       }
@@ -845,6 +853,214 @@
       "fn": "isProFeature",
       "input": {
         "featureKey": "background.opacity"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed text.align pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "text.align",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed text.align pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "text.align",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature text.align",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "text.align"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed text.styles pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "text.styles",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed text.styles pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "text.styles",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature text.styles",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "text.styles"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed font.mono pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "font.mono",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed font.mono pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "font.mono",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature font.mono",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "font.mono"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed font.sans pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "font.sans",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed font.sans pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "font.sans",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature font.sans",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "font.sans"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed font.serif pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "font.serif",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed font.serif pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "font.serif",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature font.serif",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "font.serif"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed font.hand pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "font.hand",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed font.hand pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "font.hand",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature font.hand",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "font.hand"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed font.display pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "font.display",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed font.display pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "font.display",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature font.display",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "font.display"
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed font.condensed pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "font.condensed",
+        "proUnlocked": false
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed font.condensed pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "font.condensed",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature font.condensed",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "font.condensed"
       },
       "expected": true
     },

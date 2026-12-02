@@ -9,6 +9,7 @@ import * as I from '../src/core/imposition.ts';
 import * as L from '../src/core/layout.ts';
 import type { Box, PageRole, PhotoTransform } from '../src/core/layout.ts';
 import * as T from '../src/core/textfit.ts';
+import * as R from '../src/core/richtext.ts';
 import * as M from '../src/core/model.ts';
 import type { Zine } from '../src/core/model.ts';
 import * as TP from '../src/core/template.ts';
@@ -278,6 +279,93 @@ function textfitCases(): FixtureCase[] {
   return cases;
 }
 
+// ---------------------------------------------------------------- rich text
+// measure input: { font, baseBold, marks } -> R.styledCharEm(font, baseBold, marks).
+function richtextCases(): FixtureCase[] {
+  const cases: FixtureCase[] = [];
+  const sample = 'Aa Ww iI .,!? 0123 \u00e9\u00df\u0141\u20ac\u2014\u201c\u2026 \u65e5\u{1F600}';
+  for (const font of C.FONT_IDS) {
+    for (const bold of [false, true]) {
+      const cps = [...sample].map((ch) => ch.codePointAt(0)!);
+      cases.push({ name: `fontCharEm ${font} ${bold ? 'bold' : 'regular'}`, fn: 'fontCharEmList', input: { font, bold, codePoints: cps }, expected: cps.map((cp) => R.fontCharEm(font, bold, cp)) });
+    }
+  }
+  const marks: R.Mark[] = [
+    { start: 0, end: 7, bold: true },
+    { start: 12, end: 30, italic: true, underline: true },
+    { start: 40, end: 60, bold: true, underline: true },
+  ];
+  const texts = ['aaa bbb ccc', 'two  spaces   here', 'line one\nline two\n\nafter blank', 'windows\r\nline endings', 'supercalifragilisticexpialidocious word', 'x \u{1F600}\u{1F600}\u{1F600}', LOREM];
+  for (const font of C.FONT_IDS) {
+    for (const [mk, m] of [['plain', []], ['marked', marks]] as const) {
+      const measure = { font, baseBold: false, marks: m };
+      const em = R.styledCharEm(font, false, m);
+      for (const text of texts) {
+        for (const maxEm of [4.5, 12, 30]) {
+          cases.push({ name: `wrapRich ${font} ${mk} ${JSON.stringify(text.slice(0, 16))} @${maxEm}`, fn: 'wrapRich', input: { text, maxEm, measure }, expected: T.wrapRich(text, maxEm, em) });
+        }
+      }
+    }
+  }
+  const s = pageSizes()[0]!;
+  const W = s.widthMm;
+  const boxes = L.pageBoxes('text', W, s.heightMm);
+  const r = L.fullTextRangePt(W);
+  const body = `${LOREM}\n\n${LOREM}`;
+  for (const font of C.FONT_IDS) {
+    const measure = { font, baseBold: false, marks };
+    const em = R.styledCharEm(font, false, marks);
+    cases.push({ name: `fitRichText full ${font} ${s.label}`, fn: 'fitRichText', input: { text: body, box: boxes.full!, minPt: r.min, maxPt: r.max, lineHeight: C.TYPE.lineHeight, measure, maxLines: null }, expected: T.fitRichText(body, boxes.full!, r.min, r.max, C.TYPE.lineHeight, em) });
+    const caption = LOREM.slice(0, C.TEXT_LIMITS.caption);
+    const lay = T.layoutRichAt(caption, boxes.caption!, L.captionSizePt(W), C.TYPE.lineHeight, em);
+    cases.push({ name: `layoutRichAt caption ${font} ${s.label}`, fn: 'layoutRichAt', input: { text: caption, box: boxes.caption!, sizePt: L.captionSizePt(W), lineHeight: C.TYPE.lineHeight, measure }, expected: lay });
+    for (const align of C.BLOCK_ALIGNS) {
+      const line = lay.rich[0]!;
+      const o = { align, x: boxes.caption!.x, w: boxes.caption!.w, sizeMm: lay.sizeMm, baseBold: false };
+      cases.push({ name: `lineRuns ${font} ${align}`, fn: 'lineRuns', input: { text: caption, line, ...o, measure }, expected: T.lineRuns(caption, line, { ...o, charEm: em, marks }) });
+    }
+  }
+  // Courier Prime with no marks must give exactly wrapText's lines.
+  for (const text of texts) {
+    for (const maxEm of [4.5, 12, 30]) {
+      cases.push({ name: `wrapRich equals wrapText ${JSON.stringify(text.slice(0, 16))} @${maxEm}`, fn: 'wrapRichLines', input: { text, maxEm, measure: { font: 'mono', baseBold: false, marks: [] } }, expected: T.wrapText(text, maxEm, T.courierMeasureEm) });
+    }
+  }
+  const t = 'Hello brave new world';
+  for (const [name, start, end, flag, m] of [
+    ['caret in word', 7, 7, 'bold', []],
+    ['selection', 2, 13, 'italic', []],
+    ['toggle off', 6, 11, 'bold', [{ start: 6, end: 11, bold: true }]],
+    ['partly on turns on', 0, 11, 'bold', [{ start: 6, end: 11, bold: true }]],
+    ['caret on space', 5, 5, 'underline', []],
+    ['merge flags', 0, 5, 'underline', [{ start: 0, end: 11, bold: true }]],
+  ] as const) {
+    cases.push({ name: `toggleMark ${name}`, fn: 'toggleMark', input: { text: t, marks: m, start, end, flag }, expected: R.toggleMark(t, m as unknown as R.Mark[], start, end, flag) });
+  }
+  const base: R.Mark[] = [{ start: 6, end: 11, bold: true }, { start: 16, end: 21, italic: true }];
+  for (const [name, after] of [
+    ['typing inside', 'Hello braaave new world'],
+    ['typing after mark', 'Hello brave! new world'],
+    ['delete marked', 'Hello new world'],
+    ['replace all', 'Bye'],
+    ['prepend', '>> Hello brave new world'],
+    ['unchanged', t],
+  ] as const) {
+    cases.push({ name: `rebaseMarks ${name}`, fn: 'rebaseMarks', input: { before: t, after, marks: base }, expected: R.rebaseMarks(t, after, base) });
+  }
+  const messy: R.Mark[] = [{ start: 4, end: 99, bold: true }, { start: 0, end: 5, italic: true }, { start: 2, end: 2, underline: true }];
+  cases.push({ name: 'normalizeMarks overlap and clip', fn: 'normalizeMarks', input: { text: 'abcdef', marks: messy }, expected: R.normalizeMarks('abcdef', messy) });
+  for (const [name, st] of [
+    ['empty', {}],
+    ['default font dropped', { font: 'mono' }],
+    ['empty marks dropped', { align: 'right', marks: { body: [], title: [{ start: 0, end: 1, bold: true }] } }],
+    ['font kept', { font: 'serif', align: 'justify' }],
+  ] as const) {
+    cases.push({ name: `cleanTextStyle ${name}`, fn: 'cleanTextStyle', input: { style: st }, expected: R.cleanTextStyle(st as unknown as R.TextStyle) ?? null });
+  }
+  return cases;
+}
+
 // ---------------------------------------------------------------- model
 const NOW = 1764201600000; // 2025-11-27T00:00:00Z, fixed so fixtures are byte-identical
 const fixedDeps = (id: string) => ({ now: () => NOW, newId: () => id });
@@ -416,6 +504,15 @@ function foldCases(): FixtureCase[] {
 // ---------------------------------------------------------------- template (M8)
 const tDeps = (id: string) => ({ now: () => NOW, newId: () => id });
 
+/** A filled zine with alignment, fonts and bold/italic/underline marks. */
+function styledZine(): Zine {
+  const z = filledZine();
+  z.pages[0]!.textStyle = { font: 'display', marks: { title: [{ start: 0, end: 3, italic: true }] } };
+  z.pages[2]!.textStyle = { align: 'justify', font: 'serif', marks: { caption: [{ start: 4, end: 9, bold: true, underline: true }] } };
+  z.pages[z.pages.length - 1]!.textStyle = { align: 'right' };
+  return z;
+}
+
 function templateSources(): { label: string; zine: Zine; opts: TP.TemplateOptions; id: string }[] {
   const mini = M.createZine({ format: 'mini', pageCount: 8, paper: 'a5', name: 'Tiny', background: 'dots' }, fixedDeps('zmini'));
   mini.pages[3]!.photo = { ...M.newPhoto('img-x'), mode: 'fit' };
@@ -425,6 +522,8 @@ function templateSources(): { label: string; zine: Zine; opts: TP.TemplateOption
     { label: 'filled booklet, keep my text, named', zine: filledZine(), opts: { keepText: true, name: 'Summer look' }, id: 't_fixture02' },
     { label: 'mini with a Fit slot, blank name', zine: mini, opts: { name: '   ' }, id: 't_fixture03' },
     { label: 'zine saved before backgrounds', zine: old, opts: {}, id: 't_fixture04' },
+    { label: 'styled text, keep my text', zine: styledZine(), opts: { keepText: true }, id: 't_fixture05' },
+    { label: 'styled text, text removed', zine: styledZine(), opts: {}, id: 't_fixture06' },
   ];
 }
 
@@ -440,8 +539,8 @@ function templateCases(): FixtureCase[] {
 
 /** Whole template documents every validator (web, Dart, backend) must accept or reject. */
 function templateDocs(): FixtureFile[] {
-  const [a, b, c] = templateSources().map((s) => TP.templateFromZine(s.zine, s.opts, tDeps(s.id)));
-  const valid: Record<string, Template> = { 'booklet-no-text': a!, 'booklet-keep-text': b!, 'mini-fit-slot': c! };
+  const [a, b, c, , e, f] = templateSources().map((s) => TP.templateFromZine(s.zine, s.opts, tDeps(s.id)));
+  const valid: Record<string, Template> = { 'booklet-no-text': a!, 'booklet-keep-text': b!, 'mini-fit-slot': c!, 'styled-keep-text': e!, 'styled-no-text': f! };
   const bad = (f: (t: any) => void) => { const t = JSON.parse(JSON.stringify(a)); f(t); return t; };
   const invalid: Record<string, Template> = {
     'wrong-kind': bad((t) => { t.kind = 'zinemaker.zine'; }),
@@ -457,6 +556,9 @@ function templateDocs(): FixtureFile[] {
     'page-count-mismatch': bad((t) => { t.zine.pageCount = 16; }),
     'text-without-keep-text': bad((t) => { t.zine.pages[2].caption = 'The first morning.'; }),
     'missing-page-field': bad((t) => { delete t.zine.pages[1].textMode; }),
+    'unknown-font': bad((t) => { t.zine.pages[2].textStyle = { font: 'comic-sans' }; }),
+    'marks-without-keep-text': bad((t) => { t.zine.pages[2].textStyle = { marks: { caption: [{ start: 0, end: 2, bold: true }] } }; }),
+    'mark-without-style': bad((t) => { t.keepText = true; t.zine.pages[2].textStyle = { marks: { caption: [{ start: 0, end: 2 }] } }; }),
   };
   return [
     ...Object.entries(valid).map(([n, t]) => ({ path: `templates/valid/${n}.json`, content: serialize(t) })),
@@ -472,6 +574,7 @@ export function buildFixtures(): FixtureFile[] {
     file('layout.json', 'layout', 'Safe margins, page boxes per role and page size, font sizes.', layoutCases()),
     file('photo.json', 'layout', 'resolvePhoto over modes, turns, angles, zooms, pans and image shapes; dpiStatus.', photoCases()),
     file('textfit.json', 'textfit', 'Courier Prime measure, wrapText, layoutAt and fitText on real page boxes. measure "courierPrime" = courierMeasureEm.', textfitCases()),
+    file('richtext.json', 'richtext', 'Font advance tables, rich wrapping/fitting per font with bold marks, line runs per alignment, mark editing. measure = styledCharEm(font, baseBold, marks).', richtextCases()),
     file('model.json', 'model', 'createZine, roles, swap, duplicate, filled count, format changes, backgrounds, labels. Clock and ids are fixed.', modelCases()),
     file('template.json', 'template', 'templateFromZine and zineFromTemplate (M8). Clock and ids are fixed.', templateCases()),
     ...templateDocs(),

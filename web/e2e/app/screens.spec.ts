@@ -47,6 +47,10 @@ const steps: Step[] = [
       await settle(page, 700);
       await page.locator('.zine3d.is-center .z-edit').click();
       await expect(page.locator('.save-status')).toHaveText('Saved');
+      // Ours adds a bold/italic/underline, alignment and font bar under each
+      // text field (rich text); the demo has none, so it is hidden here and
+      // checked in editor.spec.ts instead.
+      await page.addStyleTag({ content: '.style-bar { display: none !important; }' });
       await settle(page, 1200);
     },
     // Ours adds undo/redo buttons to the header (D16b), which also narrows the title on phones.

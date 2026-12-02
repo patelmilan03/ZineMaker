@@ -9,6 +9,7 @@ import 'package:zinemaker/data/repositories/zine_repository.dart';
 import 'package:zinemaker/domain/core/config.dart';
 import 'package:zinemaker/domain/core/layout.dart';
 import 'package:zinemaker/domain/core/model.dart';
+import 'package:zinemaker/domain/core/rich_text.dart';
 import 'package:zinemaker/platform/images/images.dart';
 import 'package:zinemaker/ui/editor/view_models/editor_controller.dart';
 
@@ -58,6 +59,32 @@ void main() {
       );
 
   group('text', () {
+    test('bold, alignment and font are stored and carried while typing', () {
+      final c = make()..select(3);
+      c.setText(TextField.caption, 'Hello world');
+      expect(c.zine.pages[2].textStyle, isNull); // plain text stores nothing new
+      expect(c.toggleTextMark(TextField.caption, 2, 2, MarkFlag.bold), isTrue);
+      expect(c.zine.pages[2].textStyle!.marksFor(TextPart.caption), [const Mark(0, 5, bold: true)]);
+      expect(c.hasTextMark(TextField.caption, 0, 5, MarkFlag.bold), isTrue);
+      c.setText(TextField.caption, 'Hellooo world');
+      expect(c.zine.pages[2].textStyle!.marksFor(TextPart.caption), [const Mark(0, 7, bold: true)]);
+      expect(c.setTextAlign(BlockAlign.justify, BlockAlign.left), isTrue);
+      expect(c.setTextFont(FontId.serif), isTrue);
+      expect(c.zine.pages[2].toJson()['textStyle'], {
+        'align': 'justify',
+        'font': 'serif',
+        'marks': {
+          'caption': [
+            {'start': 0, 'end': 7, 'bold': true},
+          ],
+        },
+      });
+      c.toggleTextMark(TextField.caption, 0, 7, MarkFlag.bold);
+      c.setTextAlign(BlockAlign.left, BlockAlign.left);
+      c.setTextFont(FontId.mono);
+      expect(c.zine.pages[2].textStyle, isNull);
+    });
+
     test('typing a caption is one undo step', () {
       final c = make()..select(3); // text page in photo-left layout
       expect(pageRole(c.zine, 3), PageRole.text);

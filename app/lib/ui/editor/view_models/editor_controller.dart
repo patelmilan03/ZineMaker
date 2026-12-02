@@ -15,6 +15,7 @@ import '../../../domain/core/model.dart';
 import '../../../domain/core/model.dart' as core show swapLayout, changeFormat;
 import '../../../domain/editing/history.dart';
 import '../../../domain/editing/text_rules.dart';
+import '../../../domain/core/rich_text.dart';
 import '../../../platform/render/render.dart' show pageTextLayout;
 
 enum TextField { title, caption, body, backText }
@@ -127,11 +128,13 @@ class EditorController extends ChangeNotifier {
     var text = filtered.text;
     if (text.runes.length > _limit(field)) text = String.fromCharCodes(text.runes.take(_limit(field)));
     final old = page;
+    final style = withMarks(old.textStyle, partOf(field), rebaseMarks(textOf(field), text, old.textStyle?.marksFor(partOf(field))));
+    final restyled = style == null ? old.copyWith(clearTextStyle: true) : old.copyWith(textStyle: style);
     final next = switch (field) {
-      TextField.title => old.copyWith(title: text),
-      TextField.caption => old.copyWith(caption: text),
-      TextField.body => old.copyWith(body: text),
-      TextField.backText => old.copyWith(backText: text),
+      TextField.title => restyled.copyWith(title: text),
+      TextField.caption => restyled.copyWith(caption: text),
+      TextField.body => restyled.copyWith(body: text),
+      TextField.backText => restyled.copyWith(backText: text),
     };
     var z = _withPage(zine, _selected, next);
     final t = pageTextLayout(z, _selected);
@@ -142,6 +145,45 @@ class EditorController extends ChangeNotifier {
     }
     if (text != textOf(field)) _commit(z, coalesceKey: 'p$_selected.${field.name}');
     return filtered.removed ? TextEditResult.charsRemoved : TextEditResult.accepted;
+  }
+
+  static TextPart partOf(TextField field) => switch (field) {
+        TextField.title => TextPart.title,
+        TextField.caption => TextPart.caption,
+        TextField.body => TextPart.body,
+        TextField.backText => TextPart.backText,
+      };
+
+  /// Applies a text block style if the text still fits; false when it doesn't.
+  bool _setStyle(TextBlockStyle? style) {
+    final clean = cleanTextStyle(style);
+    final next = clean == null ? page.copyWith(clearTextStyle: true) : page.copyWith(textStyle: clean);
+    final z = _withPage(zine, _selected, next);
+    final t = pageTextLayout(z, _selected);
+    if (t != null && !t.fits) return false;
+    _commit(z);
+    return true;
+  }
+
+  /// Bold / italic / underline on for the selection (or the caret's word), or off.
+  bool toggleTextMark(TextField field, int start, int end, MarkFlag flag) {
+    final part = partOf(field);
+    final marks = toggleMark(textOf(field), page.textStyle?.marksFor(part), start, end, flag);
+    return _setStyle(withMarks(page.textStyle, part, marks));
+  }
+
+  bool hasTextMark(TextField field, int start, int end, MarkFlag flag) =>
+      hasMark(textOf(field), page.textStyle?.marksFor(partOf(field)), start, end, flag);
+
+  /// Alignment for the page's text block; [usual] (the block's default) is stored as nothing.
+  bool setTextAlign(BlockAlign align, BlockAlign usual) {
+    final s = page.textStyle;
+    return _setStyle(TextBlockStyle(align: align == usual ? null : align, font: s?.font, marks: s?.marks ?? const {}));
+  }
+
+  bool setTextFont(FontId font) {
+    final s = page.textStyle;
+    return _setStyle(TextBlockStyle(align: s?.align, font: font, marks: s?.marks ?? const {}));
   }
 
   void setTextMode(TextMode mode) {
