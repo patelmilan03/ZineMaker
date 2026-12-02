@@ -32,7 +32,7 @@ export default defineConfig({
     { name: 'app-phone', testMatch: 'app/**/*.spec.ts', use: { ...devices['Pixel 7'], acceptDownloads: true } },
     {
       name: 'app-prod',
-      testMatch: 'app/flows.spec.ts',
+      testMatch: ['app/flows.spec.ts', 'app/signin.spec.ts'],
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${PROD_PORT}`, acceptDownloads: true },
     },
   ],

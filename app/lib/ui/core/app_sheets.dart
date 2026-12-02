@@ -12,6 +12,7 @@ import '../../domain/core/model.dart';
 import '../../domain/core/pro_key.dart';
 import '../../domain/core/model.dart' as core show changeFormat;
 import '../../routing/routes.dart';
+import '../account/widgets/account_sheets.dart';
 import '../fold/diagrams.dart';
 import 'app_providers.dart';
 import 'theme.dart';
@@ -108,6 +109,10 @@ void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId
           },
         ),
         if (pro) const _ProKeyRow(),
+        AccountRow(onTap: () {
+          Navigator.pop(ctx);
+          openAccount(context, ref);
+        }),
         ListItem(
           icon: 'copy',
           title: 'Add the sample zines again',

@@ -74,6 +74,13 @@ export async function loadProStatus(): Promise<ProStatus> {
   return checkPass(token, await deviceId());
 }
 
+/** This device's friend-key pass, to link to an account; null without one. */
+export async function devicePass(): Promise<string | null> {
+  const token = await store.getMeta<string | null>(PASS_META, null);
+  const status = await checkPass(token, await deviceId());
+  return status.pro && status.claims?.src === 'key' ? token : null;
+}
+
 /** Keeps a pass only if it checks out for this device. */
 export async function savePass(token: string): Promise<ProStatus> {
   const status = await checkPass(token, await deviceId());

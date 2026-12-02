@@ -55,6 +55,19 @@ export const FREE_EXPORTS_PER_MONTH = 5;
  */
 export const PRO_PASS_KEYS: Readonly<Record<string, string>> = {k1:'6NBntikswl8HgkzohZlvEXvo6UrXdZuUA2sEbLg-lK0'};
 
+/**
+ * Public keys that may sign an account Pro pass (the `entitlement` Edge
+ * Function). Kept apart from the friend keys so neither kind of pass can be
+ * used as the other.
+ */
+export const ACCOUNT_PASS_KEYS: Readonly<Record<string, string>> = { a1: 'NVAh1voNbvI6HQYIbRNfeNs8A3VnRU6O1f5p84KYjHs' };
+
+/** Supabase project for Pro sign-in. Both values are public by design. */
+export const SUPABASE = {
+  url: 'https://aajchmdnyeemjgdmjdjf.supabase.co',
+  publishableKey: 'sb_publishable_X677EXiOp1vO0EW8HdHbbg_yuuPQxZT',
+} as const;
+
 export function isAllowed(featureKey: string, proUnlocked: boolean): boolean {
   const tier = TIERS[featureKey];
   if (tier === undefined) return false; // unknown features stay locked

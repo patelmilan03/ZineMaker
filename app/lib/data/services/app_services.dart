@@ -8,6 +8,7 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../platform/auth/supabase_gateway.dart';
 import '../../platform/images/images.dart';
 import '../../platform/images/photo_import.dart';
 import '../../platform/images/preview_cache.dart';
@@ -16,6 +17,7 @@ import '../../platform/pdf/pdf_builder.dart';
 import '../db/app_database.dart';
 import '../repositories/image_files.dart';
 import '../repositories/zine_repository.dart';
+import 'account_service.dart';
 import 'pdf_saver.dart';
 import 'pro_service.dart';
 
@@ -27,7 +29,9 @@ class AppServices {
     required this.saver,
     required this.encoder,
     ProService? pro,
+    AccountService? account,
   })  : pro = pro ?? ProService(repo),
+        account = account ?? AccountService(repo, pro ?? ProService(repo), gateway: openSupabaseGateway),
         previews = PreviewCache((id) async {
           final info = await repo.images.infoOf(id);
           final bytes = info == null ? null : await repo.images.previewBytes(id);
@@ -42,6 +46,7 @@ class AppServices {
   final JpegEncoder encoder;
   final PreviewCache previews;
   final ProService pro;
+  final AccountService account;
 
   FileImageStore get images => repo.images;
 
