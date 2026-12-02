@@ -8,6 +8,7 @@ import 'package:zinemaker/domain/core/config.dart';
 import 'package:zinemaker/domain/core/imposition.dart';
 import 'package:zinemaker/domain/core/layout.dart';
 import 'package:zinemaker/domain/core/model.dart';
+import 'package:zinemaker/domain/core/rich_text.dart';
 import 'package:zinemaker/platform/images/images.dart';
 import 'package:zinemaker/platform/render/render.dart';
 
@@ -51,6 +52,48 @@ void main() {
       final p = b.build()..layout(const ui.ParagraphConstraints(width: double.infinity));
       expect(p.maxIntrinsicWidth, closeTo(sample.runes.length * 100 * typeSettings.advanceEm, 0.01), reason: 'bold: $bold');
     }
+  });
+
+  test('each bundled font draws glyphs as wide as its advance table says', () {
+    const sample = 'Zines, folded by hand.';
+    for (final f in FontId.values) {
+      for (final bold in [false, true]) {
+        final b = ui.ParagraphBuilder(ui.ParagraphStyle(textDirection: ui.TextDirection.ltr))
+          ..pushStyle(ui.TextStyle(
+            fontFamily: f.family,
+            fontSize: 100,
+            fontWeight: (bold ? f.bold : f.regular) == 900 ? ui.FontWeight.w900 : ((bold ? f.bold : f.regular) == 700 ? ui.FontWeight.w700 : ui.FontWeight.w400),
+            fontFeatures: const [ui.FontFeature.disable('kern'), ui.FontFeature.disable('liga'), ui.FontFeature.disable('calt')],
+          ))
+          ..addText(sample);
+        final p = b.build()..layout(const ui.ParagraphConstraints(width: double.infinity));
+        final em = sample.runes.fold(0.0, (w, cp) => w + fontCharEm(f, bold, cp));
+        expect(p.maxIntrinsicWidth, closeTo(em * 100, 0.5), reason: '${f.key} bold: $bold');
+      }
+    }
+  });
+
+  test('right-aligned styled caption puts its ink at the right edge', () async {
+    final page = zine.pages[2];
+    final styled = page.copyWith(
+      caption: 'Short line',
+      textStyle: const TextBlockStyle(align: BlockAlign.right, font: FontId.serif, marks: {
+        TextPart.caption: [Mark(0, 5, bold: true, italic: true, underline: true)],
+      }),
+    );
+    final z = zine.copyWith(pages: [...zine.pages]..[2] = styled);
+    final size = zinePageSize(z);
+    final r = await renderPageToImage(z, 3, size.widthMm * k, target: RenderTarget.print);
+    final p = await _pixels(r.image);
+    final t = r.info.text!;
+    expect(t.plain, isFalse);
+    final b = t.box;
+    final midX = ((b.x + b.w / 2) * k).round();
+    final left = _ink(p, (b.x * k).floor(), (b.y * k).floor(), midX, ((b.y + b.h) * k).ceil());
+    final right = _ink(p, midX, (b.y * k).floor(), ((b.x + b.w) * k).ceil(), ((b.y + b.h) * k).ceil());
+    expect(left, 0);
+    expect(right, greaterThan(100));
+    r.image.dispose();
   });
 
   test('pages render at the page size in pixels', () async {

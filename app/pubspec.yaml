@@ -98,6 +98,34 @@ flutter:
         - asset: assets/fonts/CourierPrime-Regular.ttf
         - asset: assets/fonts/CourierPrime-Bold.ttf
           weight: 700
+    # Text-block fonts: @fontsource 5.3.0 files merged to TTF by
+    # tool/make_text_fonts.py. OFL-1.1, see assets/fonts/OFL-*.txt.
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+    - family: Lora
+      fonts:
+        - asset: assets/fonts/Lora-Regular.ttf
+        - asset: assets/fonts/Lora-Bold.ttf
+          weight: 700
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/Caveat-Regular.ttf
+        - asset: assets/fonts/Caveat-Bold.ttf
+          weight: 700
+    - family: Playfair Display
+      fonts:
+        - asset: assets/fonts/PlayfairDisplay-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/PlayfairDisplay-Black.ttf
+          weight: 900
+    - family: Oswald
+      fonts:
+        - asset: assets/fonts/Oswald-Regular.ttf
+        - asset: assets/fonts/Oswald-Bold.ttf
+          weight: 700
 
   # Fold tutorial bundle for the WebView (D4c), built by
   # tool/tutorial_bundle/build.mjs. See docs/fold-tutorial-bundle.md.

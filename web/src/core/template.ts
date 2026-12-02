@@ -5,6 +5,7 @@
 // express live in templateProblems() below. Pure, ported line for line to Dart.
 
 import { BACKGROUND, type BackgroundSettings, type FormatKey, type PaperKey } from './config.ts';
+import { cleanTextStyle, type TextStyle } from './richtext.ts';
 import { uid, zineBackground, type BackMode, type ModelDeps, type Page, type PageBackground, type TextMode, type Zine, type ZineLayout } from './model.ts';
 
 export const TEMPLATE_KIND = 'zinemaker.template';
@@ -20,6 +21,7 @@ export interface TemplatePage {
   backMode: BackMode;
   backText: string;
   background: PageBackground;
+  textStyle?: TextStyle; // alignment and font always; bold/italic/underline only with keepText
 }
 
 export interface Template {
@@ -43,6 +45,8 @@ export interface TemplateOptions {
   name?: string;
 }
 
+const styleField = (s: TextStyle | undefined): { textStyle?: TextStyle } => (s ? { textStyle: s } : {});
+
 const nowOf = (deps: ModelDeps) => (deps.now ?? Date.now)();
 
 function templateName(zine: Zine, name: string | undefined): string {
@@ -61,6 +65,7 @@ export function templateFromZine(zine: Zine, { keepText = false, name }: Templat
       backMode: p.backMode,
       backText: keepText ? p.backText : '',
       background: p.background ?? 'inherit',
+      ...styleField(cleanTextStyle(keepText ? p.textStyle : { align: p.textStyle?.align, font: p.textStyle?.font })),
     }),
   );
   return {
@@ -97,6 +102,7 @@ export function zineFromTemplate(t: Template, deps: ModelDeps = {}): Zine {
       backMode: p.backMode,
       backText: p.backText,
       background: p.background,
+      ...styleField(cleanTextStyle(p.textStyle)),
     }),
   );
   const title = pages[0]?.title.trim() ?? '';
@@ -129,6 +135,7 @@ export function templateProblems(t: Template): string[] {
       for (const k of ['title', 'caption', 'body', 'backText'] as const) {
         if (p[k] !== '') problems.push(`zine.pages[${i}].${k} must be empty when keepText is false`);
       }
+      if (p.textStyle?.marks) problems.push(`zine.pages[${i}].textStyle.marks must be missing when keepText is false`);
     });
   }
   return problems;

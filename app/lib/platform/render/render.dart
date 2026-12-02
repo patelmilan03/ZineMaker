@@ -10,11 +10,13 @@
 // paragraph top on y, 'middle' centres it, 'bottom' puts its bottom on y.
 
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import '../../domain/core/config.dart';
 import '../../domain/core/layout.dart';
 import '../../domain/core/model.dart';
+import '../../domain/core/rich_text.dart';
 import '../../domain/core/textfit.dart';
 
 enum RenderTarget { screen, thumb, print }
@@ -33,13 +35,29 @@ enum TextAlign { left, center }
 enum TextVAlign { top, middle, bottom }
 
 class PageTextLayout {
-  const PageTextLayout(this.layout, {required this.box, required this.bold, required this.align, required this.valign});
+  const PageTextLayout(
+    this.layout, {
+    required this.box,
+    required this.bold,
+    required this.align,
+    required this.valign,
+    required this.text,
+    required this.font,
+    required this.marks,
+    required this.plain,
+  });
 
-  final TextLayout layout;
+  final RichTextLayout layout;
   final Box box;
-  final bool bold;
-  final TextAlign align;
+  final bool bold; // the block's base weight (cover titles are bold)
+  final BlockAlign align;
   final TextVAlign valign;
+  final String text; // the block's text (marks index into it)
+  final FontId font;
+  final List<Mark> marks;
+
+  /// Courier Prime, no marks, usual alignment: drawn line by line as before.
+  final bool plain;
 
   List<String> get lines => layout.lines;
   double get sizeMm => layout.sizeMm;
@@ -65,11 +83,29 @@ ui.Color hexColor(String hex, [double opacity = 1]) {
   return ui.Color.fromARGB((opacity * 255).round().clamp(0, 255), (v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff);
 }
 
-// Courier Prime: same advance for regular and bold (D11e).
-const _measureRegular = courierMeasureEm;
-const _measureBold = courierMeasureEm;
-
 // ---------------------------------------------------------------- text layout
+
+class _Block {
+  const _Block(this.text, this.part, this.box, this.bold, this.align, this.valign);
+  final String text;
+  final TextPart part;
+  final Box box;
+  final bool bold;
+  final BlockAlign align;
+  final TextVAlign valign;
+}
+
+List<Mark> _marks(_Block b, Page page) => normalizeMarks(b.text, page.textStyle?.marksFor(b.part));
+
+CharEm _measure(_Block b, Page page) => styledCharEm(fontOf(page.textStyle), b.bold, _marks(b, page));
+
+PageTextLayout _finish(_Block b, Page page, RichTextLayout t) {
+  final font = fontOf(page.textStyle);
+  final marks = _marks(b, page);
+  final align = page.textStyle?.align ?? b.align;
+  final plain = font == defaultFont && marks.isEmpty && align == b.align;
+  return PageTextLayout(t, box: b.box, bold: b.bold, align: align, valign: b.valign, text: b.text, font: font, marks: marks, plain: plain);
+}
 
 /// Text layout for a page, in mm. Used both to draw and by the editor to
 /// decide whether more typing still fits. [page] overrides the stored page.
@@ -83,24 +119,24 @@ PageTextLayout? pageTextLayout(Zine zine, int pageNumber, [Page? page]) {
   switch (role) {
     case PageRole.cover:
       if (page.title.isEmpty) return null;
+      final b = _Block(page.title, TextPart.title, boxes.title!, true, BlockAlign.left, TextVAlign.middle);
       final r = titleRangePt(W);
-      final t = fitText(page.title, boxes.title!, r.min, r.max, 1.12, _measureBold, maxLines: typeSettings.title.maxLines);
-      return PageTextLayout(t, box: boxes.title!, bold: true, align: TextAlign.left, valign: TextVAlign.middle);
+      return _finish(b, page, fitRichText(b.text, b.box, r.min, r.max, 1.12, _measure(b, page), maxLines: typeSettings.title.maxLines));
     case PageRole.text:
       if (page.textMode == TextMode.caption && page.caption.isNotEmpty) {
-        final t = layoutAt(page.caption, boxes.caption!, captionSizePt(W), lh, _measureRegular);
-        return PageTextLayout(t, box: boxes.caption!, bold: false, align: TextAlign.left, valign: TextVAlign.bottom);
+        final b = _Block(page.caption, TextPart.caption, boxes.caption!, false, BlockAlign.left, TextVAlign.bottom);
+        return _finish(b, page, layoutRichAt(b.text, b.box, captionSizePt(W), lh, _measure(b, page)));
       }
       if (page.textMode == TextMode.full && page.body.isNotEmpty) {
+        final b = _Block(page.body, TextPart.body, boxes.full!, false, BlockAlign.left, TextVAlign.top);
         final r = fullTextRangePt(W, page.textSize);
-        final t = fitText(page.body, boxes.full!, r.min, r.max, lh, _measureRegular);
-        return PageTextLayout(t, box: boxes.full!, bold: false, align: TextAlign.left, valign: TextVAlign.top);
+        return _finish(b, page, fitRichText(b.text, b.box, r.min, r.max, lh, _measure(b, page)));
       }
       return null;
     case PageRole.back:
       if (page.backMode != BackMode.text || page.backText.isEmpty) return null;
-      final t = layoutAt(page.backText, boxes.back!, backSizePt(W), lh, _measureRegular);
-      return PageTextLayout(t, box: boxes.back!, bold: false, align: TextAlign.center, valign: TextVAlign.middle);
+      final b = _Block(page.backText, TextPart.backText, boxes.back!, false, BlockAlign.center, TextVAlign.middle);
+      return _finish(b, page, layoutRichAt(b.text, b.box, backSizePt(W), lh, _measure(b, page)));
     case PageRole.photo:
       return null;
   }
@@ -148,6 +184,32 @@ void _fillText(
   p.dispose();
 }
 
+ui.FontWeight _weight(int w) => switch (w) {
+      900 => ui.FontWeight.w900,
+      700 => ui.FontWeight.w700,
+      _ => ui.FontWeight.w400,
+    };
+
+/// Draws one run at a left x and alphabetic baseline y, glyph advances only
+/// (no kerning or ligatures), so it covers exactly the measured width.
+void _fillRun(ui.Canvas canvas, String text, double x, double y,
+    {required double sizePx, required FontId font, required bool bold, required ui.Color color}) {
+  if (text.trim().isEmpty || sizePx <= 0) return;
+  final builder = ui.ParagraphBuilder(ui.ParagraphStyle(textDirection: ui.TextDirection.ltr, maxLines: 1))
+    ..pushStyle(ui.TextStyle(
+      color: color,
+      fontFamily: font.family,
+      fontFamilyFallback: _fallbackFamilies,
+      fontSize: sizePx,
+      fontWeight: _weight(bold ? font.bold : font.regular),
+      fontFeatures: const [ui.FontFeature.disable('kern'), ui.FontFeature.disable('liga'), ui.FontFeature.disable('calt')],
+    ))
+    ..addText(text);
+  final p = builder.build()..layout(const ui.ParagraphConstraints(width: double.infinity));
+  canvas.drawParagraph(p, ui.Offset(x, y - p.alphabeticBaseline));
+  p.dispose();
+}
+
 void _drawTextLayout(ui.Canvas canvas, PageTextLayout t, double k, ui.Color color) {
   final box = t.box;
   var top = box.y;
@@ -155,10 +217,40 @@ void _drawTextLayout(ui.Canvas canvas, PageTextLayout t, double k, ui.Color colo
   if (t.valign == TextVAlign.middle) top = box.y + (box.h - t.heightMm) / 2;
   canvas.save();
   canvas.clipRect(ui.Rect.fromLTWH(box.x * k, (box.y - t.sizeMm) * k, box.w * k, (box.h + 2 * t.sizeMm) * k));
-  final x = t.align == TextAlign.center ? box.x + box.w / 2 : box.x;
-  for (var i = 0; i < t.lines.length; i++) {
+  if (t.plain) {
+    // Unstyled Courier Prime: exactly the original drawing.
+    final center = t.align == BlockAlign.center;
+    final x = center ? box.x + box.w / 2 : box.x;
+    for (var i = 0; i < t.lines.length; i++) {
+      final baseline = top + i * t.lineMm + t.lineMm / 2 + t.sizeMm * 0.3;
+      _fillText(canvas, t.lines[i], x * k, baseline * k,
+          sizePx: t.sizeMm * k, bold: t.bold, color: color, align: center ? TextAlign.center : TextAlign.left);
+    }
+    canvas.restore();
+    return;
+  }
+  final charEm = styledCharEm(t.font, t.bold, t.marks);
+  final paint = ui.Paint()..color = color;
+  for (var i = 0; i < t.layout.rich.length; i++) {
     final baseline = top + i * t.lineMm + t.lineMm / 2 + t.sizeMm * 0.3;
-    _fillText(canvas, t.lines[i], x * k, baseline * k, sizePx: t.sizeMm * k, bold: t.bold, color: color, align: t.align);
+    final runs = lineRuns(t.text, t.layout.rich[i],
+        align: t.align, x: box.x, w: box.w, sizeMm: t.sizeMm, charEm: charEm, marks: t.marks, baseBold: t.bold);
+    for (final run in runs) {
+      final x = run.x * k, y = baseline * k;
+      if (run.italic) {
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.transform(Float64List.fromList([1, 0, 0, 0, -italicSkew, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
+        _fillRun(canvas, run.text, 0, 0, sizePx: t.sizeMm * k, font: t.font, bold: run.bold, color: color);
+        canvas.restore();
+      } else {
+        _fillRun(canvas, run.text, x, y, sizePx: t.sizeMm * k, font: t.font, bold: run.bold, color: color);
+      }
+      if (run.underline) {
+        final th = math.max(underlineThicknessEm * t.sizeMm * k, 0.5);
+        canvas.drawRect(ui.Rect.fromLTWH(x, (baseline + underlineOffsetEm * t.sizeMm) * k, run.w * k, th), paint);
+      }
+    }
   }
   canvas.restore();
 }

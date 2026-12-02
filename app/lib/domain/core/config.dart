@@ -48,6 +48,17 @@ const Map<String, Tier> tiers = {
   'background.spacing': Tier.pro,
   'background.color': Tier.pro,
   'background.opacity': Tier.pro,
+  // Text blocks: alignment and bold/italic/underline are free; the first
+  // are free; the other four fonts are Pro (change freely here). A block
+  // with no font chosen keeps Courier Prime, as before.
+  'text.align': Tier.free,
+  'text.styles': Tier.free,
+  'font.mono': Tier.pro,
+  'font.sans': Tier.free,
+  'font.serif': Tier.free,
+  'font.hand': Tier.pro,
+  'font.display': Tier.pro,
+  'font.condensed': Tier.pro,
   // Account quotas (D5-T3, D6e)
   'zines.unlimited': Tier.pro,
   'exports.unlimited': Tier.pro,
@@ -284,6 +295,54 @@ enum TextSize {
 
   static TextSize parse(String? key) => values.firstWhere((v) => v.key == key, orElse: () => medium);
 }
+
+// ---------------------------------------------------------------------------
+// Text block styling: alignment and font, chosen per text block.
+// ---------------------------------------------------------------------------
+enum BlockAlign {
+  left('left'),
+  center('center'),
+  right('right'),
+  justify('justify');
+
+  const BlockAlign(this.key);
+  final String key;
+
+  static BlockAlign? parse(String? key) => key == null ? null : values.firstWhere((v) => v.key == key, orElse: () => throw ArgumentError('Unknown align: $key'));
+}
+
+/// Bundled OFL-1.1 fonts, all from @fontsource 5.3.0 (latin + latin-ext),
+/// turned into TTFs by tool/make_text_fonts.py. Advance widths live in
+/// font_metrics.dart so text fits exactly as on the web. 'mono' is the
+/// original Courier Prime and the default.
+enum FontId {
+  mono('mono', 'Typewriter', 'Courier Prime', 400, 700),
+  sans('sans', 'Sans', 'Inter', 400, 700),
+  serif('serif', 'Serif', 'Lora', 400, 700),
+  hand('hand', 'Handwritten', 'Caveat', 400, 700),
+  display('display', 'Display', 'Playfair Display', 700, 900),
+  condensed('condensed', 'Condensed', 'Oswald', 400, 700);
+
+  const FontId(this.key, this.label, this.family, this.regular, this.bold);
+  final String key;
+  final String label;
+  final String family; // Flutter family name (pubspec.yaml)
+  final int regular; // weight drawn for plain text
+  final int bold; // weight drawn for bold text
+
+  String get feature => 'font.$key';
+
+  static FontId? parse(String? key) => key == null ? null : values.firstWhere((v) => v.key == key, orElse: () => throw ArgumentError('Unknown font: $key'));
+}
+
+const FontId defaultFont = FontId.mono;
+
+/// Italic is drawn as a slant of this many em per em of height, the same on every platform.
+const double italicSkew = 0.2;
+
+/// Underline thickness and offset below the baseline, in em.
+const double underlineThicknessEm = 0.06;
+const double underlineOffsetEm = 0.12;
 
 // ---------------------------------------------------------------------------
 // Print + image settings.

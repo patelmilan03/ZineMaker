@@ -24,7 +24,8 @@ import {
 } from '../core/model.ts';
 import { openBackgroundSheet, patternOptions, canUsePattern } from './background.ts';
 import { importImageFile, peekPreview, preloadPreviews, onPreviewLoaded } from '../images/images.ts';
-import { TEXT_LIMITS, PHOTO, AUTOSAVE_MS, IMAGES, type TextSize } from '../core/config.ts';
+import { TEXT_LIMITS, PHOTO, AUTOSAVE_MS, IMAGES, FONTS, FONT_IDS, DEFAULT_FONT, type TextSize, type BlockAlign, type FontId } from '../core/config.ts';
+import { rebaseMarks, toggleMark, hasMark, withMarks, cleanTextStyle, fontOf, MARK_FLAGS, type MarkFlag } from '../core/richtext.ts';
 import { printableOnly } from '../core/charset.ts';
 import { storageMode } from '../app/storage.ts';
 import { UndoHistory } from '../app/history.ts';
@@ -798,7 +799,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         showNote(CHARSET_NOTE);
       }
       const next = el.value.slice(0, limit);
-      const t = pageTextLayout(zine, selected, { [field]: next });
+      const nextStyle = withMarks(page.textStyle, field, rebaseMarks(lastGood, next, page.textStyle?.marks?.[field]));
+      const t = pageTextLayout(zine, selected, { [field]: next, textStyle: nextStyle });
       if (t && !t.fits) {
         el.value = lastGood;
         try {
@@ -812,13 +814,83 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       if (next === lastGood) return;
       lastGood = next;
       page[field] = next;
+      if (nextStyle) page.textStyle = nextStyle;
+      else delete page.textStyle;
       showCount();
       onAccepted?.(next, t);
       redraw(selected);
       commit(`text:${field}:${selected}`);
     });
     el.addEventListener('blur', () => history.breakMerge());
-    return { el, meta: h('div', { class: 'field-meta' }, full, counter) };
+    const bar = styleBar(page, field, el, showNote);
+    return { el, meta: h('div', { class: 'field-meta-wrap' }, h('div', { class: 'field-meta' }, full, counter), bar) };
+  }
+
+  /** Bold / italic / underline for the selection, block alignment and font. */
+  function styleBar(page: Page, field: TextField, el: HTMLInputElement | HTMLTextAreaElement, showNote: (t: string) => void): HTMLDivElement {
+    const setStyle = (next: Page['textStyle']): boolean => {
+      const clean = cleanTextStyle(next);
+      const t = pageTextLayout(zine, selected, { textStyle: clean });
+      if (t && !t.fits) {
+        showNote('That’s all that fits on this page.');
+        return false;
+      }
+      if (clean) page.textStyle = clean;
+      else delete page.textStyle;
+      redraw(selected);
+      commit();
+      return true;
+    };
+    const labels: Record<MarkFlag, string> = { bold: 'B', italic: 'I', underline: 'U' };
+    const names: Record<MarkFlag, string> = { bold: 'Bold', italic: 'Italic', underline: 'Underline' };
+    const markBtns = MARK_FLAGS.map((flag) => {
+      const b = h('button', { class: `chip style-btn style-${flag}`, type: 'button', 'aria-label': names[flag], title: names[flag], 'data-flag': flag, text: labels[flag] });
+      // Keep the text selection when the button is pressed.
+      b.addEventListener('mousedown', (e) => e.preventDefault());
+      b.addEventListener('click', () => {
+        const a = el.selectionStart ?? 0;
+        const z = el.selectionEnd ?? a;
+        const marks = toggleMark(el.value, page.textStyle?.marks?.[field], a, z, flag);
+        setStyle(withMarks(page.textStyle, field, marks));
+        sync();
+      });
+      return b;
+    });
+    const sync = () => {
+      const a = el.selectionStart ?? 0;
+      const z = el.selectionEnd ?? a;
+      markBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(hasMark(el.value, page.textStyle?.marks?.[field], a, z, MARK_FLAGS[i]!))));
+    };
+    el.addEventListener('select', sync);
+    el.addEventListener('keyup', sync);
+    el.addEventListener('mouseup', sync);
+    sync();
+    const usual: BlockAlign = field === 'backText' ? 'center' : 'left';
+    const alignNames: Record<BlockAlign, string> = { left: 'Left', center: 'Centre', right: 'Right', justify: 'Justify' };
+    const alignSel = h('select', { class: 'field style-align', 'aria-label': 'Alignment' }) as HTMLSelectElement;
+    for (const a of ['left', 'center', 'right', 'justify'] as BlockAlign[]) alignSel.appendChild(h('option', { value: a, text: alignNames[a] }));
+    alignSel.value = page.textStyle?.align ?? usual;
+    alignSel.addEventListener('change', () => {
+      const v = alignSel.value as BlockAlign;
+      if (!setStyle({ ...page.textStyle, align: v === usual ? undefined : v })) alignSel.value = page.textStyle?.align ?? usual;
+    });
+    const fontSel = h('select', { class: 'field style-font', 'aria-label': 'Font' }) as HTMLSelectElement;
+    for (const id of FONT_IDS) {
+      const f = FONTS[id];
+      const locked = !app.isAllowed(f.feature) && !(id === DEFAULT_FONT && fontOf(page.textStyle) === DEFAULT_FONT);
+      fontSel.appendChild(h('option', { value: id, text: locked ? `${f.label} (Pro)` : f.label }));
+    }
+    fontSel.value = fontOf(page.textStyle);
+    fontSel.addEventListener('change', () => {
+      const id = fontSel.value as FontId;
+      if (!app.isAllowed(FONTS[id].feature) && id !== fontOf(page.textStyle)) {
+        fontSel.value = fontOf(page.textStyle);
+        app.openUpgrade();
+        return;
+      }
+      if (!setStyle({ ...page.textStyle, font: id })) fontSel.value = fontOf(page.textStyle);
+    });
+    return h('div', { class: 'style-bar row' }, ...markBtns, alignSel, fontSel);
   }
 
   function titleControls(page: Page): HTMLDivElement {

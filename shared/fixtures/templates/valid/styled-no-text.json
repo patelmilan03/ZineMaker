@@ -1,0 +1,160 @@
+{
+  "kind": "zinemaker.template",
+  "formatVersion": 1,
+  "id": "t_fixture06",
+  "name": "Road Trip",
+  "keepText": false,
+  "zine": {
+    "format": "booklet",
+    "pageCount": 12,
+    "paper": "letter",
+    "layout": "photo-left",
+    "background": {
+      "pattern": "squares",
+      "spacingMm": 5,
+      "color": "grey",
+      "opacity": 0.55,
+      "photoMat": "grid"
+    },
+    "pages": [
+      {
+        "photo": {
+          "mode": "fill"
+        },
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit",
+        "textStyle": {
+          "font": "display"
+        }
+      },
+      {
+        "photo": {
+          "mode": "fit"
+        },
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit",
+        "textStyle": {
+          "align": "justify",
+          "font": "serif"
+        }
+      },
+      {
+        "photo": {
+          "mode": "fill"
+        },
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "full",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "blank",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "full",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "inherit"
+      },
+      {
+        "photo": {
+          "mode": "fill"
+        },
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "dots"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "blank",
+        "backText": "",
+        "background": "none"
+      },
+      {
+        "photo": null,
+        "title": "",
+        "textMode": "caption",
+        "caption": "",
+        "body": "",
+        "backMode": "text",
+        "backText": "",
+        "background": "inherit",
+        "textStyle": {
+          "align": "right"
+        }
+      }
+    ]
+  }
+}

@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'config.dart';
 import 'imposition.dart';
 import 'layout.dart';
+import 'rich_text.dart';
 
 enum ZineLayout {
   photoLeft('photo-left'),
@@ -125,6 +126,7 @@ class Page {
     required this.backText,
     required this.background,
     this.textSize = TextSize.medium,
+    this.textStyle,
   });
 
   factory Page.fromJson(Map<String, dynamic> json) => Page(
@@ -137,6 +139,7 @@ class Page {
         backText: json['backText'] as String,
         background: PageBackground.parse(json['background'] as String),
         textSize: TextSize.parse(json['textSize'] as String?),
+        textStyle: json['textStyle'] == null ? null : TextBlockStyle.fromJson((json['textStyle'] as Map).cast<String, dynamic>()),
       );
 
   final Photo? photo; // photo + cover pages
@@ -148,6 +151,7 @@ class Page {
   final String backText;
   final PageBackground background; // page override
   final TextSize textSize; // full-page text size; stored only when not medium
+  final TextBlockStyle? textStyle; // alignment, font, bold/italic/underline; null = plain
 
   Page copyWith({
     Photo? photo,
@@ -160,6 +164,8 @@ class Page {
     String? backText,
     PageBackground? background,
     TextSize? textSize,
+    TextBlockStyle? textStyle,
+    bool clearTextStyle = false,
   }) =>
       Page(
         photo: clearPhoto ? null : (photo ?? this.photo),
@@ -171,6 +177,7 @@ class Page {
         backText: backText ?? this.backText,
         background: background ?? this.background,
         textSize: textSize ?? this.textSize,
+        textStyle: clearTextStyle ? null : (textStyle ?? this.textStyle),
       );
 
   Map<String, Object?> toJson() => {
@@ -183,6 +190,7 @@ class Page {
         'backText': backText,
         'background': background.key,
         if (textSize != TextSize.medium) 'textSize': textSize.key,
+        if (textStyle != null) 'textStyle': textStyle!.toJson(),
       };
 }
 

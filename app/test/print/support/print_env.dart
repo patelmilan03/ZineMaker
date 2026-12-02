@@ -17,6 +17,20 @@ Future<void> loadPrintFonts() async {
     loader.addFont(Future.value(ByteData.sublistView(bytes)));
   }
   await loader.load();
+  // Text-block fonts (pubspec.yaml families), so styled pages draw real glyphs.
+  for (final (family, files) in const [
+    ('Inter', ['Inter-Regular.ttf', 'Inter-Bold.ttf']),
+    ('Lora', ['Lora-Regular.ttf', 'Lora-Bold.ttf']),
+    ('Caveat', ['Caveat-Regular.ttf', 'Caveat-Bold.ttf']),
+    ('Playfair Display', ['PlayfairDisplay-Bold.ttf', 'PlayfairDisplay-Black.ttf']),
+    ('Oswald', ['Oswald-Regular.ttf', 'Oswald-Bold.ttf']),
+  ]) {
+    final l = FontLoader(family);
+    for (final f in files) {
+      l.addFont(Future.value(ByteData.sublistView(File('assets/fonts/$f').readAsBytesSync())));
+    }
+    await l.load();
+  }
   _fontsLoaded = true;
 }
 

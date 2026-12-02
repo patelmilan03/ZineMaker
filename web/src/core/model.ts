@@ -14,6 +14,7 @@ import {
   type TextSize,
 } from './config.ts';
 import type { PageRole, PhotoTransform } from './layout.ts';
+import type { TextStyle } from './richtext.ts';
 
 export type ZineLayout = 'photo-left' | 'text-left';
 export type TextMode = 'caption' | 'full' | 'blank';
@@ -39,6 +40,7 @@ export interface Page {
   backText: string;
   background: PageBackground; // page override
   textSize?: TextSize; // full-page text size; missing = medium
+  textStyle?: TextStyle; // alignment, font, bold/italic/underline; missing = plain
 }
 
 export interface Zine {

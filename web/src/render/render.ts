@@ -6,7 +6,19 @@
 // instead of canvas measureText. With Courier Prime loaded both give exactly
 // 1228/2048 em per character, so line breaks are the same as the demo's.
 
-import { TYPE, PAPER_COLOR, INK_COLOR, BACKGROUND, type BackgroundSettings } from '../core/config.ts';
+import {
+  TYPE,
+  PAPER_COLOR,
+  INK_COLOR,
+  BACKGROUND,
+  FONTS,
+  DEFAULT_FONT,
+  ITALIC_SKEW,
+  UNDERLINE,
+  type BackgroundSettings,
+  type BlockAlign,
+  type FontId,
+} from '../core/config.ts';
 import {
   pageBoxes,
   resolvePhoto,
@@ -18,7 +30,8 @@ import {
   type PageRole,
   type ResolvedPhoto,
 } from '../core/layout.ts';
-import { fitText, layoutAt, courierMeasureEm, type TextLayout } from '../core/textfit.ts';
+import { fitRichText, layoutRichAt, lineRuns, type RichTextLayout } from '../core/textfit.ts';
+import { normalizeMarks, styledCharEm, fontOf, type Mark, type TextField } from '../core/richtext.ts';
 import { pageRole, zinePageSize, pageBackground, type Page, type Photo, type Zine } from '../core/model.ts';
 import { FONT_STACK } from './fonts.ts';
 
@@ -31,11 +44,16 @@ export interface ImageSource {
   h: number;
 }
 
-export interface PageTextLayout extends TextLayout {
+export interface PageTextLayout extends RichTextLayout {
   box: Box;
-  bold: boolean;
-  align: 'left' | 'center';
+  bold: boolean; // the block's base weight (cover titles are bold)
+  align: BlockAlign;
   valign: 'top' | 'middle' | 'bottom';
+  text: string; // the block's text (marks index into it)
+  font: FontId;
+  marks: Mark[];
+  /** Courier Prime, no marks, usual alignment: drawn line by line as before. */
+  plain: boolean;
 }
 
 export interface DrawOptions {
@@ -52,11 +70,23 @@ export interface DrawInfo {
   missingImage: boolean;
 }
 
-// Courier Prime: same advance for regular and bold (D11e).
-const measureRegular = courierMeasureEm;
-const measureBold = courierMeasureEm;
-
 // ---------------------------------------------------------------- text layout
+type BlockSpec = { text: string; field: TextField; box: Box; bold: boolean; align: BlockAlign; valign: PageTextLayout['valign'] };
+
+function finish(spec: BlockSpec, page: Page, t: RichTextLayout): PageTextLayout {
+  const style = page.textStyle;
+  const font = fontOf(style);
+  const marks = normalizeMarks(spec.text, style?.marks?.[spec.field]);
+  const align = style?.align ?? spec.align;
+  const plain = font === DEFAULT_FONT && marks.length === 0 && align === spec.align;
+  return { ...t, box: spec.box, bold: spec.bold, align, valign: spec.valign, text: spec.text, font, marks, plain };
+}
+
+function measureFor(spec: BlockSpec, page: Page) {
+  const marks = normalizeMarks(spec.text, page.textStyle?.marks?.[spec.field]);
+  return styledCharEm(fontOf(page.textStyle), spec.bold, marks);
+}
+
 /**
  * Text layout for a page, in mm. Used both to draw and by the editor to
  * decide whether more typing still fits.
@@ -69,28 +99,33 @@ export function pageTextLayout(zine: Zine, pageNumber: number, overrides: Partia
   const lh = TYPE.lineHeight;
   if (role === 'cover') {
     if (!page.title) return null;
+    const spec: BlockSpec = { text: page.title, field: 'title', box: boxes.title!, bold: true, align: 'left', valign: 'middle' };
     const r = titleRangePt(W);
-    const t = fitText(page.title, boxes.title!, r.min, r.max, 1.12, measureBold, TYPE.title.maxLines);
-    return { ...t, box: boxes.title!, bold: true, align: 'left', valign: 'middle' };
+    return finish(spec, page, fitRichText(spec.text, spec.box, r.min, r.max, 1.12, measureFor(spec, page), TYPE.title.maxLines));
   }
   if (role === 'text') {
     if (page.textMode === 'caption' && page.caption) {
-      const t = layoutAt(page.caption, boxes.caption!, captionSizePt(W), lh, measureRegular);
-      return { ...t, box: boxes.caption!, bold: false, align: 'left', valign: 'bottom' };
+      const spec: BlockSpec = { text: page.caption, field: 'caption', box: boxes.caption!, bold: false, align: 'left', valign: 'bottom' };
+      return finish(spec, page, layoutRichAt(spec.text, spec.box, captionSizePt(W), lh, measureFor(spec, page)));
     }
     if (page.textMode === 'full' && page.body) {
+      const spec: BlockSpec = { text: page.body, field: 'body', box: boxes.full!, bold: false, align: 'left', valign: 'top' };
       const r = fullTextRangePt(W, page.textSize);
-      const t = fitText(page.body, boxes.full!, r.min, r.max, lh, measureRegular);
-      return { ...t, box: boxes.full!, bold: false, align: 'left', valign: 'top' };
+      return finish(spec, page, fitRichText(spec.text, spec.box, r.min, r.max, lh, measureFor(spec, page)));
     }
     return null;
   }
   if (role === 'back') {
     if (page.backMode !== 'text' || !page.backText) return null;
-    const t = layoutAt(page.backText, boxes.back!, backSizePt(W), lh, measureRegular);
-    return { ...t, box: boxes.back!, bold: false, align: 'center', valign: 'middle' };
+    const spec: BlockSpec = { text: page.backText, field: 'backText', box: boxes.back!, bold: false, align: 'center', valign: 'middle' };
+    return finish(spec, page, layoutRichAt(spec.text, spec.box, backSizePt(W), lh, measureFor(spec, page)));
   }
   return null;
+}
+
+function fontCss(font: FontId, bold: boolean, sizePx: number): string {
+  const f = FONTS[font];
+  return `${bold ? f.bold : f.regular} ${sizePx}px "${f.family}", ${FONT_STACK}`;
 }
 
 function drawTextLayout(ctx: CanvasRenderingContext2D, t: PageTextLayout, k: number, color: string): void {
@@ -103,13 +138,41 @@ function drawTextLayout(ctx: CanvasRenderingContext2D, t: PageTextLayout, k: num
   ctx.rect(box.x * k, (box.y - t.sizeMm) * k, box.w * k, (box.h + 2 * t.sizeMm) * k);
   ctx.clip();
   ctx.fillStyle = color;
-  ctx.font = `${t.bold ? 700 : 400} ${t.sizeMm * k}px ${FONT_STACK}`;
   ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = t.align === 'center' ? 'center' : 'left';
-  const x = t.align === 'center' ? box.x + box.w / 2 : box.x;
-  t.lines.forEach((line, i) => {
+  if (t.plain) {
+    // Unstyled Courier Prime: exactly the original drawing.
+    ctx.font = `${t.bold ? 700 : 400} ${t.sizeMm * k}px ${FONT_STACK}`;
+    ctx.textAlign = t.align === 'center' ? 'center' : 'left';
+    const x = t.align === 'center' ? box.x + box.w / 2 : box.x;
+    t.lines.forEach((line, i) => {
+      const baseline = top + i * t.lineMm + t.lineMm / 2 + t.sizeMm * 0.3;
+      ctx.fillText(line, x * k, baseline * k);
+    });
+    ctx.restore();
+    return;
+  }
+  ctx.textAlign = 'left';
+  if ('fontKerning' in ctx) ctx.fontKerning = 'none';
+  const charEm = styledCharEm(t.font, t.bold, t.marks);
+  t.rich.forEach((line, i) => {
     const baseline = top + i * t.lineMm + t.lineMm / 2 + t.sizeMm * 0.3;
-    ctx.fillText(line, x * k, baseline * k);
+    for (const run of lineRuns(t.text, line, { align: t.align, x: box.x, w: box.w, sizeMm: t.sizeMm, charEm, marks: t.marks, baseBold: t.bold })) {
+      const x = run.x * k;
+      const y = baseline * k;
+      ctx.font = fontCss(t.font, run.bold, t.sizeMm * k);
+      if (run.italic) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.transform(1, 0, -ITALIC_SKEW, 1, 0, 0);
+        ctx.fillText(run.text, 0, 0);
+        ctx.restore();
+      } else {
+        ctx.fillText(run.text, x, y);
+      }
+      if (run.underline) {
+        ctx.fillRect(x, (baseline + UNDERLINE.offsetEm * t.sizeMm) * k, run.w * k, Math.max(UNDERLINE.thicknessEm * t.sizeMm * k, 0.5));
+      }
+    }
   });
   ctx.restore();
 }

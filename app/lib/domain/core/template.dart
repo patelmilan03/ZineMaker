@@ -5,6 +5,7 @@
 import 'config.dart';
 import 'layout.dart';
 import 'model.dart';
+import 'rich_text.dart';
 
 const templateKind = 'zinemaker.template';
 const templateFormatVersion = 1;
@@ -20,6 +21,7 @@ class TemplatePage {
     required this.backMode,
     required this.backText,
     required this.background,
+    this.textStyle,
   });
 
   factory TemplatePage.fromJson(Map<String, dynamic> json) => TemplatePage(
@@ -31,6 +33,7 @@ class TemplatePage {
         backMode: BackMode.parse(json['backMode'] as String),
         backText: json['backText'] as String,
         background: PageBackground.parse(json['background'] as String),
+        textStyle: json['textStyle'] == null ? null : TextBlockStyle.fromJson((json['textStyle'] as Map).cast<String, dynamic>()),
       );
 
   /// The slot's Fill/Fit choice; null when the page had no photo.
@@ -42,6 +45,7 @@ class TemplatePage {
   final BackMode backMode;
   final String backText;
   final PageBackground background;
+  final TextBlockStyle? textStyle; // alignment and font always; marks only with keepText
 
   Map<String, Object?> toJson() => {
         'photo': photoMode == null ? null : {'mode': photoMode!.key},
@@ -52,6 +56,7 @@ class TemplatePage {
         'backMode': backMode.key,
         'backText': backText,
         'background': background.key,
+        if (textStyle != null) 'textStyle': textStyle!.toJson(),
       };
 }
 
@@ -137,6 +142,7 @@ Template templateFromZine(Zine zine, {bool keepText = false, String? name, Model
             backMode: p.backMode,
             backText: keepText ? p.backText : '',
             background: p.background,
+            textStyle: cleanTextStyle(keepText ? p.textStyle : TextBlockStyle(align: p.textStyle?.align, font: p.textStyle?.font)),
           ),
       ],
     );
@@ -156,6 +162,7 @@ Zine zineFromTemplate(Template t, [ModelDeps deps = const ModelDeps()]) {
         backMode: p.backMode,
         backText: p.backText,
         background: p.background,
+        textStyle: cleanTextStyle(p.textStyle),
       ),
   ];
   final title = pages.isEmpty ? '' : pages.first.title.trim();
@@ -217,7 +224,8 @@ List<String> templateJsonProblems(Object? value) {
   }
   for (var i = 0; i < pages.length; i++) {
     final at = '/zine/pages/$i';
-    final p = _object(pages[i], at, const {'photo', 'title', 'textMode', 'caption', 'body', 'backMode', 'backText', 'background'}, out);
+    final p = _object(pages[i], at, const {'photo', 'title', 'textMode', 'caption', 'body', 'backMode', 'backText', 'background'}, out,
+        optional: const {'textStyle'});
     if (p == null) continue;
     final photo = p['photo'];
     if (photo != null) {
@@ -236,6 +244,7 @@ List<String> templateJsonProblems(Object? value) {
         if (p[k] is String && p[k] != '') out.add('$at/$k must be empty when keepText is false');
       }
     }
+    if (p.containsKey('textStyle')) _textStyle(p['textStyle'], '$at/textStyle', keepText == true, out);
   }
   if (z['pageCount'] is int && pages.length != z['pageCount']) {
     out.add('/zine/pages has ${pages.length} pages, pageCount is ${z['pageCount']}');
@@ -243,8 +252,41 @@ List<String> templateJsonProblems(Object? value) {
   return out;
 }
 
-/// [value] as a map with exactly [keys] (all required, nothing extra), or null.
-Map<String, Object?>? _object(Object? value, String at, Set<String> keys, List<String> out) {
+void _textStyle(Object? value, String at, bool keepText, List<String> out) {
+  final st = _object(value, at, const {}, out, optional: const {'align', 'font', 'marks'});
+  if (st == null) return;
+  if (st.isEmpty) out.add('$at must not be empty');
+  if (st.containsKey('align')) _oneOf(st['align'], '$at/align', [for (final a in BlockAlign.values) a.key], out);
+  if (st.containsKey('font')) _oneOf(st['font'], '$at/font', [for (final f in FontId.values) f.key], out);
+  if (!st.containsKey('marks')) return;
+  if (!keepText) out.add('$at/marks must be missing when keepText is false');
+  final marks = _object(st['marks'], '$at/marks', const {}, out, optional: {for (final f in TextPart.values) f.key});
+  if (marks == null) return;
+  if (marks.isEmpty) out.add('$at/marks must not be empty');
+  for (final e in marks.entries) {
+    final list = e.value;
+    if (list is! List || list.isEmpty || list.length > 8000) {
+      out.add('$at/marks/${e.key} must be a list of 1-8000 marks');
+      continue;
+    }
+    for (var j = 0; j < list.length; j++) {
+      final mat = '$at/marks/${e.key}/$j';
+      final m = _object(list[j], mat, const {'start', 'end'}, out, optional: const {'bold', 'italic', 'underline'});
+      if (m == null) continue;
+      final a = m['start'], b = m['end'];
+      if (a is! int || a < 0 || a > 8000) out.add('$mat/start must be an integer from 0 to 8000');
+      if (b is! int || b < 1 || b > 8000) out.add('$mat/end must be an integer from 1 to 8000');
+      if (m.length < 3) out.add('$mat must have bold, italic or underline');
+      for (final k in const ['bold', 'italic', 'underline']) {
+        if (m.containsKey(k) && m[k] != true) out.add('$mat/$k must be true');
+      }
+    }
+  }
+}
+
+/// [value] as a map with exactly [keys] (all required) plus any of
+/// [optional], nothing extra; or null.
+Map<String, Object?>? _object(Object? value, String at, Set<String> keys, List<String> out, {Set<String> optional = const {}}) {
   if (value is! Map) {
     out.add('$at must be an object');
     return null;
@@ -254,7 +296,7 @@ Map<String, Object?>? _object(Object? value, String at, Set<String> keys, List<S
     if (!m.containsKey(k)) out.add('$at is missing "$k"');
   }
   for (final k in m.keys) {
-    if (!keys.contains(k)) out.add('$at has an unknown field "$k"');
+    if (!keys.contains(k) && !optional.contains(k)) out.add('$at has an unknown field "$k"');
   }
   return m;
 }

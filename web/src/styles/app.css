@@ -213,6 +213,12 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
 .field:focus { outline: none; border-color: #4d47a8; box-shadow: 0 0 0 3px rgba(77, 71, 168, 0.2); }
 .block > .field { border-color: transparent; }
 .field-meta { display: flex; justify-content: flex-end; gap: 10px; align-items: center; margin-top: 4px; min-height: 20px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.style-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.style-btn { min-width: 34px; justify-content: center; font-weight: 800; }
+.style-btn.style-italic { font-style: italic; }
+.style-btn.style-underline { text-decoration: underline; }
+.style-btn[aria-pressed="true"] { background: var(--ink, #1d1c22); color: #fff; }
+.style-bar select.field { width: auto; flex: 1 1 110px; padding: 6px 8px; }
 .counter.near { color: #8a5a00; }
 .full-note { color: var(--danger); margin-right: auto; }
 
