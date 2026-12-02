@@ -342,7 +342,6 @@ void openFoldSteps(BuildContext context, {required bool mini, String? note}) {
   );
 }
 
-<<<<<<< HEAD
 /// The friend key redeemed on this device, with a copy button. Hidden when
 /// Pro came some other way (no key stored).
 class _ProKeyRow extends ConsumerWidget {
@@ -372,7 +371,8 @@ class _ProKeyRow extends ConsumerWidget {
           );
         },
       );
-=======
+}
+
 /// Asks for a new format and page count for [zine]. When some pages with
 /// content would not fit, names them and asks to confirm. Returns null when
 /// cancelled or unchanged.
@@ -448,5 +448,4 @@ Future<({ZineFormat format, int pageCount})?> pickFormat(BuildContext context, W
     if (!ok) return null;
   }
   return picked;
->>>>>>> origin/main
 }
