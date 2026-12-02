@@ -42,7 +42,7 @@ class AccountRow extends ConsumerWidget {
             key: const ValueKey('account-row'),
             icon: 'shield',
             title: a == null ? 'Sign in to your Pro account' : 'Your account',
-            sub: a?.email ?? 'Email or Google. Free use needs no account.',
+            sub: a?.email ?? '${ref.read(appServicesProvider).account.emailSignIn ? 'Email or Google' : 'With Google'}. Free use needs no account.',
             onTap: onTap,
           );
         },
@@ -122,24 +122,27 @@ class _SignInState extends ConsumerState<_SignIn> {
   @override
   Widget build(BuildContext context) {
     final sentTo = _sentTo;
+    final withEmail = ref.read(appServicesProvider).account.emailSignIn;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (sentTo == null) ...[
         const Text('Only Pro needs an account. Making zines stays free, with no sign-in.', style: zmItemSub),
         const SizedBox(height: 12),
         ZmButton(label: 'Continue with Google', kind: ZmButtonKind.secondary, wide: true, onPressed: _busy ? null : _google),
-        const SizedBox(height: 14),
-        TextField(
-          key: const ValueKey('signin-email'),
-          controller: _email,
-          enabled: !_busy,
-          keyboardType: TextInputType.emailAddress,
-          autofillHints: const [AutofillHints.email],
-          autocorrect: false,
-          onSubmitted: (_) => _send(),
-          decoration: zmFieldDecoration(label: 'Email', hint: 'you@example.com'),
-        ),
-        const SizedBox(height: 10),
-        ZmButton(label: 'Email me a code', wide: true, onPressed: _busy ? null : _send),
+        if (withEmail) ...[
+          const SizedBox(height: 14),
+          TextField(
+            key: const ValueKey('signin-email'),
+            controller: _email,
+            enabled: !_busy,
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            autocorrect: false,
+            onSubmitted: (_) => _send(),
+            decoration: zmFieldDecoration(label: 'Email', hint: 'you@example.com'),
+          ),
+          const SizedBox(height: 10),
+          ZmButton(label: 'Email me a code', wide: true, onPressed: _busy ? null : _send),
+        ],
       ] else ...[
         Text('We emailed a code to $sentTo. It can take a minute; check spam too.', style: zmItemSub),
         const SizedBox(height: 12),

@@ -72,6 +72,10 @@ const proApiBase = 'https://zinemaker-3q0.pages.dev';
 /// used as the other.
 const Map<String, String> accountPassKeys = {'a1': 'NVAh1voNbvI6HQYIbRNfeNs8A3VnRU6O1f5p84KYjHs'};
 
+/// Off until there is a domain for the sending address: Supabase's own mailer
+/// can't put the code in the email (docs/pro-sign-in.md).
+const emailSignInEnabled = false;
+
 /// Supabase project for Pro sign-in, and the Google "web" OAuth client it
 /// trusts. All public by design.
 const supabaseUrl = 'https://aajchmdnyeemjgdmjdjf.supabase.co';

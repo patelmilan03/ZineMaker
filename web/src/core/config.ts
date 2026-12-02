@@ -68,6 +68,12 @@ export const SUPABASE = {
   publishableKey: 'sb_publishable_X677EXiOp1vO0EW8HdHbbg_yuuPQxZT',
 } as const;
 
+/**
+ * Off until there is a domain for the sending address: Supabase's own mailer
+ * can't put the code in the email (docs/pro-sign-in.md).
+ */
+export const EMAIL_SIGN_IN: boolean = false;
+
 export function isAllowed(featureKey: string, proUnlocked: boolean): boolean {
   const tier = TIERS[featureKey];
   if (tier === undefined) return false; // unknown features stay locked

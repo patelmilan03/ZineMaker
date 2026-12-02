@@ -1,5 +1,5 @@
-// Pro accounts (docs/pro-accounts-payments.md §5, §6.2): sign-in with an
-// emailed code or Google, and the account's Pro pass. Free users never sign
+// Pro accounts (docs/pro-accounts-payments.md §5, §6.2): sign-in with Google
+// or an emailed code (off for now), and the account's Pro pass. Free users never sign
 // in, so the Supabase library is only loaded once someone asks to.
 // Mirrors app/lib/data/services/account_service.dart.
 

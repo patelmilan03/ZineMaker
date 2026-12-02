@@ -2,7 +2,7 @@
 // Ported from the demo's app.js; routing (D16a) and photo clean-up (D16b) are new.
 import { h, icon, toast, openSheet, closeAllSheets, confirmDialog, promptDialog, reducedMotion } from '../ui/dom.ts';
 import * as store from './storage.ts';
-import { isAllowed, isProFeature, APP, FORMATS, TEXT_LIMITS, type FormatKey } from '../core/config.ts';
+import { isAllowed, isProFeature, APP, FORMATS, TEXT_LIMITS, EMAIL_SIGN_IN, type FormatKey } from '../core/config.ts';
 import { changeFormat, duplicateZine, imageIdsOf, formatLabel, type Zine } from '../core/model.ts';
 import { printableOnly } from '../core/charset.ts';
 import { copyImage, removeImage, useImageStore } from '../images/images.ts';
@@ -466,7 +466,7 @@ export const app = {
       });
     }
     const acctTitle = h('span', { class: 'li-title', text: 'Sign in to your Pro account' });
-    const acctSub = h('span', { class: 'li-sub', text: 'Email or Google. Free use needs no account.' });
+    const acctSub = h('span', { class: 'li-sub', text: `${EMAIL_SIGN_IN ? 'Email or Google' : 'With Google'}. Free use needs no account.` });
     void account.loadAccount().then((a) => {
       if (!a) return;
       acctTitle.textContent = 'Your account';

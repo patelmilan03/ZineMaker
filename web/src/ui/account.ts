@@ -2,6 +2,7 @@
 
 import { h, icon, toast, openSheet, confirmDialog } from './dom.ts';
 import * as account from '../app/account.ts';
+import { EMAIL_SIGN_IN } from '../core/config.ts';
 
 const field = (id: string, label: string, attrs: Record<string, unknown>) => {
   const input = h('input', { class: 'field', id, ...attrs });
@@ -15,7 +16,7 @@ export function welcome(r: account.Refreshed): void {
   else toast(r.account?.pro ? 'Signed in. Pro is unlocked.' : 'Signed in. This account doesn’t have Pro yet.');
 }
 
-/** Email code or Google. `onChange` runs after a successful sign-in. */
+/** Google, and an email code when EMAIL_SIGN_IN is on. `onChange` runs after a successful sign-in. */
 export function openSignIn(onChange: () => void | Promise<void>): void {
   const msg = h('p', { class: 'note', role: 'status' });
   const google = h('button', { class: 'btn secondary wide', type: 'button' }, 'Continue with Google');
@@ -28,7 +29,7 @@ export function openSignIn(onChange: () => void | Promise<void>): void {
 
   const emailStep = h('form', { class: 'dialog-form', novalidate: true }, ...email.nodes, send);
   const codeStep = h('form', { class: 'dialog-form', novalidate: true }, sentTo, ...code.nodes, confirm, back);
-  const first = h('div', { class: 'stack' }, h('p', { class: 'sheet-lede', text: 'Only Pro needs an account. Making zines stays free, with no sign-in.' }), google, emailStep);
+  const first = h('div', { class: 'stack' }, h('p', { class: 'sheet-lede', text: 'Only Pro needs an account. Making zines stays free, with no sign-in.' }), google, EMAIL_SIGN_IN ? emailStep : null);
   codeStep.hidden = true;
 
   const sheet = openSheet({ title: 'Sign in', className: 'dialog', body: [first, codeStep, msg] });

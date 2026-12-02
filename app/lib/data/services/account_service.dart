@@ -1,5 +1,5 @@
-// Pro accounts (docs/pro-accounts-payments.md §5, §6.2): sign-in with an
-// emailed code or Google, and the account's Pro pass. Free users never sign
+// Pro accounts (docs/pro-accounts-payments.md §5, §6.2): sign-in with Google
+// or an emailed code (off for now), and the account's Pro pass. Free users never sign
 // in, so Supabase is only started once someone asks to. Port of
 // web/src/app/account.ts.
 
@@ -86,6 +86,7 @@ class AccountService {
     Map<String, String>? keys,
     AuthPost? post,
     int Function()? nowMs,
+    this.emailSignIn = emailSignInEnabled,
   })  : _gatewayOf = gateway,
         _nowMs = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
         _post = post ?? _httpPost,
@@ -99,6 +100,9 @@ class AccountService {
   final int Function() _nowMs;
 
   static const _meta = 'account';
+
+  /// Whether the screens offer an emailed code as well as Google.
+  final bool emailSignIn;
 
   int get _nowSeconds => _nowMs() ~/ 1000;
 

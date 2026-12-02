@@ -20,7 +20,7 @@ class _Gateway implements AuthGateway {
   }
 
   @override
-  Future<Session?> signInWithGoogle() async => null;
+  Future<Session?> signInWithGoogle() async => current = _session;
   @override
   Future<Session?> session() async => current;
   @override
@@ -34,36 +34,60 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+Future<TestEnv> _env({bool? email}) {
+  final gateway = _Gateway();
+  return TestEnv.create(
+    account: (repo) => email == null
+        ? AccountService(repo, ProService(repo), gateway: () async => gateway, post: (url, headers, body) async => (500, '{}'))
+        : AccountService(repo, ProService(repo),
+            gateway: () async => gateway, post: (url, headers, body) async => (500, '{}'), emailSignIn: email),
+  );
+}
+
+Future<void> _tap(WidgetTester tester, Finder f) async {
+  await tester.ensureVisible(f);
+  await tester.tap(f);
+  await _settle(tester);
+}
+
 void main() {
   late TestEnv env;
 
-  setUp(() async {
-    env = await TestEnv.create(
-      account: (repo) => AccountService(
-        repo,
-        ProService(repo),
-        gateway: () async => _Gateway()..current = const Session(userId: 'u1', email: 'a@example.test', accessToken: 't'),
-        post: (url, headers, body) async => (500, '{}'),
-      ),
-    );
-  });
   tearDown(() async => env.dispose());
 
-  testWidgets('sign in with an emailed code, then sign out', (tester) async {
+  Future<void> openSignIn(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(env.app());
     await _settle(tester);
+    await _tap(tester, find.byTooltip('Menu'));
+    await _tap(tester, find.byKey(const ValueKey('account-row')));
+  }
 
-    Future<void> tap(Finder f) async {
-      await tester.ensureVisible(f);
-      await tester.tap(f);
-      await _settle(tester);
-    }
+  testWidgets('Google is the only way in for now', (tester) async {
+    env = (await tester.runAsync(_env))!;
+    await openSignIn(tester);
+    expect(find.byKey(const ValueKey('signin-email')), findsNothing);
+    expect(find.text('Email me a code'), findsNothing);
+    await _tap(tester, find.text('Continue with Google'));
+    expect(find.textContaining('We couldn’t check Pro just now'), findsOneWidget);
 
-    await tap(find.byTooltip('Menu'));
-    await tap(find.byKey(const ValueKey('account-row')));
+    await tester.pump(const Duration(seconds: 5)); // the toast goes
+    await _tap(tester, find.byTooltip('Menu'));
+    expect(find.text('a@example.test'), findsOneWidget);
+    await _tap(tester, find.byKey(const ValueKey('account-row')));
+    await _tap(tester, find.text('Sign out'));
+    await tester.pump(const Duration(seconds: 5));
+    await _tap(tester, find.byTooltip('Menu'));
+    expect(find.text('With Google. Free use needs no account.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('with email switched on, a code signs in', (tester) async {
+    env = (await tester.runAsync(() => _env(email: true)))!;
+    await openSignIn(tester);
+    Future<void> tap(Finder f) => _tap(tester, f);
     expect(find.text('Continue with Google'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('signin-email')), 'a@example.test');
     await tap(find.text('Email me a code'));
@@ -74,14 +98,6 @@ void main() {
     await tap(find.text('Sign in').last);
     expect(find.textContaining('We couldn’t check Pro just now'), findsOneWidget);
 
-    await tester.pump(const Duration(seconds: 5)); // the toast goes
-    await tap(find.byTooltip('Menu'));
-    expect(find.text('a@example.test'), findsOneWidget);
-    await tap(find.byKey(const ValueKey('account-row')));
-    await tap(find.text('Sign out'));
-    await tester.pump(const Duration(seconds: 5));
-    await tap(find.byTooltip('Menu'));
-    expect(find.text('Sign in to your Pro account'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
 }
