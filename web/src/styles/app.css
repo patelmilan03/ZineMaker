@@ -352,6 +352,25 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
   .stage-hint { margin-top: 32px; }
 }
 
+/* Swipe page-turn: the old spread folds away over the new one. */
+.spread.turning { position: absolute; margin: 0; pointer-events: none; z-index: 4; backface-visibility: hidden; }
+/* Phones held sideways: the desktop arrangement (strip, stage, panel side by
+   side) sized for a short screen, instead of the stacked portrait layout. */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) and (max-width: 959.98px) {
+  .editor-body {
+    grid-template-columns: 112px minmax(0, 1fr) minmax(260px, 40%);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'strip stage panel';
+    gap: 0;
+  }
+  .strip { flex-direction: column; overflow-x: hidden; overflow-y: auto; background: transparent; padding: 6px 6px 12px 12px; align-items: stretch; }
+  .thumb { background: var(--glass); color: var(--on-bg-2); }
+  .thumb[aria-current=true] { background: #f6f5fa; color: var(--ink); border-color: #f6f5fa; }
+  .panel { max-height: none; margin: 0 12px 10px 0; border-radius: 22px; box-shadow: 0 12px 30px rgba(28, 25, 50, 0.22); }
+  .stage { padding: 6px 12px; }
+  .stage-hint { margin-top: 8px; }
+}
+
 /* ---------------------------------------------------------------- preview */
 .preview .bar-title { font-size: 19px; }
 .book-stage { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; perspective: 1900px; perspective-origin: 50% 30%; overflow: hidden; outline: none; touch-action: pan-y; user-select: none; }

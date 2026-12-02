@@ -1,7 +1,7 @@
 // Editor: spreads on a stage, a contextual panel, and a page strip.
 // Ported from the demo's ui/editor.js. New in M5: undo/redo (D16b) and the
 // printable-characters rule for text (D13f).
-import { h, icon, fab, toast, segmented, slider, promptDialog, closestOf, type Slider } from './dom.ts';
+import { h, icon, fab, toast, segmented, slider, promptDialog, closestOf, reducedMotion, type Slider } from './dom.ts';
 import { renderPageToCanvas, pageTextLayout, type DrawInfo, type PageTextLayout } from '../render/render.ts';
 import { pageBoxes, fitInnerBox, resolvePhoto, dpiStatus, fullTextRangePt, type Box } from '../core/layout.ts';
 import {
@@ -358,6 +358,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const photo = photoOf();
       const canPan = Boolean(photoCapable(v.p) && photo && peekPreview(photo.imageId));
+      if (canPan) swipe.blocked = true; // this drag moves the photo, not the page
       if (pointers.size === 1) {
         g = { type: 'tap', x: e.clientX, y: e.clientY, canPan, panX: photo?.panX || 0, panY: photo?.panY || 0 };
       } else if (pointers.size === 2 && canPan && photo) {
@@ -531,6 +532,59 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     }
     stageHint.textContent = hintFor();
     if (rebuild) buildPanel();
+  }
+
+  // ------------------------------------------------------------ swipe to turn
+  // Touch and pen only: a horizontal swipe on the stage turns to the next or
+  // previous spread with a page-turn (the old spread folds away around its
+  // spine edge). Page views run first (they are inside the stage) and set
+  // swipe.blocked when the finger lands on a photo they will move.
+  const swipe = { id: -1, x: 0, y: 0, blocked: false, multi: false };
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
+    if (swipe.id !== -1) {
+      swipe.multi = true;
+      return;
+    }
+    Object.assign(swipe, { id: e.pointerId, x: e.clientX, y: e.clientY, multi: false });
+  });
+  const endSwipe = (e: PointerEvent, cancelled: boolean): void => {
+    if (e.pointerId !== swipe.id) return;
+    const ok = !cancelled && !swipe.blocked && !swipe.multi;
+    Object.assign(swipe, { id: -1, blocked: false, multi: false });
+    if (!ok) return;
+    const dx = e.clientX - swipe.x;
+    const dy = e.clientY - swipe.y;
+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    turnTo(spreadIdx + (dx < 0 ? 1 : -1));
+  };
+  stage.addEventListener('pointerup', (e) => endSwipe(e, false));
+  stage.addEventListener('pointercancel', (e) => endSwipe(e, true));
+
+  function turnTo(i: number): void {
+    if (i < 0 || i >= spreads.length || i === spreadIdx) return;
+    const dir = i > spreadIdx ? 1 : -1;
+    if (!reducedMotion()) {
+      // Keep the old page views (their canvases are already drawn) in an
+      // overlay over the new spread and fold it away.
+      const r = spreadEl.getBoundingClientRect();
+      const sr = stage.getBoundingClientRect();
+      const old = h('div', { class: `spread turning${spreadEl.classList.contains('single') ? ' single' : ''}`, 'aria-hidden': 'true' });
+      old.append(...Array.from(spreadEl.children));
+      Object.assign(old.style, { left: `${r.left - sr.left}px`, top: `${r.top - sr.top}px`, width: `${r.width}px`, height: `${r.height}px`, transformOrigin: dir > 0 ? 'left center' : 'right center' });
+      stage.appendChild(old);
+      const a = old.animate(
+        [
+          { transform: 'perspective(1600px) rotateY(0deg)', filter: 'brightness(1)' },
+          { transform: `perspective(1600px) rotateY(${dir > 0 ? -90 : 90}deg)`, filter: 'brightness(0.7)' },
+        ],
+        { duration: 420, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' },
+      );
+      const done = () => old.remove();
+      a.addEventListener('finish', done);
+      a.addEventListener('cancel', done);
+    }
+    goSpread(i);
   }
 
   function goSpread(i: number): void {
