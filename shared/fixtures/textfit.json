@@ -232,17 +232,17 @@
           "h": 90.96674999999999
         },
         "minPt": 7.425,
-        "maxPt": 12.375,
+        "maxPt": 8,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
-        "lines": ["word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word"],
-        "sizePt": 9.5,
-        "sizeMm": 3.3513888888888888,
-        "lineMm": 4.524375,
-        "heightMm": 90.4875,
+        "lines": ["word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word"],
+        "sizePt": 8,
+        "sizeMm": 2.822222222222222,
+        "lineMm": 3.81,
+        "heightMm": 68.58,
         "fits": true
       }
     },
@@ -258,17 +258,17 @@
           "h": 90.96674999999999
         },
         "minPt": 7.425,
-        "maxPt": 12.375,
+        "maxPt": 8,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
         "lines": ["We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed.", "", "We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed.", "We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed."],
-        "sizePt": 8.5,
-        "sizeMm": 2.998611111111111,
-        "lineMm": 4.048125,
-        "heightMm": 89.05874999999999,
+        "sizePt": 8,
+        "sizeMm": 2.822222222222222,
+        "lineMm": 3.81,
+        "heightMm": 83.82000000000001,
         "fits": true
       }
     },
@@ -284,7 +284,7 @@
           "h": 90.96674999999999
         },
         "minPt": 7.425,
-        "maxPt": 12.375,
+        "maxPt": 8,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
@@ -410,17 +410,17 @@
           "h": 94.74835
         },
         "minPt": 7,
-        "maxPt": 11.641666666666666,
+        "maxPt": 8,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
         "lines": ["word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word"],
-        "sizePt": 9,
-        "sizeMm": 3.175,
-        "lineMm": 4.28625,
-        "heightMm": 85.725,
+        "sizePt": 8,
+        "sizeMm": 2.822222222222222,
+        "lineMm": 3.81,
+        "heightMm": 76.2,
         "fits": true
       }
     },
@@ -436,17 +436,17 @@
           "h": 94.74835
         },
         "minPt": 7,
-        "maxPt": 11.641666666666666,
+        "maxPt": 8,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
-        "lines": ["We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed.", "", "We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed.", "We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed."],
-        "sizePt": 8.75,
-        "sizeMm": 3.0868055555555554,
-        "lineMm": 4.1671875,
-        "heightMm": 91.678125,
+        "lines": ["We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed.", "", "We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed.", "We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed."],
+        "sizePt": 8,
+        "sizeMm": 2.822222222222222,
+        "lineMm": 3.81,
+        "heightMm": 83.82000000000001,
         "fits": true
       }
     },
@@ -462,7 +462,7 @@
           "h": 94.74835
         },
         "minPt": 7,
-        "maxPt": 11.641666666666666,
+        "maxPt": 8,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
@@ -588,17 +588,17 @@
           "h": 128.655
         },
         "minPt": 10.5,
-        "maxPt": 17.5,
+        "maxPt": 10.5,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
-        "lines": ["word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word"],
-        "sizePt": 13.5,
-        "sizeMm": 4.762499999999999,
-        "lineMm": 6.429374999999999,
-        "heightMm": 128.58749999999998,
+        "lines": ["word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word"],
+        "sizePt": 10.5,
+        "sizeMm": 3.704166666666666,
+        "lineMm": 5.000624999999999,
+        "heightMm": 90.01124999999999,
         "fits": true
       }
     },
@@ -614,17 +614,17 @@
           "h": 128.655
         },
         "minPt": 10.5,
-        "maxPt": 17.5,
+        "maxPt": 10.5,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
-        "lines": ["We drove out before dawn with a", "thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed.", "", "We drove out before dawn with a", "thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed.", "We drove out before dawn with a", "thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed."],
-        "sizePt": 12.25,
-        "sizeMm": 4.321527777777777,
-        "lineMm": 5.834062499999999,
-        "heightMm": 128.34937499999998,
+        "lines": ["We drove out before dawn with a", "thermos and the radio on. By noon the", "road was dust and the map was wrong,", "so we stopped asking it. Somebody", "found a lake. Somebody else found the", "cake we forgot we packed.", "", "We drove out before dawn with a", "thermos and the radio on. By noon the", "road was dust and the map was wrong,", "so we stopped asking it. Somebody", "found a lake. Somebody else found the", "cake we forgot we packed.", "We drove out before dawn with a", "thermos and the radio on. By noon the", "road was dust and the map was wrong,", "so we stopped asking it. Somebody", "found a lake. Somebody else found the", "cake we forgot we packed."],
+        "sizePt": 10.5,
+        "sizeMm": 3.704166666666666,
+        "lineMm": 5.000624999999999,
+        "heightMm": 95.01187499999999,
         "fits": true
       }
     },
@@ -640,7 +640,7 @@
           "h": 128.655
         },
         "minPt": 10.5,
-        "maxPt": 17.5,
+        "maxPt": 10.5,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
@@ -766,7 +766,7 @@
           "h": 63.2
         },
         "minPt": 7,
-        "maxPt": 10,
+        "maxPt": 8,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
@@ -792,7 +792,7 @@
           "h": 63.2
         },
         "minPt": 7,
-        "maxPt": 10,
+        "maxPt": 8,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
@@ -818,7 +818,7 @@
           "h": 63.2
         },
         "minPt": 7,
-        "maxPt": 10,
+        "maxPt": 8,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
@@ -944,17 +944,17 @@
           "h": 183
         },
         "minPt": 11,
-        "maxPt": 22,
+        "maxPt": 14,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
-        "lines": ["word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word"],
-        "sizePt": 19,
-        "sizeMm": 6.7027777777777775,
-        "lineMm": 9.04875,
-        "heightMm": 180.975,
+        "lines": ["word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word"],
+        "sizePt": 14,
+        "sizeMm": 4.938888888888888,
+        "lineMm": 6.6674999999999995,
+        "heightMm": 100.01249999999999,
         "fits": true
       }
     },
@@ -970,17 +970,17 @@
           "h": 183
         },
         "minPt": 11,
-        "maxPt": 22,
+        "maxPt": 14,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
-        "lines": ["We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed.", "", "We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed.", "We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed."],
-        "sizePt": 17.25,
-        "sizeMm": 6.085416666666666,
-        "lineMm": 8.2153125,
-        "heightMm": 180.736875,
+        "lines": ["We drove out before dawn with a thermos", "and the radio on. By noon the road was", "dust and the map was wrong, so we stopped", "asking it. Somebody found a lake.", "Somebody else found the cake we forgot we", "packed.", "", "We drove out before dawn with a thermos", "and the radio on. By noon the road was", "dust and the map was wrong, so we stopped", "asking it. Somebody found a lake.", "Somebody else found the cake we forgot we", "packed.", "We drove out before dawn with a thermos", "and the radio on. By noon the road was", "dust and the map was wrong, so we stopped", "asking it. Somebody found a lake.", "Somebody else found the cake we forgot we", "packed."],
+        "sizePt": 14,
+        "sizeMm": 4.938888888888888,
+        "lineMm": 6.6674999999999995,
+        "heightMm": 126.68249999999999,
         "fits": true
       }
     },
@@ -996,7 +996,7 @@
           "h": 183
         },
         "minPt": 11,
-        "maxPt": 22,
+        "maxPt": 14,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
@@ -1122,17 +1122,17 @@
           "h": 189.4967
         },
         "minPt": 11,
-        "maxPt": 22,
+        "maxPt": 13.969999999999999,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
-        "lines": ["word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word"],
-        "sizePt": 18.25,
-        "sizeMm": 6.438194444444444,
-        "lineMm": 8.6915625,
-        "heightMm": 173.83125,
+        "lines": ["word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word"],
+        "sizePt": 13.969999999999999,
+        "sizeMm": 4.928305555555554,
+        "lineMm": 6.653212499999999,
+        "heightMm": 119.75782499999997,
         "fits": true
       }
     },
@@ -1148,17 +1148,17 @@
           "h": 189.4967
         },
         "minPt": 11,
-        "maxPt": 22,
+        "maxPt": 13.969999999999999,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
-        "lines": ["We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed.", "", "We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed.", "We drove out before dawn with", "a thermos and the radio on. By", "noon the road was dust and the", "map was wrong, so we stopped", "asking it. Somebody found a", "lake. Somebody else found the", "cake we forgot we packed."],
-        "sizePt": 17.75,
-        "sizeMm": 6.261805555555555,
-        "lineMm": 8.4534375,
-        "heightMm": 185.97562499999998,
+        "lines": ["We drove out before dawn with a", "thermos and the radio on. By noon the", "road was dust and the map was wrong,", "so we stopped asking it. Somebody", "found a lake. Somebody else found the", "cake we forgot we packed.", "", "We drove out before dawn with a", "thermos and the radio on. By noon the", "road was dust and the map was wrong,", "so we stopped asking it. Somebody", "found a lake. Somebody else found the", "cake we forgot we packed.", "We drove out before dawn with a", "thermos and the radio on. By noon the", "road was dust and the map was wrong,", "so we stopped asking it. Somebody", "found a lake. Somebody else found the", "cake we forgot we packed."],
+        "sizePt": 13.969999999999999,
+        "sizeMm": 4.928305555555554,
+        "lineMm": 6.653212499999999,
+        "heightMm": 126.41103749999998,
         "fits": true
       }
     },
@@ -1174,7 +1174,7 @@
           "h": 189.4967
         },
         "minPt": 11,
-        "maxPt": 22,
+        "maxPt": 13.969999999999999,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
@@ -1300,17 +1300,17 @@
           "h": 270
         },
         "minPt": 11,
-        "maxPt": 22,
+        "maxPt": 14,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
-        "lines": ["word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word", "word word word word word word word word"],
-        "sizePt": 22,
-        "sizeMm": 7.76111111111111,
-        "lineMm": 10.4775,
-        "heightMm": 157.1625,
+        "lines": ["word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word"],
+        "sizePt": 14,
+        "sizeMm": 4.938888888888888,
+        "lineMm": 6.6674999999999995,
+        "heightMm": 66.675,
         "fits": true
       }
     },
@@ -1326,17 +1326,17 @@
           "h": 270
         },
         "minPt": 11,
-        "maxPt": 22,
+        "maxPt": 14,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
-        "lines": ["We drove out before dawn with a thermos", "and the radio on. By noon the road was", "dust and the map was wrong, so we", "stopped asking it. Somebody found a", "lake. Somebody else found the cake we", "forgot we packed.", "", "We drove out before dawn with a thermos", "and the radio on. By noon the road was", "dust and the map was wrong, so we", "stopped asking it. Somebody found a", "lake. Somebody else found the cake we", "forgot we packed.", "We drove out before dawn with a thermos", "and the radio on. By noon the road was", "dust and the map was wrong, so we", "stopped asking it. Somebody found a", "lake. Somebody else found the cake we", "forgot we packed."],
-        "sizePt": 22,
-        "sizeMm": 7.76111111111111,
-        "lineMm": 10.4775,
-        "heightMm": 199.0725,
+        "lines": ["We drove out before dawn with a thermos and the radio on. By", "noon the road was dust and the map was wrong, so we stopped", "asking it. Somebody found a lake. Somebody else found the", "cake we forgot we packed.", "", "We drove out before dawn with a thermos and the radio on. By", "noon the road was dust and the map was wrong, so we stopped", "asking it. Somebody found a lake. Somebody else found the", "cake we forgot we packed.", "We drove out before dawn with a thermos and the radio on. By", "noon the road was dust and the map was wrong, so we stopped", "asking it. Somebody found a lake. Somebody else found the", "cake we forgot we packed."],
+        "sizePt": 14,
+        "sizeMm": 4.938888888888888,
+        "lineMm": 6.6674999999999995,
+        "heightMm": 86.6775,
         "fits": true
       }
     },
@@ -1352,17 +1352,17 @@
           "h": 270
         },
         "minPt": 11,
-        "maxPt": 22,
+        "maxPt": 14,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
-        "lines": ["word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word word word word", "word word word word word word word word"],
-        "sizePt": 16,
-        "sizeMm": 5.644444444444444,
-        "lineMm": 7.62,
-        "heightMm": 251.46,
+        "lines": ["word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word", "word word word word word word word word word word word word"],
+        "sizePt": 14,
+        "sizeMm": 4.938888888888888,
+        "lineMm": 6.6674999999999995,
+        "heightMm": 200.02499999999998,
         "fits": true
       }
     },
@@ -1478,17 +1478,17 @@
           "h": 128.155
         },
         "minPt": 10.5,
-        "maxPt": 17.5,
+        "maxPt": 10.5,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
-        "lines": ["word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word", "word word word word word word"],
-        "sizePt": 13.25,
-        "sizeMm": 4.674305555555555,
-        "lineMm": 6.310312499999999,
-        "heightMm": 126.20624999999998,
+        "lines": ["word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word word word word word word word", "word"],
+        "sizePt": 10.5,
+        "sizeMm": 3.704166666666666,
+        "lineMm": 5.000624999999999,
+        "heightMm": 90.01124999999999,
         "fits": true
       }
     },
@@ -1504,17 +1504,17 @@
           "h": 128.155
         },
         "minPt": 10.5,
-        "maxPt": 17.5,
+        "maxPt": 10.5,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null
       },
       "expected": {
-        "lines": ["We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed.", "", "We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed.", "We drove out before dawn with a", "thermos and the radio on. By noon", "the road was dust and the map was", "wrong, so we stopped asking it.", "Somebody found a lake. Somebody", "else found the cake we forgot we", "packed."],
-        "sizePt": 12,
-        "sizeMm": 4.2333333333333325,
-        "lineMm": 5.714999999999999,
-        "heightMm": 125.72999999999998,
+        "lines": ["We drove out before dawn with a", "thermos and the radio on. By noon the", "road was dust and the map was wrong,", "so we stopped asking it. Somebody", "found a lake. Somebody else found the", "cake we forgot we packed.", "", "We drove out before dawn with a", "thermos and the radio on. By noon the", "road was dust and the map was wrong,", "so we stopped asking it. Somebody", "found a lake. Somebody else found the", "cake we forgot we packed.", "We drove out before dawn with a", "thermos and the radio on. By noon the", "road was dust and the map was wrong,", "so we stopped asking it. Somebody", "found a lake. Somebody else found the", "cake we forgot we packed."],
+        "sizePt": 10.5,
+        "sizeMm": 3.704166666666666,
+        "lineMm": 5.000624999999999,
+        "heightMm": 95.01187499999999,
         "fits": true
       }
     },
@@ -1530,7 +1530,7 @@
           "h": 128.155
         },
         "minPt": 10.5,
-        "maxPt": 17.5,
+        "maxPt": 10.5,
         "lineHeight": 1.35,
         "measure": "courierPrime",
         "maxLines": null

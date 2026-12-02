@@ -110,7 +110,7 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                       ZmChip(
                         label: '$n pages',
                         selected: n == _pageCount,
-                        lockShown: isProFeature('pages.$n'),
+                        lockShown: !allowed('pages.$n'),
                         locked: !allowed('pages.$n'),
                         onPressed: () {
                           if (!allowOrUpgrade(context, ref, 'pages.$n')) return;
@@ -136,7 +136,7 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                       label: p.label,
                       sub: p.detail,
                       selected: p.key == _paper,
-                      lockShown: isProFeature('paper.${p.key.key}'),
+                      lockShown: !allowed('paper.${p.key.key}'),
                       locked: !allowed('paper.${p.key.key}'),
                       onPressed: () {
                         if (!allowOrUpgrade(context, ref, 'paper.${p.key.key}')) return;
@@ -155,7 +155,7 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                       label: pt.label,
                       leading: PatternSwatch(pt.key, selected: pt.key == _background),
                       selected: pt.key == _background,
-                      lockShown: pt.feature != null && isProFeature(pt.feature!),
+                      lockShown: pt.feature != null && !allowed(pt.feature!),
                       locked: pt.feature != null && !allowed(pt.feature!),
                       onPressed: () {
                         if (pt.feature != null && !allowOrUpgrade(context, ref, pt.feature!)) return;

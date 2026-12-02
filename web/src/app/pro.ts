@@ -2,6 +2,7 @@
 // signature with WebCrypto and applies the rules in core/pro.ts.
 // Replaces the demo's "Unlock Pro" switch: the only way in is a signed pass.
 
+import { formatProKey } from '../core/prokey.ts';
 import { PRO_PASS_KEYS } from '../core/config.ts';
 import { base64UrlDecode, judgePass, parsePass, type PassProblem, type ProPassClaims } from '../core/pro.ts';
 import { exportsLeft, recordExport, type ExportLog } from '../core/quota.ts';
@@ -9,6 +10,7 @@ import * as store from './storage.ts';
 
 const PASS_META = 'proPass';
 const DEVICE_META = 'deviceId';
+const KEY_META = 'proKey';
 
 export interface ProStatus {
   pro: boolean;
@@ -105,7 +107,13 @@ export async function redeemKey(key: string): Promise<RedeemOutcome> {
   if (!res.ok || !data.pass) return { ok: false, message: MESSAGES[data.error ?? ''] ?? 'Something went wrong. Please try again.' };
   const status = await savePass(data.pass);
   if (!status.pro) return { ok: false, message: 'The key worked but this app couldn’t verify it. Please update the app.' };
+  await store.setMeta(KEY_META, formatProKey(key));
   return { ok: true, devicesUsed: data.devicesUsed ?? 1, maxDevices: data.maxDevices ?? 2 };
+}
+
+/** The friend key redeemed on this device, to show (and copy) in the menu. */
+export async function savedProKey(): Promise<string | null> {
+  return store.getMeta<string | null>(KEY_META, null);
 }
 
 // ---- the free export allowance (core/quota.ts), per device until accounts exist

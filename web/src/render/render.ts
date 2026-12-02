@@ -79,7 +79,7 @@ export function pageTextLayout(zine: Zine, pageNumber: number, overrides: Partia
       return { ...t, box: boxes.caption!, bold: false, align: 'left', valign: 'bottom' };
     }
     if (page.textMode === 'full' && page.body) {
-      const r = fullTextRangePt(W);
+      const r = fullTextRangePt(W, page.textSize);
       const t = fitText(page.body, boxes.full!, r.min, r.max, lh, measureRegular);
       return { ...t, box: boxes.full!, bold: false, align: 'left', valign: 'top' };
     }

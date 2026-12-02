@@ -61,7 +61,7 @@
       "input": {
         "name": "FREE_EXPORTS_PER_MONTH"
       },
-      "expected": 20
+      "expected": 5
     },
     {
       "name": "FORMATS",
@@ -150,9 +150,9 @@
           "max": 14
         },
         "full": {
-          "maxDivisor": 6,
-          "maxMin": 10,
-          "maxMax": 22,
+          "maxDivisor": 10,
+          "maxMin": 8,
+          "maxMax": 14,
           "minDivisor": 10,
           "minMin": 7,
           "minMax": 11

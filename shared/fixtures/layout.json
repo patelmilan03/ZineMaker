@@ -43,7 +43,31 @@
         "pageWmm": 30
       },
       "expected": {
-        "max": 10,
+        "max": 8,
+        "min": 7
+      }
+    },
+    {
+      "name": "fullTextRangePt 30 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 30,
+        "size": "small"
+      },
+      "expected": {
+        "max": 6.4,
+        "min": 6.4
+      }
+    },
+    {
+      "name": "fullTextRangePt 30 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 30,
+        "size": "large"
+      },
+      "expected": {
+        "max": 10.4,
         "min": 7
       }
     },
@@ -89,7 +113,31 @@
         "pageWmm": 50
       },
       "expected": {
-        "max": 10,
+        "max": 8,
+        "min": 7
+      }
+    },
+    {
+      "name": "fullTextRangePt 50 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 50,
+        "size": "small"
+      },
+      "expected": {
+        "max": 6.4,
+        "min": 6.4
+      }
+    },
+    {
+      "name": "fullTextRangePt 50 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 50,
+        "size": "large"
+      },
+      "expected": {
+        "max": 10.4,
         "min": 7
       }
     },
@@ -135,7 +183,31 @@
         "pageWmm": 57
       },
       "expected": {
-        "max": 10,
+        "max": 8,
+        "min": 7
+      }
+    },
+    {
+      "name": "fullTextRangePt 57 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 57,
+        "size": "small"
+      },
+      "expected": {
+        "max": 6.4,
+        "min": 6.4
+      }
+    },
+    {
+      "name": "fullTextRangePt 57 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 57,
+        "size": "large"
+      },
+      "expected": {
+        "max": 10.4,
         "min": 7
       }
     },
@@ -181,7 +253,31 @@
         "pageWmm": 58
       },
       "expected": {
-        "max": 10,
+        "max": 8,
+        "min": 7
+      }
+    },
+    {
+      "name": "fullTextRangePt 58 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 58,
+        "size": "small"
+      },
+      "expected": {
+        "max": 6.4,
+        "min": 6.4
+      }
+    },
+    {
+      "name": "fullTextRangePt 58 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 58,
+        "size": "large"
+      },
+      "expected": {
+        "max": 10.4,
         "min": 7
       }
     },
@@ -227,7 +323,31 @@
         "pageWmm": 100
       },
       "expected": {
-        "max": 16.666666666666668,
+        "max": 10,
+        "min": 10
+      }
+    },
+    {
+      "name": "fullTextRangePt 100 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 100,
+        "size": "small"
+      },
+      "expected": {
+        "max": 8,
+        "min": 8
+      }
+    },
+    {
+      "name": "fullTextRangePt 100 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 100,
+        "size": "large"
+      },
+      "expected": {
+        "max": 13,
         "min": 10
       }
     },
@@ -273,7 +393,31 @@
         "pageWmm": 142
       },
       "expected": {
-        "max": 22,
+        "max": 14,
+        "min": 11
+      }
+    },
+    {
+      "name": "fullTextRangePt 142 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 142,
+        "size": "small"
+      },
+      "expected": {
+        "max": 11.200000000000001,
+        "min": 11
+      }
+    },
+    {
+      "name": "fullTextRangePt 142 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 142,
+        "size": "large"
+      },
+      "expected": {
+        "max": 18.2,
         "min": 11
       }
     },
@@ -319,7 +463,31 @@
         "pageWmm": 143
       },
       "expected": {
-        "max": 22,
+        "max": 14,
+        "min": 11
+      }
+    },
+    {
+      "name": "fullTextRangePt 143 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 143,
+        "size": "small"
+      },
+      "expected": {
+        "max": 11.200000000000001,
+        "min": 11
+      }
+    },
+    {
+      "name": "fullTextRangePt 143 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 143,
+        "size": "large"
+      },
+      "expected": {
+        "max": 18.2,
         "min": 11
       }
     },
@@ -365,7 +533,31 @@
         "pageWmm": 250
       },
       "expected": {
-        "max": 22,
+        "max": 14,
+        "min": 11
+      }
+    },
+    {
+      "name": "fullTextRangePt 250 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 250,
+        "size": "small"
+      },
+      "expected": {
+        "max": 11.200000000000001,
+        "min": 11
+      }
+    },
+    {
+      "name": "fullTextRangePt 250 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 250,
+        "size": "large"
+      },
+      "expected": {
+        "max": 18.2,
         "min": 11
       }
     },
@@ -411,7 +603,31 @@
         "pageWmm": 74.25
       },
       "expected": {
-        "max": 12.375,
+        "max": 8,
+        "min": 7.425
+      }
+    },
+    {
+      "name": "fullTextRangePt 74.25 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 74.25,
+        "size": "small"
+      },
+      "expected": {
+        "max": 6.4,
+        "min": 6.4
+      }
+    },
+    {
+      "name": "fullTextRangePt 74.25 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 74.25,
+        "size": "large"
+      },
+      "expected": {
+        "max": 10.4,
         "min": 7.425
       }
     },
@@ -457,7 +673,31 @@
         "pageWmm": 69.85
       },
       "expected": {
-        "max": 11.641666666666666,
+        "max": 8,
+        "min": 7
+      }
+    },
+    {
+      "name": "fullTextRangePt 69.85 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 69.85,
+        "size": "small"
+      },
+      "expected": {
+        "max": 6.4,
+        "min": 6.4
+      }
+    },
+    {
+      "name": "fullTextRangePt 69.85 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 69.85,
+        "size": "large"
+      },
+      "expected": {
+        "max": 10.4,
         "min": 7
       }
     },
@@ -503,7 +743,31 @@
         "pageWmm": 105
       },
       "expected": {
-        "max": 17.5,
+        "max": 10.5,
+        "min": 10.5
+      }
+    },
+    {
+      "name": "fullTextRangePt 105 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 105,
+        "size": "small"
+      },
+      "expected": {
+        "max": 8.4,
+        "min": 8.4
+      }
+    },
+    {
+      "name": "fullTextRangePt 105 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 105,
+        "size": "large"
+      },
+      "expected": {
+        "max": 13.65,
         "min": 10.5
       }
     },
@@ -549,7 +813,31 @@
         "pageWmm": 52.5
       },
       "expected": {
-        "max": 10,
+        "max": 8,
+        "min": 7
+      }
+    },
+    {
+      "name": "fullTextRangePt 52.5 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 52.5,
+        "size": "small"
+      },
+      "expected": {
+        "max": 6.4,
+        "min": 6.4
+      }
+    },
+    {
+      "name": "fullTextRangePt 52.5 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 52.5,
+        "size": "large"
+      },
+      "expected": {
+        "max": 10.4,
         "min": 7
       }
     },
@@ -595,7 +883,31 @@
         "pageWmm": 148.5
       },
       "expected": {
-        "max": 22,
+        "max": 14,
+        "min": 11
+      }
+    },
+    {
+      "name": "fullTextRangePt 148.5 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 148.5,
+        "size": "small"
+      },
+      "expected": {
+        "max": 11.200000000000001,
+        "min": 11
+      }
+    },
+    {
+      "name": "fullTextRangePt 148.5 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 148.5,
+        "size": "large"
+      },
+      "expected": {
+        "max": 18.2,
         "min": 11
       }
     },
@@ -641,7 +953,31 @@
         "pageWmm": 139.7
       },
       "expected": {
-        "max": 22,
+        "max": 13.969999999999999,
+        "min": 11
+      }
+    },
+    {
+      "name": "fullTextRangePt 139.7 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 139.7,
+        "size": "small"
+      },
+      "expected": {
+        "max": 11.176,
+        "min": 11
+      }
+    },
+    {
+      "name": "fullTextRangePt 139.7 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 139.7,
+        "size": "large"
+      },
+      "expected": {
+        "max": 18.160999999999998,
         "min": 11
       }
     },
@@ -687,7 +1023,31 @@
         "pageWmm": 210
       },
       "expected": {
-        "max": 22,
+        "max": 14,
+        "min": 11
+      }
+    },
+    {
+      "name": "fullTextRangePt 210 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 210,
+        "size": "small"
+      },
+      "expected": {
+        "max": 11.200000000000001,
+        "min": 11
+      }
+    },
+    {
+      "name": "fullTextRangePt 210 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 210,
+        "size": "large"
+      },
+      "expected": {
+        "max": 18.2,
         "min": 11
       }
     },
@@ -733,7 +1093,31 @@
         "pageWmm": 105
       },
       "expected": {
-        "max": 17.5,
+        "max": 10.5,
+        "min": 10.5
+      }
+    },
+    {
+      "name": "fullTextRangePt 105 small",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 105,
+        "size": "small"
+      },
+      "expected": {
+        "max": 8.4,
+        "min": 8.4
+      }
+    },
+    {
+      "name": "fullTextRangePt 105 large",
+      "fn": "fullTextRangePt",
+      "input": {
+        "pageWmm": 105,
+        "size": "large"
+      },
+      "expected": {
+        "max": 13.65,
         "min": 10.5
       }
     },

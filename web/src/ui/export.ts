@@ -67,6 +67,18 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const exportBtn = h('button', { class: 'btn primary wide', type: 'button' }, icon('download', 18), h('span', { text: 'Export PDF' }));
   const testBtn = h('button', { class: 'btn secondary wide', type: 'button' }, icon('fold', 18), h('span', { text: 'Print test sheet' }));
   exportBtn.addEventListener('click', () => run(false));
+  // Free users see how many PDFs are left this month; hidden for Pro.
+  const quotaBox = h('p', { class: 'quota-box', hidden: true, 'aria-live': 'polite' });
+  async function syncQuota(): Promise<void> {
+    if (app.state.pro) {
+      quotaBox.hidden = true;
+      return;
+    }
+    const left = Math.max(0, await exportsLeftThisMonth(FREE_EXPORTS_PER_MONTH));
+    if (app.state.pro) return;
+    quotaBox.textContent = `${left} ${left === 1 ? 'export' : 'exports'} left this month`;
+    quotaBox.hidden = false;
+  }
   testBtn.addEventListener('click', () => run(true));
   const result = h('div', { class: 'result', hidden: true, 'aria-live': 'polite' });
 
@@ -112,6 +124,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       h(
         'section',
         { class: 'block actions-block' },
+        quotaBox,
         exportBtn,
         testBtn,
         h('p', { class: 'note', text: 'The test sheet has big page numbers instead of your content, so you can check the fold order on scrap paper first.' }),
@@ -132,6 +145,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       c.setAttribute('aria-pressed', String(c.dataset.paper === zine.paper));
       c.classList.toggle('locked', !app.isAllowed(c.dataset.feature!));
     });
+    void syncQuota();
     steps.textContent = '';
     printInstructions(zine.format).steps.forEach((s) => steps.appendChild(h('li', { text: s })));
     if (zine.format === 'mini') steps.appendChild(h('li', { text: 'Cut only the dashed line in the middle, then fold (see How to fold).' }));
@@ -233,7 +247,10 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           if (text && !cancelled) progLabel.textContent = text;
         },
       });
-      if (!test && !app.state.pro) await countExport();
+      if (!test && !app.state.pro) {
+        await countExport();
+        void syncQuota();
+      }
       lastResult = { blob: out.blob, name: pdfFilename(zine, test), test };
       overlay.hidden = true;
       running = false;

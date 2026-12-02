@@ -656,7 +656,7 @@ class _TextControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller;
     final mode = c.page.textMode;
-    final range = fullTextRangePt(zinePageSize(c.zine).widthMm);
+    final range = fullTextRangePt(zinePageSize(c.zine).widthMm, c.page.textSize);
     final t = pageTextLayout(c.zine, c.selected);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Segmented<TextMode>(
@@ -674,6 +674,14 @@ class _TextControls extends StatelessWidget {
         _GuardedText(controller: c, field: TextField.caption, label: 'Caption', hint: 'A short line at the bottom of the page', lines: 3)
       else if (mode == TextMode.full) ...[
         _GuardedText(controller: c, field: TextField.body, label: 'Page text', hint: 'Write as much as the page holds', lines: 7),
+        const SizedBox(height: 10),
+        Segmented<TextSize>(
+          label: 'Text size',
+          options: const [SegOption(TextSize.small, 'Small'), SegOption(TextSize.medium, 'Medium'), SegOption(TextSize.large, 'Large')],
+          value: c.page.textSize,
+          onChanged: c.setTextSize,
+        ),
+        const SizedBox(height: 6),
         Text(
           t != null
               ? 'Set at ${(t.sizeMm * ptPerMm).toStringAsFixed(1)} pt. Text shrinks to fit, down to ${range.min.toStringAsFixed(1)} pt.'

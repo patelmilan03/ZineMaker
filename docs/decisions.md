@@ -259,6 +259,8 @@ Every decision Milan approves lands here: context, options, the decision and its
 - `TIERS` gains `'exports.unlimited': 'pro'`; config gains `FREE_EXPORTS_PER_MONTH = 20`.
 - Assumption to confirm later: the month boundary is UTC, so the reset date shown may differ by a day from local time.
 
+**Amended 2026-12-02 (Milan).** The free quota drops from 20 to **5 print-ready PDFs a month** (`FREE_EXPORTS_PER_MONTH = 5` in both codebases). Export shows free users a small "N exports left this month" box; Pro users don't see it. Free layouts are capped at 4: the 3 built-in ones plus 1 custom layout saved on the device only.
+
 ---
 
 ## D8. Analytics and crash reports

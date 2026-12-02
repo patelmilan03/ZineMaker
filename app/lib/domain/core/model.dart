@@ -124,6 +124,7 @@ class Page {
     required this.backMode,
     required this.backText,
     required this.background,
+    this.textSize = TextSize.medium,
   });
 
   factory Page.fromJson(Map<String, dynamic> json) => Page(
@@ -135,6 +136,7 @@ class Page {
         backMode: BackMode.parse(json['backMode'] as String),
         backText: json['backText'] as String,
         background: PageBackground.parse(json['background'] as String),
+        textSize: TextSize.parse(json['textSize'] as String?),
       );
 
   final Photo? photo; // photo + cover pages
@@ -145,6 +147,7 @@ class Page {
   final BackMode backMode; // back cover
   final String backText;
   final PageBackground background; // page override
+  final TextSize textSize; // full-page text size; stored only when not medium
 
   Page copyWith({
     Photo? photo,
@@ -156,6 +159,7 @@ class Page {
     BackMode? backMode,
     String? backText,
     PageBackground? background,
+    TextSize? textSize,
   }) =>
       Page(
         photo: clearPhoto ? null : (photo ?? this.photo),
@@ -166,6 +170,7 @@ class Page {
         backMode: backMode ?? this.backMode,
         backText: backText ?? this.backText,
         background: background ?? this.background,
+        textSize: textSize ?? this.textSize,
       );
 
   Map<String, Object?> toJson() => {
@@ -177,6 +182,7 @@ class Page {
         'backMode': backMode.key,
         'backText': backText,
         'background': background.key,
+        if (textSize != TextSize.medium) 'textSize': textSize.key,
       };
 }
 

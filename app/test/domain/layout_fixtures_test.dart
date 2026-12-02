@@ -1,3 +1,4 @@
+import 'package:zinemaker/domain/core/config.dart' show TextSize;
 import 'package:zinemaker/domain/core/layout.dart';
 
 import 'support/fixtures.dart';
@@ -16,7 +17,7 @@ void main() {
         },
       'pageMargin' => pageMargin(w()),
       'captionSizePt' => captionSizePt(w()),
-      'fullTextRangePt' => fullTextRangePt(w()),
+      'fullTextRangePt' => fullTextRangePt(w(), TextSize.parse(i['size'] as String?)),
       'titleRangePt' => titleRangePt(w()),
       'backSizePt' => backSizePt(w()),
       'pageBoxes' => pageBoxes(PageRole.parse(i['role'] as String), w(), (i['pageHmm'] as num).toDouble()),

@@ -241,7 +241,7 @@ class ZmChip extends StatelessWidget {
   final String? sub;
   final bool selected;
   final bool locked; // feature not allowed now: dimmed
-  final bool lockShown; // Pro feature: lock icon even when unlocked (demo)
+  final bool lockShown; // Pro feature not unlocked yet: lock icon
   final Widget? leading;
   final bool onLight;
   final VoidCallback onPressed;

@@ -110,12 +110,10 @@ double captionSizePt(double pageWmm) {
   return _clamp(pageWmm / c.divisor, c.min, c.max);
 }
 
-PtRange fullTextRangePt(double pageWmm) {
+PtRange fullTextRangePt(double pageWmm, [TextSize size = TextSize.medium]) {
   final f = typeSettings.full;
-  return PtRange(
-    max: _clamp(pageWmm / f.maxDivisor, f.maxMin, f.maxMax),
-    min: _clamp(pageWmm / f.minDivisor, f.minMin, f.minMax),
-  );
+  final max = _clamp(pageWmm / f.maxDivisor, f.maxMin, f.maxMax) * size.scale;
+  return PtRange(max: max, min: math.min(max, _clamp(pageWmm / f.minDivisor, f.minMin, f.minMax)));
 }
 
 PtRange titleRangePt(double pageWmm) {

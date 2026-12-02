@@ -551,3 +551,11 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
   .f3-controls { justify-content: center; }
   .f3-controls .seg { flex: 1 1 100%; }
 }
+
+/* Free export allowance on the Export screen (hidden for Pro). */
+.quota-box { margin: 0 0 4px; padding: 10px 14px; border-radius: 14px; background: var(--surface-2, rgba(255, 255, 255, 0.7)); color: var(--ink); font-size: 14px; font-weight: 700; }
+.quota-box[hidden] { display: none; }
+/* Pro key shown in the menu, with a copy button. */
+.key-row[hidden] { display: none; }
+.key-row:hover { background: transparent; }
+.key-code { font-family: 'Courier Prime', monospace; font-weight: 700; letter-spacing: 0.04em; }

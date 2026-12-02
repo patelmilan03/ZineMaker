@@ -2,12 +2,14 @@
 // a zine's More sheet, library actions and fold help.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../data/services/pro_service.dart';
 import '../../domain/core/config.dart';
 import '../../domain/core/model.dart';
+import '../../domain/core/pro_key.dart';
 import '../../domain/core/model.dart' as core show changeFormat;
 import '../../routing/routes.dart';
 import '../fold/diagrams.dart';
@@ -105,6 +107,7 @@ void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId
             if (!pro) openRedeem(context, ref);
           },
         ),
+        if (pro) const _ProKeyRow(),
         ListItem(
           icon: 'copy',
           title: 'Add the sample zines again',
@@ -202,6 +205,13 @@ class _RedeemDialogState extends ConsumerState<_RedeemDialog> {
             textCapitalization: TextCapitalization.characters,
             autocorrect: false,
             enableSuggestions: false,
+            // Hyphens go in as the key is typed; pastes are reformatted.
+            inputFormatters: [
+              TextInputFormatter.withFunction((old, next) {
+                final v = formatProKey(next.text);
+                return TextEditingValue(text: v, selection: TextSelection.collapsed(offset: v.length));
+              }),
+            ],
             onSubmitted: (_) => _submit(),
             style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, color: Zm.ink),
             decoration: zmFieldDecoration(label: 'Pro key', hint: 'ZM-XXXX-XXXX-XXXX-XXXX'),
@@ -330,6 +340,37 @@ void openFoldSteps(BuildContext context, {required bool mini, String? note}) {
         ),
     ]),
   );
+}
+
+/// The friend key redeemed on this device, with a copy button. Hidden when
+/// Pro came some other way (no key stored).
+class _ProKeyRow extends ConsumerWidget {
+  const _ProKeyRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => FutureBuilder<String?>(
+        future: ref.read(appServicesProvider).pro.savedKey(),
+        builder: (context, snap) {
+          final key = snap.data;
+          if (key == null) return const SizedBox.shrink();
+          return ListItem(
+            key: const ValueKey('pro-key-row'),
+            icon: 'lock',
+            title: 'Your Pro key',
+            sub: key,
+            trailing: ZmButton(
+              label: 'Copy',
+              icon: 'copy',
+              kind: ZmButtonKind.secondary,
+              small: true,
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: key));
+                if (context.mounted) toast(context, 'Pro key copied');
+              },
+            ),
+          );
+        },
+      );
 }
 
 /// Asks for a new format and page count for [zine]. When some pages with

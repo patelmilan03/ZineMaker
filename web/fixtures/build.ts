@@ -152,6 +152,9 @@ function layoutCases(): FixtureCase[] {
     cases.push({ name: `pageMargin ${w}`, fn: 'pageMargin', input: { pageWmm: w }, expected: L.pageMargin(w) });
     cases.push({ name: `captionSizePt ${w}`, fn: 'captionSizePt', input: { pageWmm: w }, expected: L.captionSizePt(w) });
     cases.push({ name: `fullTextRangePt ${w}`, fn: 'fullTextRangePt', input: { pageWmm: w }, expected: L.fullTextRangePt(w) });
+    for (const size of ['small', 'large'] as const) {
+      cases.push({ name: `fullTextRangePt ${w} ${size}`, fn: 'fullTextRangePt', input: { pageWmm: w, size }, expected: L.fullTextRangePt(w, size) });
+    }
     cases.push({ name: `titleRangePt ${w}`, fn: 'titleRangePt', input: { pageWmm: w }, expected: L.titleRangePt(w) });
     cases.push({ name: `backSizePt ${w}`, fn: 'backSizePt', input: { pageWmm: w }, expected: L.backSizePt(w) });
   }

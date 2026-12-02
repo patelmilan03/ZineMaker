@@ -110,8 +110,9 @@ Planned changes:
 | Counter | Free | Pro | Rules |
 |---|---|---|---|
 | Zines created, lifetime | 3 | unlimited | Only goes up. New, Duplicate and import count; samples and Drive restores don't. Zines past the limit can be edited, but 3D preview, export, test sheet and backup are locked |
-| PDF exports per calendar month (UTC, to confirm) | 20 | unlimited | Only goes up within a month. New PDF builds count; Save again and the test sheet don't |
+| PDF exports per calendar month (UTC, to confirm) | 5 (was 20; D6e amended 2026-12-02) | unlimited | Only goes up within a month. New PDF builds count; Save again and the test sheet don't |
 
+- Free users also get 4 layouts: 3 built-in plus 1 custom layout, saved on the device only (not backed up or synced).
 - Offline creations and exports are counted on the device and settled when the device is online (D6d, D6e).
 - Because export runs on the device, a modified client could skip these checks. That's accepted.
 

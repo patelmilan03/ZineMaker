@@ -22,7 +22,10 @@ Today the free tier makes a complete 8-page zine on A4 or US Letter. Pro adds le
 | Dot-grid background | Pro | Built |
 | Grid spacing, ink colour, strength | Pro | Built |
 | Grid or plain border around Fit photos | Free | Built |
-| PDF export and fold test sheet | Free | Built |
+| PDF export: 5 print-ready PDFs a month (Export shows how many are left); fold test sheet unlimited | Free | Built |
+| Unlimited PDF exports | Pro | Built |
+| Layouts: 4 (3 built-in + 1 custom, saved on the device only) | Free | Limit agreed 2026-12-02 |
+| Text page font size: small, medium, large | Free | Built |
 | 3D preview and 3D folding tutorial | Free | Built |
 
 The demo's test switch is gone (D18): Pro is unlocked by a friend Pro key until payments arrive.
@@ -65,8 +68,11 @@ Every free or Pro change lands here as a row, newest first. Brainstorm rows mark
 
 | Date | Change | Tier |
 |---|---|---|
+| 2026-12-02 | Free exports cut from 20 to 5 print-ready PDFs a month; Export shows "N exports left this month" to free users (D6e amended) | Free |
+| 2026-12-02 | Free layouts: 4 in total, 3 built-in plus 1 custom layout saved on the device only | Free |
+| 2026-12-02 | Full-page text gets a size choice (small, medium, large); the default is smaller than before | Free |
 | 2026-11-30 | Friend Pro keys: one-time keys Milan hands out, each unlocks Pro on 2 devices, entered from the menu (D18) | Pro |
-| 2026-11-30 | Until accounts: 20 print-ready PDFs a month counted per device; no sign-in and no zine limit yet (D18c) | Free |
+| 2026-11-30 | Until accounts: 20 (now 5) print-ready PDFs a month counted per device; no sign-in and no zine limit yet (D18c) | Free |
 | 2026-11-27 | Premium template library (idea, not scheduled): curated, striking zine templates; designs brainstormed in Claude Design and handed over by Milan to implement | Pro |
 | 2026-11-27 | Free limit reduced from 5 to 3 zine creations per account; Drive backup for free users follows (3 zines) | Free |
 | 2026-11-27 | Free: 5 zine creations per Google account, for life (New, Duplicate and import count; samples and Drive restores don't; deleting never gives a creation back). Zines beyond the limit can be edited but 3D preview, PDF export, fold test sheet and Drive backup stay locked until Pro (reverses "Unlimited saved zines"; limit since reduced to 3) | Free |

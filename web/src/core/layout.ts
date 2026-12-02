@@ -3,7 +3,7 @@
 // Shared by the editor, the 3D preview and the PDF export, so what you see
 // is what prints. Ports to Dart unchanged.
 
-import { TYPE, PHOTO, PRINT } from './config.ts';
+import { TYPE, PHOTO, PRINT, TEXT_SIZE_SCALE, type TextSize } from './config.ts';
 
 export const MM_PER_PT = 25.4 / 72;
 export const PT_PER_MM = 72 / 25.4;
@@ -94,12 +94,10 @@ export function captionSizePt(pageWmm: number): number {
   return clamp(pageWmm / c.divisor, c.min, c.max);
 }
 
-export function fullTextRangePt(pageWmm: number): { max: number; min: number } {
+export function fullTextRangePt(pageWmm: number, size: TextSize = 'medium'): { max: number; min: number } {
   const f = TYPE.full;
-  return {
-    max: clamp(pageWmm / f.maxDivisor, f.maxMin, f.maxMax),
-    min: clamp(pageWmm / f.minDivisor, f.minMin, f.minMax),
-  };
+  const max = clamp(pageWmm / f.maxDivisor, f.maxMin, f.maxMax) * TEXT_SIZE_SCALE[size];
+  return { max, min: Math.min(max, clamp(pageWmm / f.minDivisor, f.minMin, f.minMax)) };
 }
 
 export function titleRangePt(pageWmm: number): { max: number; min: number } {

@@ -48,6 +48,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   bool _running = false;
   bool _cancelled = false;
   double _progress = 0;
+  int _exportsDone = 0; // bumps the quota box after each counted export
   String _progLabel = 'Preparing…';
 
   @override
@@ -106,6 +107,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       if (!test && !pro) await proService.countExport();
       if (!mounted) return;
       setState(() {
+        if (!test && !pro) _exportsDone++;
         _running = false;
         _last = _Result(out.bytes, zinePdfFilename(zine, test: test), test);
       });
@@ -184,7 +186,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                         label: p.label,
                         sub: p.detail,
                         selected: p.key == zine.paper,
-                        lockShown: isProFeature('paper.${p.key.key}'),
+                        lockShown: !(lib?.isAllowed('paper.${p.key.key}') ?? false),
                         locked: !(lib?.isAllowed('paper.${p.key.key}') ?? false),
                         onPressed: () => _setPaper(zine, p.key),
                       ),
@@ -230,6 +232,10 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                     ),
                   LinkButton(label: 'How to fold', color: Zm.onBg, onPressed: () => openFoldHelp(context, zine)),
                   const SizedBox(height: 18),
+                  if (!(lib?.pro ?? false)) ...[
+                    _QuotaBox(key: ValueKey('quota-$_exportsDone')),
+                    const SizedBox(height: 10),
+                  ],
                   ZmButton(
                     key: const Key('export-pdf'),
                     label: 'Export PDF',
@@ -317,6 +323,26 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
             ),
           ),
         ),
+      );
+}
+
+/// "N exports left this month" for free users.
+class _QuotaBox extends ConsumerWidget {
+  const _QuotaBox({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => FutureBuilder<int>(
+        future: ref.read(appServicesProvider).pro.exportsLeftThisMonth(freeExportsPerMonth),
+        builder: (context, snap) {
+          if (!snap.hasData) return const SizedBox(height: 40);
+          final left = math.max(0, snap.data!);
+          return Container(
+            key: const Key('export-quota'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(color: Zm.surface, borderRadius: BorderRadius.circular(14)),
+            child: Text('$left ${left == 1 ? 'export' : 'exports'} left this month', style: zmItemTitle),
+          );
+        },
       );
 }
 

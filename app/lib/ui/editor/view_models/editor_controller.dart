@@ -149,6 +149,11 @@ class EditorController extends ChangeNotifier {
     _commit(_withPage(zine, _selected, page.copyWith(textMode: mode)));
   }
 
+  void setTextSize(TextSize size) {
+    if (page.textSize == size) return;
+    _commit(_withPage(zine, _selected, page.copyWith(textSize: size)));
+  }
+
   void setBackMode(BackMode mode) {
     if (page.backMode == mode) return;
     _commit(_withPage(zine, _selected, page.copyWith(backMode: mode)));

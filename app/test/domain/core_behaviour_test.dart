@@ -212,7 +212,7 @@ void main() {
       expect(isProFeature('zines.unlimited'), isTrue);
       expect(isProFeature('exports.unlimited'), isTrue);
       expect(freeZineLimit, 3);
-      expect(freeExportsPerMonth, 20);
+      expect(freeExportsPerMonth, 5);
     });
 
     test('unknown features stay locked, even for Pro', () {

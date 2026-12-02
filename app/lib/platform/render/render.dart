@@ -92,7 +92,7 @@ PageTextLayout? pageTextLayout(Zine zine, int pageNumber, [Page? page]) {
         return PageTextLayout(t, box: boxes.caption!, bold: false, align: TextAlign.left, valign: TextVAlign.bottom);
       }
       if (page.textMode == TextMode.full && page.body.isNotEmpty) {
-        final r = fullTextRangePt(W);
+        final r = fullTextRangePt(W, page.textSize);
         final t = fitText(page.body, boxes.full!, r.min, r.max, lh, _measureRegular);
         return PageTextLayout(t, box: boxes.full!, bold: false, align: TextAlign.left, valign: TextVAlign.top);
       }

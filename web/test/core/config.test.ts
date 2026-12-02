@@ -24,7 +24,7 @@ describe('tiers', () => {
     expect(isAllowed('zines.unlimited', false)).toBe(false);
     expect(isAllowed('exports.unlimited', true)).toBe(true);
     expect(FREE_ZINE_LIMIT).toBe(3);
-    expect(FREE_EXPORTS_PER_MONTH).toBe(20);
+    expect(FREE_EXPORTS_PER_MONTH).toBe(5);
   });
 
   it('unknown features stay locked, even for Pro', () => {
