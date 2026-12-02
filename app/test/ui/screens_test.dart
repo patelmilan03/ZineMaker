@@ -127,4 +127,32 @@ void main() {
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
     expect(find.text('Test sheet saved'), findsOneWidget);
   });
+
+  testWidgets('More > Change format turns a booklet into a mini-zine, asking first when pages would go', (tester) async {
+    final z = _zine('Big', format: ZineFormat.booklet);
+    // A 12-page booklet with a caption on page 9, which a mini-zine has no room for.
+    await tester.runAsync(() => env.repo.put(changeFormat(z, ZineFormat.booklet, 12).zine.copyWith(
+          pages: [
+            for (final (i, p) in changeFormat(z, ZineFormat.booklet, 12).zine.pages.indexed)
+              i == 8 ? p.copyWith(caption: 'page nine') : p,
+          ],
+        )));
+    await start(tester);
+    await tester.tap(find.byTooltip('More'));
+    await settle(tester);
+    await tester.tap(find.text('Change format'));
+    await settle(tester);
+    await tester.tap(find.text('Mini-zine'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('apply-format')));
+    await settle(tester);
+    expect(find.text('Some pages won’t fit'), findsOneWidget);
+    expect(find.text('Page 9 has content and will be removed.'), findsOneWidget);
+    await tester.tap(find.text('Remove and change'));
+    await settle(tester);
+    final saved = (await tester.runAsync(() => env.repo.all()))!.single;
+    expect(saved.format, ZineFormat.mini);
+    expect(saved.pageCount, 8);
+    expect(find.text('8 pages · Mini-zine · A4'), findsOneWidget);
+  });
 }

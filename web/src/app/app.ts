@@ -2,8 +2,8 @@
 // Ported from the demo's app.js; routing (D16a) and photo clean-up (D16b) are new.
 import { h, icon, toast, openSheet, closeAllSheets, confirmDialog, promptDialog, reducedMotion } from '../ui/dom.ts';
 import * as store from './storage.ts';
-import { isAllowed, APP, TEXT_LIMITS, type FormatKey } from '../core/config.ts';
-import { duplicateZine, imageIdsOf, formatLabel, type Zine } from '../core/model.ts';
+import { isAllowed, isProFeature, APP, FORMATS, TEXT_LIMITS, type FormatKey } from '../core/config.ts';
+import { changeFormat, duplicateZine, imageIdsOf, formatLabel, type Zine } from '../core/model.ts';
 import { printableOnly } from '../core/charset.ts';
 import { copyImage, removeImage, useImageStore } from '../images/images.ts';
 import { ensureFonts } from '../render/fonts.ts';
@@ -263,6 +263,99 @@ export const app = {
     current?.api?.refresh?.(zine.id);
   },
 
+  /**
+   * Asks for a new format and page count. When pages with content would not
+   * fit, names them and asks to confirm. Null when cancelled or unchanged.
+   */
+  pickFormat(zine: Zine): Promise<{ format: FormatKey; pageCount: number } | null> {
+    return new Promise((resolve) => {
+      let format: FormatKey = zine.format;
+      let pageCount = zine.pageCount;
+      let picked: { format: FormatKey; pageCount: number } | null = null;
+      const card = (key: FormatKey, title: string, text: string) => {
+        const b = h(
+          'button',
+          { class: 'list-item', type: 'button', 'data-format': key },
+          h('span', { class: 'li-ic' }, icon(key === 'mini' ? 'fold' : 'book', 20)),
+          h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: title }), h('span', { class: 'li-sub', text })),
+        );
+        b.addEventListener('click', () => {
+          format = key;
+          if (key === 'mini') pageCount = 8;
+          sync();
+        });
+        return b;
+      };
+      const cards = [
+        card('mini', 'Mini-zine', 'One sheet, 8 small pages. Fold it, make one cut, no staples.'),
+        card('booklet', 'Stapled booklet', 'Sheets folded in half and stapled on the fold. Pages come in fours.'),
+      ];
+      const chips = FORMATS.booklet.pageCounts.map((n) => {
+        const feature = `pages.${n}`;
+        const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false' }, h('span', { text: `${n} pages` }));
+        if (isProFeature(feature)) b.appendChild(h('span', { class: 'lock-ic' }, icon('lock', 14)));
+        b.addEventListener('click', () => {
+          if (!app.isAllowed(feature)) return app.openUpgrade();
+          pageCount = n;
+          sync();
+        });
+        b.dataset.n = String(n);
+        return b;
+      });
+      const countRow = h('div', { class: 'group' }, h('p', { class: 'field-label', text: 'Pages' }), h('div', { class: 'chips wrap' }, chips));
+      const apply = h('button', { class: 'btn primary wide', type: 'button', 'data-testid': 'apply-format', text: 'Change format' });
+      apply.addEventListener('click', () => {
+        picked = { format, pageCount };
+        sheet.close();
+      });
+      const sync = () => {
+        cards.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.format === format)));
+        cards.forEach((c) => c.classList.toggle('selected', c.dataset.format === format));
+        countRow.hidden = format !== 'booklet';
+        chips.forEach((c) => {
+          c.setAttribute('aria-pressed', String(Number(c.dataset.n) === pageCount));
+          c.classList.toggle('locked', !app.isAllowed(`pages.${c.dataset.n}`));
+        });
+        apply.disabled = format === zine.format && pageCount === zine.pageCount;
+      };
+      const sheet = openSheet({
+        title: 'Change format',
+        body: [
+          h('div', { class: 'list' }, cards),
+          countRow,
+          h('p', { class: 'note', text: 'The cover and back cover stay. Inner pages keep their order; extra pages are added blank before the back cover.' }),
+          apply,
+        ],
+        onClose: async () => {
+          if (!picked) return resolve(null);
+          const lost = changeFormat(zine, picked.format, picked.pageCount).lostPages;
+          if (lost.length) {
+            const list = lost.length === 1 ? `Page ${lost[0]}` : `Pages ${lost.slice(0, -1).join(', ')} and ${lost[lost.length - 1]}`;
+            const ok = await confirmDialog({
+              title: 'Some pages won’t fit',
+              message: `${list} ${lost.length === 1 ? 'has' : 'have'} content and will be removed.`,
+              confirmLabel: 'Remove and change',
+              danger: true,
+            });
+            if (!ok) return resolve(null);
+          }
+          resolve(picked);
+        },
+      });
+      sync();
+    });
+  },
+
+  /** Change format from the library (not undoable; the sheet asks first). */
+  async changeFormatFlow(zine: Zine): Promise<void> {
+    const choice = await app.pickFormat(zine);
+    if (!choice) return;
+    const next = changeFormat(zine, choice.format, choice.pageCount).zine;
+    await app.saveZine({ ...next, updatedAt: Date.now() });
+    toast(choice.format === 'mini' ? 'Now a mini-zine' : `Now a ${choice.pageCount}-page booklet`);
+    current?.api?.refresh?.(zine.id);
+  },
+
   openMore(zine: Zine): void {
     const item = (ic: string, label: string, sub: string | null, fn: () => void) =>
       h(
@@ -279,6 +372,7 @@ export const app = {
         item('edit', 'Edit pages', formatLabel(zine), () => app.go('editor', { id: zine.id })),
         item('book', 'Preview in 3D', null, () => app.go('preview', { id: zine.id, from: 'home' })),
         item('rename', 'Rename', null, () => app.renameFlow(zine)),
+        item('pages', 'Change format', `${zine.format === 'mini' ? 'Mini-zine' : 'Booklet'} · ${zine.pageCount} pages`, () => app.changeFormatFlow(zine)),
         item('copy', 'Duplicate', 'Copies pages and photos', () => app.duplicateFlow(zine)),
         item('fold', 'How to fold', zine.format === 'mini' ? 'Step by step in 3D' : null, () => app.openFoldHelp(zine.format, zine)),
       ),

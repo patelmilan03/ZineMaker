@@ -2,7 +2,7 @@
 // Plain JSON objects so they store in IndexedDB as-is and map to Dart
 // classes later.
 
-import { pageSize, readingSpreads, type Size } from './imposition.ts';
+import { pageSize, readingSpreads, validatePageCount, type Size } from './imposition.ts';
 import {
   BACKGROUND,
   FORMATS,
@@ -149,17 +149,48 @@ export function imageIdsOf(zine: Zine): string[] {
   return [...ids];
 }
 
+/** True if page [pageNumber] (1-based) holds something that would print. */
+export function pageHasContent(zine: Zine, pageNumber: number): boolean {
+  const p = zine.pages[pageNumber - 1];
+  if (!p) return false;
+  const role = pageRole(zine, pageNumber);
+  if (role === 'cover') return Boolean(p.photo || p.title);
+  if (role === 'photo') return Boolean(p.photo);
+  if (role === 'text') return Boolean((p.textMode === 'caption' && p.caption) || (p.textMode === 'full' && p.body));
+  return Boolean(p.backMode === 'text' && p.backText);
+}
+
 /** Count of pages that hold something, for the library subtitle. */
 export function filledPageCount(zine: Zine): number {
   let n = 0;
-  zine.pages.forEach((p, i) => {
-    const role = pageRole(zine, i + 1);
-    if (role === 'cover' && (p.photo || p.title)) n++;
-    else if (role === 'photo' && p.photo) n++;
-    else if (role === 'text' && ((p.textMode === 'caption' && p.caption) || (p.textMode === 'full' && p.body))) n++;
-    else if (role === 'back' && p.backMode === 'text' && p.backText) n++;
-  });
+  for (let i = 1; i <= zine.pages.length; i++) if (pageHasContent(zine, i)) n++;
   return n;
+}
+
+export interface FormatChange {
+  zine: Zine;
+  /** Old page numbers with content that the new page count has no room for. */
+  lostPages: number[];
+}
+
+/**
+ * Switch a zine to another format or page count. The cover stays the cover,
+ * the back cover stays the back cover and inner pages keep their order:
+ * growing adds blank pages before the back cover, shrinking drops inner
+ * pages from the end. A mini-zine is always 8 pages.
+ */
+export function changeFormat(zine: Zine, format: FormatKey, pageCount: number): FormatChange {
+  const count = format === 'mini' ? 8 : pageCount;
+  validatePageCount(format, count);
+  const old = zine.pages;
+  const innerOld = old.slice(1, -1);
+  const innerNew = count - 2;
+  const inner = [...innerOld.slice(0, innerNew)];
+  while (inner.length < innerNew) inner.push(newPage());
+  const lostPages: number[] = [];
+  for (let i = innerNew; i < innerOld.length; i++) if (pageHasContent(zine, i + 2)) lostPages.push(i + 2);
+  const pages = [old[0]!, ...inner, old[old.length - 1]!].map((p) => JSON.parse(JSON.stringify(p)) as Page);
+  return { zine: { ...zine, format, pageCount: count, pages }, lostPages };
 }
 
 /** Swap photo/text sides: flips the layout and moves page content along. */

@@ -632,3 +632,16 @@ Runtime: `three` 0.187.0 (MIT, upgraded from 0.160.0), `@fontsource-variable/nun
 
 ### D18e. Dependencies
 Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permission. Web: none (WebCrypto).
+
+---
+
+## D19. Changing a zine's format or page count
+
+2026-12-01 · Milan said "go" on the plan; A (in place) and B (web too) were Claude Code's recommended defaults, open for his review in the PR.
+
+**Context.** A zine's format and page count were fixed at creation (as in the demo), so a booklet could never become a mini-zine.
+
+**Decision.**
+- Core rule `changeFormat(zine, format, pageCount)` in the TypeScript core, ported to Dart, checked by shared fixtures (`model.json`). The cover stays the cover, the back cover stays the back cover, inner pages keep their order. Growing adds blank pages before the back cover; shrinking drops inner pages from the end. A mini-zine is always 8 pages. It returns `lostPages`: old page numbers with content that no longer fit (`pageHasContent`).
+- In place, not as a copy (a copy would use up a free zine). From the library's More sheet (not undoable) and from the editor's format line (one undo step). Both name the pages that would be lost and ask before going ahead.
+- Same rule and UI on web and Android. Page counts above 8 stay Pro (D18).

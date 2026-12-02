@@ -158,11 +158,20 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
             ),
             Semantics(
               liveRegion: true,
-              child: Text(
-                compact ? '${formatLabelOf(c.zine)} · $status' : '${formatLabelOf(c.zine)} · ${c.zine.pageCount} pages · $status',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: zmSub,
+              button: true,
+              hint: 'Change format',
+              child: GestureDetector(
+                key: const Key('format-label'),
+                onTap: () async {
+                  final choice = await pickFormat(context, ref, c.zine);
+                  if (choice != null) c.changeFormat(choice.format, choice.pageCount);
+                },
+                child: Text(
+                  compact ? '${formatLabelOf(c.zine)} · $status' : '${formatLabelOf(c.zine)} · ${c.zine.pageCount} pages · $status',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: zmSub,
+                ),
               ),
             ),
           ]),
