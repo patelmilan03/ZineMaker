@@ -12,7 +12,7 @@ import '../../../data/repositories/zine_repository.dart';
 import '../../../domain/core/config.dart';
 import '../../../domain/core/layout.dart';
 import '../../../domain/core/model.dart';
-import '../../../domain/core/model.dart' as core show swapLayout;
+import '../../../domain/core/model.dart' as core show swapLayout, changeFormat;
 import '../../../domain/editing/history.dart';
 import '../../../domain/editing/text_rules.dart';
 import '../../../platform/render/render.dart' show pageTextLayout;
@@ -246,6 +246,22 @@ class EditorController extends ChangeNotifier {
 
   void swapLayout() => _commit(core.swapLayout(zine));
 
+  /// Switch format or page count (see core changeFormat). Undoable; the
+  /// selection follows (the back cover stays selected if it was).
+  FormatChange changeFormat(ZineFormat format, int pageCount) {
+    final oldCount = zine.pageCount;
+    final r = core.changeFormat(zine, format, pageCount);
+    _selected = _mapPage(_selected, oldCount, r.zine.pageCount);
+    _history.breakCoalescing();
+    _commit(r.zine);
+    return r;
+  }
+
+  static int _mapPage(int p, int oldCount, int newCount) {
+    if (p == oldCount) return newCount; // back cover
+    return p.clamp(1, newCount - 1);
+  }
+
   // ------------------------------------------------------------ undo/redo
 
   void undo() => _travel(_history.undo);
@@ -257,6 +273,11 @@ class EditorController extends ChangeNotifier {
     move();
     final after = zine;
     if (identical(before, after)) return;
+    if (before.pageCount != after.pageCount) {
+      _selected = _mapPage(_selected, before.pageCount, after.pageCount);
+      _changed();
+      return;
+    }
     final changed = _firstChangedPage(before, after);
     if (changed != null && !spreads[spreadIndex].contains(changed)) _selected = changed;
     if (changed != null && pageRole(after, _selected) != pageRole(before, _selected)) _selected = changed;

@@ -343,6 +343,14 @@ function modelCases(): FixtureCase[] {
   cases.push({ name: 'filledPageCount swapped zine', fn: 'filledPageCount', input: { zine: M.swapLayout(z) }, expected: M.filledPageCount(M.swapLayout(z)) });
   cases.push({ name: 'imageIdsOf filled zine', fn: 'imageIdsOf', input: { zine: z }, expected: M.imageIdsOf(z) });
   cases.push({ name: 'withPaper', fn: 'withPaper', input: { zine: z, paper: 'a5' }, expected: M.withPaper(z, 'a5') });
+  for (const [format, pageCount] of [['booklet', 8], ['booklet', 12], ['booklet', 20], ['mini', 8]] as const) {
+    cases.push({ name: `changeFormat filled zine to ${format} ${pageCount}`, fn: 'changeFormat', input: { zine: z, format, pageCount }, expected: M.changeFormat(z, format, pageCount) });
+  }
+  const swapped = M.swapLayout(z);
+  cases.push({ name: 'changeFormat swapped zine to mini', fn: 'changeFormat', input: { zine: swapped, format: 'mini', pageCount: 8 }, expected: M.changeFormat(swapped, 'mini', 8) });
+  for (let p = 1; p <= z.pageCount; p++) {
+    cases.push({ name: `pageHasContent filled zine page ${p}`, fn: 'pageHasContent', input: { zine: z, pageNumber: p }, expected: M.pageHasContent(z, p) });
+  }
   cases.push({ name: 'pageBackground every page', fn: 'pageBackground', input: { zine: z, pageNumbers: z.pages.map((_, i) => i + 1) }, expected: z.pages.map((_, i) => M.pageBackground(z, i + 1)) });
   const old: Zine = { ...z, background: undefined };
   cases.push({ name: 'pageBackground zine without background', fn: 'pageBackground', input: { zine: old, pageNumbers: [1, 10, 11] }, expected: [1, 10, 11].map((p) => M.pageBackground(old, p)) });
@@ -464,7 +472,7 @@ export function buildFixtures(): FixtureFile[] {
     file('layout.json', 'layout', 'Safe margins, page boxes per role and page size, font sizes.', layoutCases()),
     file('photo.json', 'layout', 'resolvePhoto over modes, turns, angles, zooms, pans and image shapes; dpiStatus.', photoCases()),
     file('textfit.json', 'textfit', 'Courier Prime measure, wrapText, layoutAt and fitText on real page boxes. measure "courierPrime" = courierMeasureEm.', textfitCases()),
-    file('model.json', 'model', 'createZine, roles, swap, duplicate, filled count, backgrounds, labels. Clock and ids are fixed.', modelCases()),
+    file('model.json', 'model', 'createZine, roles, swap, duplicate, filled count, format changes, backgrounds, labels. Clock and ids are fixed.', modelCases()),
     file('template.json', 'template', 'templateFromZine and zineFromTemplate (M8). Clock and ids are fixed.', templateCases()),
     ...templateDocs(),
     file('web-only/foldmotion.json', 'foldmotion', 'Web-only (D4c, D11a): fold poses at 5 points of every step. Matrices are three.js column-major elements.', foldCases()),

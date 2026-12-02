@@ -10,6 +10,7 @@ import '../../data/services/pro_service.dart';
 import '../../domain/core/config.dart';
 import '../../domain/core/model.dart';
 import '../../domain/core/pro_key.dart';
+import '../../domain/core/model.dart' as core show changeFormat;
 import '../../routing/routes.dart';
 import '../fold/diagrams.dart';
 import 'app_providers.dart';
@@ -264,6 +265,15 @@ void openMore(BuildContext context, WidgetRef ref, Zine zine, {void Function(Str
         ListItem(icon: 'book', title: 'Preview in 3D', onTap: () => go(() => openPreview(context, zine.id))),
         ListItem(icon: 'rename', title: 'Rename', onTap: () => go(() => renameFlow(context, ref, zine))),
         ListItem(
+          icon: 'pages',
+          title: 'Change format',
+          sub: '${zine.format == ZineFormat.mini ? 'Mini-zine' : 'Booklet'} · ${zine.pageCount} pages',
+          onTap: () => go(() async {
+            final choice = await pickFormat(context, ref, zine);
+            if (choice != null) await ref.read(libraryProvider.notifier).changeFormat(zine, choice.format, choice.pageCount);
+          }),
+        ),
+        ListItem(
           icon: 'copy',
           title: 'Duplicate',
           sub: 'Copies pages and photos',
@@ -332,6 +342,7 @@ void openFoldSteps(BuildContext context, {required bool mini, String? note}) {
   );
 }
 
+<<<<<<< HEAD
 /// The friend key redeemed on this device, with a copy button. Hidden when
 /// Pro came some other way (no key stored).
 class _ProKeyRow extends ConsumerWidget {
@@ -361,4 +372,81 @@ class _ProKeyRow extends ConsumerWidget {
           );
         },
       );
+=======
+/// Asks for a new format and page count for [zine]. When some pages with
+/// content would not fit, names them and asks to confirm. Returns null when
+/// cancelled or unchanged.
+Future<({ZineFormat format, int pageCount})?> pickFormat(BuildContext context, WidgetRef ref, Zine zine) async {
+  var format = zine.format;
+  var pages = zine.pageCount;
+  final picked = await showZmSheet<({ZineFormat format, int pageCount})>(
+    context,
+    title: 'Change format',
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) {
+        final lib = ref.watch(libraryProvider).value;
+        bool allowed(String f) => lib?.isAllowed(f) ?? false;
+        Widget card(ZineFormat f, String title, String text) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: ListItem(
+                icon: f == format ? 'check' : (f == ZineFormat.mini ? 'fold' : 'book'),
+                title: title,
+                sub: text,
+                onTap: () => setState(() {
+                  format = f;
+                  if (f == ZineFormat.mini) pages = 8;
+                }),
+              ),
+            );
+        final changed = format != zine.format || pages != zine.pageCount;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          card(ZineFormat.mini, 'Mini-zine', 'One sheet, 8 small pages. Fold it, make one cut, no staples.'),
+          card(ZineFormat.booklet, 'Stapled booklet', 'Sheets folded in half and stapled on the fold. Pages come in fours.'),
+          if (format == ZineFormat.booklet) ...[
+            const Text('Pages', style: zmLabel),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final n in formats[ZineFormat.booklet]!.pageCounts)
+                ZmChip(
+                  label: '$n pages',
+                  selected: n == pages,
+                  onLight: true,
+                  lockShown: isProFeature('pages.$n'),
+                  locked: !allowed('pages.$n'),
+                  onPressed: () {
+                    if (!allowOrUpgrade(ctx, ref, 'pages.$n')) return;
+                    setState(() => pages = n);
+                  },
+                ),
+            ]),
+          ],
+          const SizedBox(height: 10),
+          const Text('The cover and back cover stay. Inner pages keep their order; extra pages are added blank before the back cover.',
+              style: zmNoteInk),
+          const SizedBox(height: 14),
+          ZmButton(
+            key: const Key('apply-format'),
+            label: 'Change format',
+            wide: true,
+            onPressed: changed ? () => Navigator.pop(ctx, (format: format, pageCount: pages)) : null,
+          ),
+        ]);
+      },
+    ),
+  );
+  if (picked == null || !context.mounted) return null;
+  final lost = core.changeFormat(zine, picked.format, picked.pageCount).lostPages;
+  if (lost.isNotEmpty) {
+    final list = lost.length == 1 ? 'Page ${lost.first}' : 'Pages ${lost.sublist(0, lost.length - 1).join(', ')} and ${lost.last}';
+    final ok = await confirmDialog(
+      context,
+      title: 'Some pages won’t fit',
+      message: '$list ${lost.length == 1 ? 'has' : 'have'} content and will be removed.',
+      confirmLabel: 'Remove and change',
+      danger: true,
+    );
+    if (!ok) return null;
+  }
+  return picked;
+>>>>>>> origin/main
 }

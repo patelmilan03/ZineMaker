@@ -24,6 +24,9 @@ void main() {
       'duplicateZine' => duplicateZine(zineFrom(i['zine']), (i['imageIdMap'] as Map).cast<String, String>(), depsFrom(i)),
       'filledPageCount' => filledPageCount(zineFrom(i['zine'])),
       'imageIdsOf' => imageIdsOf(zineFrom(i['zine'])),
+      'changeFormat' =>
+        changeFormat(zineFrom(i['zine']), ZineFormat.parse(i['format'] as String), i['pageCount'] as int),
+      'pageHasContent' => pageHasContent(zineFrom(i['zine']), i['pageNumber'] as int),
       'withPaper' => withPaper(zineFrom(i['zine']), Paper.parse(i['paper'] as String)),
       'pageBackground' => () {
           final z = zineFrom(i['zine']);

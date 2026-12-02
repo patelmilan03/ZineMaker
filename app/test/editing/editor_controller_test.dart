@@ -206,6 +206,32 @@ void main() {
     });
   });
 
+  group('format change', () {
+    test('booklet to 12 pages and back is undoable, page stays valid', () {
+      final c = make()..select(8);
+      c.setBackMode(BackMode.text);
+      c.setText(TextField.backText, 'end');
+      final r = c.changeFormat(ZineFormat.booklet, 12);
+      expect(r.lostPages, isEmpty);
+      expect(c.zine.pageCount, 12);
+      expect(c.zine.pages[11].backText, 'end');
+      expect(c.selected, 12, reason: 'the back cover is still selected');
+      c.undo();
+      expect(c.zine.pageCount, 8);
+      expect(c.selected, lessThanOrEqualTo(8));
+      expect(c.spreadIndex, greaterThanOrEqualTo(0));
+      c.redo();
+      expect(c.zine.pageCount, 12);
+    });
+
+    test('to a mini-zine keeps format, selection inside the zine', () {
+      final c = make()..select(5);
+      c.changeFormat(ZineFormat.mini, 8);
+      expect(c.zine.format, ZineFormat.mini);
+      expect(c.selected, 5);
+    });
+  });
+
   group('autosave', () {
     test('saves after a quiet moment and on flush', () {
       fakeAsync((fa) {

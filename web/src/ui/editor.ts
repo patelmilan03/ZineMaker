@@ -11,6 +11,7 @@ import {
   formatLabel,
   newPhoto,
   swapLayout,
+  changeFormat,
   zineBackground,
   backgroundSummary,
   hasPageOverrides,
@@ -54,7 +55,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     return { destroy() {} };
   }
   let zine: Zine = JSON.parse(JSON.stringify(source)) as Zine;
-  const spreads = spreadsOf(zine);
+  let spreads = spreadsOf(zine);
   let selected = clamp(params.page || 1, 1, zine.pageCount);
   let spreadIdx = spreads.findIndex((s) => s.includes(selected));
   let views: View[] = [];
@@ -73,10 +74,11 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ header
   const nameBtn = h('button', { class: 'name-btn', type: 'button', title: 'Rename' });
   const status = h('span', { class: 'save-status', 'aria-live': 'polite' });
-  const fmtEl = h('span', { class: 'fmt' });
+  const fmtEl = h('button', { class: 'fmt fmt-btn', type: 'button', title: 'Change format', 'data-testid': 'format-label' });
   const pagesEl = h('span', { class: 'pages hide-xs' });
   const sub = h('p', { class: 'bar-sub' }, fmtEl, pagesEl, status);
   nameBtn.addEventListener('click', rename);
+  fmtEl.addEventListener('click', changeFormatHere);
   const undoBtn = fab('undo', 'Undo', () => undo(), 'icon-btn');
   const redoBtn = fab('redo', 'Redo', () => redo(), 'icon-btn');
   undoBtn.title = 'Undo (Ctrl+Z)';
@@ -152,10 +154,39 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     }
   }
 
+  // ------------------------------------------------------------ format
+  /** The page to select after the page count changes: the back cover stays the back cover. */
+  function mapPage(p: number, oldCount: number, newCount: number): number {
+    return p === oldCount ? newCount : clamp(p, 1, newCount - 1);
+  }
+
+  /** Rebuild everything that depends on the page count. */
+  function afterPageCountChange(oldCount: number): void {
+    spreads = spreadsOf(zine);
+    selected = mapPage(selected, oldCount, zine.pageCount);
+    spreadIdx = spreads.findIndex((s) => s.includes(selected));
+    buildStrip();
+  }
+
+  async function changeFormatHere(): Promise<void> {
+    const choice = await app.pickFormat(zine);
+    if (!choice || destroyed) return;
+    const oldCount = zine.pageCount;
+    zine = changeFormat(zine, choice.format, choice.pageCount).zine;
+    history.breakMerge();
+    afterPageCountChange(oldCount);
+    syncHeader();
+    buildSpread();
+    buildPanel();
+    commit();
+  }
+
   // ------------------------------------------------------------ undo / redo
   function restore(snapshot: Zine | null): void {
     if (!snapshot) return;
+    const oldCount = zine.pageCount;
     zine = snapshot;
+    if (zine.pageCount !== oldCount) afterPageCountChange(oldCount);
     syncHeader();
     buildSpread();
     buildPanel();

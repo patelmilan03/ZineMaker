@@ -129,6 +129,7 @@ img, canvas { max-width: 100%; }
 .bar-title { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.2; color: var(--on-bg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-sub { margin: 0; font-size: 13px; font-weight: 700; color: var(--on-bg-2); display: flex; gap: 8px; white-space: nowrap; overflow: hidden; }
 .bar-sub .fmt { overflow: hidden; text-overflow: ellipsis; }
+.fmt-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .bar-actions { display: flex; gap: 8px; align-items: center; }
 .name-btn { position: relative; justify-self: start; max-width: 100%; background: none; border: 0; padding: 0; text-align: left; font-size: 19px; font-weight: 800; color: var(--on-bg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 28px; }
 .save-status { flex: none; }

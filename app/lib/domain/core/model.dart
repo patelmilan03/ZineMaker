@@ -266,6 +266,8 @@ class Zine {
     String? id,
     String? name,
     bool? nameLinked,
+    ZineFormat? format,
+    int? pageCount,
     Paper? paper,
     ZineLayout? layout,
     BackgroundOverrides? background,
@@ -278,8 +280,8 @@ class Zine {
         id: id ?? this.id,
         name: name ?? this.name,
         nameLinked: nameLinked ?? this.nameLinked,
-        format: format,
-        pageCount: pageCount,
+        format: format ?? this.format,
+        pageCount: pageCount ?? this.pageCount,
         paper: paper ?? this.paper,
         layout: layout ?? this.layout,
         background: clearBackground ? null : (background ?? this.background),
@@ -408,23 +410,57 @@ List<String> imageIdsOf(Zine zine) {
   return ids.toList();
 }
 
+/// True if page [pageNumber] (1-based) holds something that would print.
+bool pageHasContent(Zine zine, int pageNumber) {
+  if (pageNumber < 1 || pageNumber > zine.pages.length) return false;
+  final p = zine.pages[pageNumber - 1];
+  return switch (pageRole(zine, pageNumber)) {
+    PageRole.cover => p.photo != null || p.title.isNotEmpty,
+    PageRole.photo => p.photo != null,
+    PageRole.text => (p.textMode == TextMode.caption && p.caption.isNotEmpty) || (p.textMode == TextMode.full && p.body.isNotEmpty),
+    PageRole.back => p.backMode == BackMode.text && p.backText.isNotEmpty,
+  };
+}
+
 /// Count of pages that hold something, for the library subtitle.
 int filledPageCount(Zine zine) {
   var n = 0;
-  for (var i = 0; i < zine.pages.length; i++) {
-    final p = zine.pages[i];
-    switch (pageRole(zine, i + 1)) {
-      case PageRole.cover:
-        if (p.photo != null || p.title.isNotEmpty) n++;
-      case PageRole.photo:
-        if (p.photo != null) n++;
-      case PageRole.text:
-        if ((p.textMode == TextMode.caption && p.caption.isNotEmpty) || (p.textMode == TextMode.full && p.body.isNotEmpty)) n++;
-      case PageRole.back:
-        if (p.backMode == BackMode.text && p.backText.isNotEmpty) n++;
-    }
+  for (var p = 1; p <= zine.pages.length; p++) {
+    if (pageHasContent(zine, p)) n++;
   }
   return n;
+}
+
+class FormatChange {
+  const FormatChange(this.zine, this.lostPages);
+
+  final Zine zine;
+
+  /// Old page numbers with content that the new page count has no room for.
+  final List<int> lostPages;
+
+  Map<String, Object?> toJson() => {'zine': zine.toJson(), 'lostPages': lostPages};
+}
+
+/// Switch a zine to another format or page count. The cover stays the cover,
+/// the back cover stays the back cover and inner pages keep their order:
+/// growing adds blank pages before the back cover, shrinking drops inner
+/// pages from the end. A mini-zine is always 8 pages.
+FormatChange changeFormat(Zine zine, ZineFormat format, int pageCount) {
+  final count = format == ZineFormat.mini ? 8 : pageCount;
+  validatePageCount(format, count);
+  final old = zine.pages;
+  final innerOld = old.sublist(1, old.length - 1);
+  final innerNew = count - 2;
+  final inner = [
+    ...innerOld.take(innerNew),
+    for (var i = innerOld.length; i < innerNew; i++) newPage(),
+  ];
+  final lost = [
+    for (var i = innerNew; i < innerOld.length; i++)
+      if (pageHasContent(zine, i + 2)) i + 2,
+  ];
+  return FormatChange(zine.copyWith(format: format, pageCount: count, pages: [old.first, ...inner, old.last]), lost);
 }
 
 /// Swap photo/text sides: flips the layout and moves page content along.
