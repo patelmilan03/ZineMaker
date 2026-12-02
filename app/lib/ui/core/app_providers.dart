@@ -1,8 +1,11 @@
 // App-wide state: the services (storage, photos, PDF saving) and the library
 // of zines. Riverpod notifiers are the view models (D10).
 
+import 'dart:async';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../data/services/account_service.dart';
 import '../../data/services/app_services.dart';
 import '../../data/services/pro_service.dart';
 import '../../data/services/sample_zines.dart';
@@ -22,7 +25,8 @@ class LibraryState {
   /// Oldest first, the carousel's order.
   final List<Zine> zines;
 
-  /// True only with a signed Pro pass for this device (ProService).
+  /// True only with a signed Pro pass: this device's friend key (ProService)
+  /// or the signed-in account's (AccountService).
   final bool pro;
   final String search;
 
@@ -53,13 +57,54 @@ class Library extends _$Library {
   @override
   Future<LibraryState> build() async {
     final repo = _s.repo;
-    final pro = (await _s.pro.load().catchError((Object _) => ProStatus.free)).pro;
+    final pro = await _isPro();
     var zines = await repo.all();
     if (zines.isEmpty && (await repo.getMeta('seeded')) != true) {
       zines = await seedSamples(repo: repo, images: _s.images, importer: _s.importer);
       await repo.setMeta('seeded', true);
     }
+    // Renew the account's pass once a day, without holding up the app.
+    unawaited(Future(renewAccount).catchError((Object _) {}));
     return LibraryState(zines: _sorted(zines), pro: pro);
+  }
+
+  Future<bool> _isPro() async {
+    if ((await _s.pro.load().catchError((Object _) => ProStatus.free)).pro) return true;
+    return (await _s.account.load().catchError((Object _) => null))?.pro ?? false;
+  }
+
+  Future<void> _syncPro() async {
+    final pro = await _isPro();
+    if (state.hasValue) state = AsyncData(_now.copyWith(pro: pro));
+  }
+
+  Future<void> renewAccount() async {
+    await future;
+    if (!await _s.account.refreshDue()) return;
+    await _s.account.refresh();
+    await _syncPro();
+  }
+
+  Future<Refreshed> signInWithCode(String email, String code) async {
+    final r = await _s.account.verifyCode(email, code);
+    await _syncPro();
+    return r;
+  }
+
+  Future<Refreshed?> signInWithGoogle() async {
+    final r = await _s.account.signInWithGoogle();
+    if (r != null) await _syncPro();
+    return r;
+  }
+
+  Future<void> signOut() async {
+    await _s.account.signOut();
+    await _syncPro();
+  }
+
+  Future<void> deleteAccount() async {
+    await _s.account.deleteAccount();
+    await _syncPro();
   }
 
   LibraryState get _now => state.requireValue;
@@ -126,7 +171,11 @@ class Library extends _$Library {
   /// Sends a friend Pro key; unlocks Pro here when it works.
   Future<RedeemOutcome> redeemKey(String key) async {
     final r = await _s.pro.redeem(key);
-    if (r is Redeemed) state = AsyncData(_now.copyWith(pro: true));
+    if (r is Redeemed) {
+      state = AsyncData(_now.copyWith(pro: true));
+      // Signed in already: link the new key to the account.
+      if (await _s.account.load() != null) unawaited(_s.account.refresh().then<void>((_) {}, onError: (Object _) {}));
+    }
     return r;
   }
 

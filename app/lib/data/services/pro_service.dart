@@ -119,6 +119,14 @@ class ProService {
     return checkPass(token is String ? token : null, await deviceId());
   }
 
+  /// This device's friend-key pass, to link to an account; null without one.
+  Future<String?> devicePass() async {
+    final token = await _repo.getMeta(_passMeta);
+    if (token is! String) return null;
+    final s = await checkPass(token, await deviceId());
+    return s.pro && s.claims?.src == 'key' ? token : null;
+  }
+
   Future<ProStatus> savePass(String token) async {
     final s = await checkPass(token, await deviceId());
     if (s.pro) await _repo.setMeta(_passMeta, token.trim());

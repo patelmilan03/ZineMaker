@@ -47,6 +47,9 @@ dependencies:
   sqlite3_flutter_libs: ^0.5.42 # 0.6 is the end-of-life stub for sqlite3 3.x; drift 2.31 (the newest our Flutter allows) needs sqlite3 2.x
   sqlite3: ^2.9.4
   cryptography: ^2.9.0
+  supabase_flutter: ^2.18.3
+  google_sign_in: ^7.2.0
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:

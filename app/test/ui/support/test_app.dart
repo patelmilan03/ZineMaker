@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zinemaker/data/repositories/image_files.dart';
 import 'package:zinemaker/data/repositories/zine_repository.dart';
+import 'package:zinemaker/data/services/account_service.dart';
 import 'package:zinemaker/data/services/app_services.dart';
 import 'package:zinemaker/data/services/pdf_saver.dart';
 import 'package:zinemaker/main.dart';
@@ -36,14 +37,16 @@ class TestEnv {
 
   /// Storage in memory and a temp folder. [seeded] skips the sample zines
   /// (they take a while to draw), unless a test wants them.
-  static Future<TestEnv> create({bool seeded = true}) async {
+  static Future<TestEnv> create({bool seeded = true, AccountService Function(ZineRepository)? account}) async {
     final db = memoryDatabase();
     final dir = await tempDir();
     const encoder = DartJpegEncoder();
     final saver = FakeSaver();
+    final repo = ZineRepository(db, FileImageStore(db, dir));
     final services = AppServices(
       db: db,
-      repo: ZineRepository(db, FileImageStore(db, dir)),
+      repo: repo,
+      account: account?.call(repo),
       importer: PhotoImporter(encoder: encoder),
       saver: saver,
       encoder: encoder,

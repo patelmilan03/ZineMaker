@@ -67,6 +67,21 @@ const Map<String, String> proPassKeys = {'k1':'6NBntikswl8HgkzohZlvEXvo6UrXdZuUA
 /// Where friend Pro keys are redeemed (the website's /api/v1/redeem).
 const proApiBase = 'https://zinemaker-3q0.pages.dev';
 
+/// Public keys that may sign an account Pro pass (the `entitlement` Edge
+/// Function). Kept apart from the friend keys so neither kind of pass can be
+/// used as the other.
+const Map<String, String> accountPassKeys = {'a1': 'NVAh1voNbvI6HQYIbRNfeNs8A3VnRU6O1f5p84KYjHs'};
+
+/// Off until there is a domain for the sending address: Supabase's own mailer
+/// can't put the code in the email (docs/pro-sign-in.md).
+const emailSignInEnabled = false;
+
+/// Supabase project for Pro sign-in, and the Google "web" OAuth client it
+/// trusts. All public by design.
+const supabaseUrl = 'https://aajchmdnyeemjgdmjdjf.supabase.co';
+const supabasePublishableKey = 'sb_publishable_X677EXiOp1vO0EW8HdHbbg_yuuPQxZT';
+const googleWebClientId = '320113706930-ki0jsk8k4p535bfd30s42ogdacjvof5l.apps.googleusercontent.com';
+
 bool isAllowed(String featureKey, bool proUnlocked) {
   final tier = tiers[featureKey];
   if (tier == null) return false; // unknown features stay locked

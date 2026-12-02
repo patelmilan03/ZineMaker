@@ -2,13 +2,15 @@
 // Ported from the demo's app.js; routing (D16a) and photo clean-up (D16b) are new.
 import { h, icon, toast, openSheet, closeAllSheets, confirmDialog, promptDialog, reducedMotion } from '../ui/dom.ts';
 import * as store from './storage.ts';
-import { isAllowed, isProFeature, APP, FORMATS, TEXT_LIMITS, type FormatKey } from '../core/config.ts';
+import { isAllowed, isProFeature, APP, FORMATS, TEXT_LIMITS, EMAIL_SIGN_IN, type FormatKey } from '../core/config.ts';
 import { changeFormat, duplicateZine, imageIdsOf, formatLabel, type Zine } from '../core/model.ts';
 import { printableOnly } from '../core/charset.ts';
 import { copyImage, removeImage, useImageStore } from '../images/images.ts';
 import { ensureFonts } from '../render/fonts.ts';
 import { seedSamples } from './samples.ts';
 import { loadProStatus, redeemKey, savedProKey } from './pro.ts';
+import * as account from './account.ts';
+import { openAccount, openSignIn, welcome } from '../ui/account.ts';
 import { formatProKey } from '../core/prokey.ts';
 import { foldSteps } from '../ui/diagrams.ts';
 import { formatRoute, parseRoute, type From, type Route } from './router.ts';
@@ -100,6 +102,20 @@ export const app = {
     current?.api?.onProChange?.();
   },
 
+  /** Pro from a friend key on this browser, or from the signed-in account. */
+  async syncPro(): Promise<void> {
+    const [device, acct] = await Promise.all([loadProStatus(), account.loadAccount()]);
+    const pro = device.pro || Boolean(acct?.pro);
+    if (pro !== state.pro) app.setPro(pro);
+  },
+
+  async openAccount(): Promise<void> {
+    const current = await account.loadAccount();
+    const changed = () => app.syncPro();
+    if (current) openAccount(current, changed);
+    else openSignIn(changed);
+  },
+
   openRedeem(): void {
     const id = `k-${Math.random().toString(36).slice(2, 7)}`;
     const input = h('input', { class: 'field', id, type: 'text', maxlength: 40, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'ZM-XXXX-XXXX-XXXX-XXXX' });
@@ -139,6 +155,8 @@ export const app = {
       }
       sheet.close();
       app.setPro(true);
+      // Signed in already: link the new key to the account.
+      void account.loadAccount().then((a) => a && account.refreshEntitlement());
       toast(`Pro unlocked (${r.devicesUsed} of ${r.maxDevices} devices used on this key)`);
     });
     input.focus();
@@ -447,6 +465,13 @@ export const app = {
         keyRow.hidden = false;
       });
     }
+    const acctTitle = h('span', { class: 'li-title', text: 'Sign in to your Pro account' });
+    const acctSub = h('span', { class: 'li-sub', text: `${EMAIL_SIGN_IN ? 'Email or Google' : 'With Google'}. Free use needs no account.` });
+    void account.loadAccount().then((a) => {
+      if (!a) return;
+      acctTitle.textContent = 'Your account';
+      acctSub.textContent = a.email;
+    });
     const restore = h(
       'button',
       { class: 'list-item', type: 'button' },
@@ -472,6 +497,12 @@ export const app = {
             h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: state.pro ? 'Pro is unlocked' : 'Enter a Pro key' }), h('span', { class: 'li-sub', text: state.pro ? 'Thanks for supporting ZineMaker' : 'Got one from a friend?' })),
           ),
           keyRow,
+          h(
+            'button',
+            { class: 'list-item', type: 'button', 'data-testid': 'account-row', onClick: () => (sheet.close(), void app.openAccount()) },
+            h('span', { class: 'li-ic' }, icon('shield', 20)),
+            h('span', { class: 'li-copy' }, acctTitle, acctSub),
+          ),
           restore,
         ),
         h(
@@ -575,8 +606,12 @@ export async function boot(el: HTMLElement): Promise<void> {
     }
   }
   state.zines = zines;
+  // Coming back from Google: finish before the router rewrites the address.
+  let returned: Awaited<ReturnType<typeof account.finishRedirect>> = null;
   try {
-    state.pro = (await loadProStatus()).pro;
+    returned = await account.finishRedirect(location.href, (path) => history.replaceState(null, '', path));
+    const device = await loadProStatus();
+    state.pro = device.pro || Boolean((await account.loadAccount())?.pro);
   } catch (e) {
     console.warn('[pro] status check failed', e);
   }
@@ -588,6 +623,18 @@ export async function boot(el: HTMLElement): Promise<void> {
   });
   const r = parseRoute(location.pathname, location.search);
   await app.go(r.name, paramsFor(r), { replace: true });
+  if (returned) {
+    if (returned.ok) welcome(returned);
+    else toast(returned.message, 'error');
+  }
+  // Renew the account's pass once a day, without holding up the app.
+  const renew = async () => {
+    if (!(await account.refreshDue())) return;
+    await account.refreshEntitlement();
+    await app.syncPro();
+  };
+  void renew();
+  window.addEventListener('online', () => void renew());
 }
 
 window.addEventListener('unhandledrejection', (e) => console.error('[zinemaker]', e.reason));
