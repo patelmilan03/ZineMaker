@@ -63,3 +63,6 @@ docs/session-prompt.md
 .wrangler/
 keys-*.sql
 keys*.txt
+
+# Supabase CLI local cache
+supabase/.temp/

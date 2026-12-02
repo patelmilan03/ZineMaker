@@ -111,6 +111,36 @@ void main() {
     expect(find.text('Hello there'), findsWidgets);
   });
 
+  testWidgets('editor: swiping the stage turns to the next and previous spread', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Swipe me')));
+    await start(tester);
+    await tester.tap(find.byKey(const Key('edit-centre')));
+    await settle(tester);
+    expect(find.bySemanticsLabel(RegExp(r'^Front cover, cover page')), findsOneWidget);
+    final turn = find.byKey(const Key('editor-page-turn'));
+    await tester.dragFrom(tester.getCenter(turn) + const Offset(120, 0), const Offset(-260, 0));
+    await settle(tester, rounds: 20);
+    expect(find.bySemanticsLabel(RegExp(r'^Page 2, [a-z]+ page')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Front cover, cover page')), findsNothing);
+    await tester.dragFrom(tester.getCenter(turn) - const Offset(120, 0), const Offset(260, 0));
+    await settle(tester, rounds: 20);
+    expect(find.bySemanticsLabel(RegExp(r'^Front cover, cover page')), findsOneWidget);
+  });
+
+  testWidgets('editor: landscape puts the preview left and the controls right', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Sideways')));
+    await start(tester);
+    tester.view.physicalSize = const Size(2340, 1080);
+    await tester.tap(find.byKey(const Key('edit-centre')));
+    await settle(tester);
+    final stage = tester.getRect(find.byKey(const Key('editor-page-turn')));
+    final undo = tester.getRect(find.byKey(const Key('undo')));
+    final panel = tester.getRect(find.text('Fill').first);
+    expect(stage.right, lessThanOrEqualTo(panel.left + 1));
+    expect(stage.top, greaterThan(undo.bottom - 1));
+    expect(panel.bottom, lessThan(1080 / 2.75)); // controls visible without scrolling the page away
+  });
+
   testWidgets('export makes a fold test sheet and hands it to Save', (tester) async {
     await tester.runAsync(() => env.repo.put(_zine('Print me')));
     await start(tester);

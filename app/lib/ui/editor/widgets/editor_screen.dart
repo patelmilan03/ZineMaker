@@ -21,6 +21,7 @@ import '../../core/background_widgets.dart';
 import '../../core/page_canvas.dart';
 import '../../core/theme.dart';
 import '../../core/zm_icons.dart';
+import '../../core/page_turn.dart';
 import '../../core/zm_widgets.dart';
 import '../view_models/editor_controller.dart';
 import 'photo_picker.dart';
@@ -116,6 +117,24 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
                   ]);
                 }
                 final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+                if (box.maxWidth > box.maxHeight && box.maxWidth >= 560) {
+                  // Phone in landscape: page strip, preview on the left, controls on the right
+                  // (the web desktop layout, sized for a short screen).
+                  final panelW = (box.maxWidth * 0.4).clamp(280.0, 380.0);
+                  return Column(children: [
+                    header,
+                    Expanded(
+                      child: Row(children: [
+                        if (!keyboard) SizedBox(width: 124, child: _Strip(controller: c, vertical: true)),
+                        if (!keyboard) Expanded(child: stage),
+                        SizedBox(
+                          width: keyboard ? box.maxWidth : panelW,
+                          child: Padding(padding: const EdgeInsets.fromLTRB(0, 0, 12, 8), child: panel),
+                        ),
+                      ]),
+                    ),
+                  ]);
+                }
                 return Column(children: [
                   header,
                   if (!keyboard) Expanded(flex: 5, child: stage),
@@ -241,13 +260,12 @@ class _Stage extends ConsumerWidget {
     if (c.photoCapable(c.selected)) {
       return c.page.photo != null ? 'Drag to move the photo · pinch to zoom' : 'Tap the empty slot to add a photo';
     }
-    return 'Tap a page to edit it';
+    return 'Tap a page to edit it · swipe to turn pages';
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = controller;
-    final pages = c.spreads[c.spreadIndex];
     final size = zinePageSize(c.zine);
     final aspect = size.widthMm / size.heightMm;
     return LayoutBuilder(builder: (context, box) {
@@ -255,24 +273,36 @@ class _Stage extends ConsumerWidget {
       const hintH = 30.0;
       final availW = (box.maxWidth - pad * 2).clamp(80.0, double.infinity);
       final availH = (box.maxHeight - pad * 2 - hintH).clamp(80.0, double.infinity);
-      final single = pages.length == 1;
-      final pw = (single ? (availW * 0.72).clamp(0.0, availH * aspect) : (availW / 2).clamp(0.0, availH * aspect)).floorToDouble();
-      final ph = (pw / aspect).floorToDouble();
+      Widget spread(BuildContext context, int i) {
+        final pages = c.spreads[i];
+        final single = pages.length == 1;
+        final pw = (single ? (availW * 0.72).clamp(0.0, availH * aspect) : (availW / 2).clamp(0.0, availH * aspect)).floorToDouble();
+        final ph = (pw / aspect).floorToDouble();
+        return Center(
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final p in pages)
+              _PageView(
+                key: ValueKey('page-$p'),
+                controller: c,
+                page: p,
+                width: pw,
+                height: ph,
+                busy: busyPages.contains(p),
+                onPick: onPick,
+              ),
+          ]),
+        );
+      }
+
       return Column(children: [
         Expanded(
-          child: Center(
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (final p in pages)
-                _PageView(
-                  key: ValueKey('page-$p'),
-                  controller: c,
-                  page: p,
-                  width: pw,
-                  height: ph,
-                  busy: busyPages.contains(p),
-                  onPick: onPick,
-                ),
-            ]),
+          // Swipe left/right to flip to the next/previous spread.
+          child: PageTurn(
+            key: const Key('editor-page-turn'),
+            index: c.spreadIndex,
+            count: c.spreads.length,
+            onChanged: c.goSpread,
+            builder: spread,
           ),
         ),
         SizedBox(
@@ -346,7 +376,12 @@ class _PageViewState extends ConsumerState<_PageView> {
       button: true,
       selected: selected,
       label: '${pageLabel(c.zine, widget.page)}, ${pageRole(c.zine, widget.page).name} page${selected ? ', selected' : ''}',
-      child: GestureDetector(
+      child: Listener(
+        // A finger on a movable photo pans it; don't let it flip the page too.
+        onPointerDown: (_) {
+          if (_canMove) PageTurn.blockSwipe(context);
+        },
+        child: GestureDetector(
         onTap: _tap,
         onScaleStart: (d) {
           _start = d.focalPoint;
@@ -422,6 +457,7 @@ class _PageViewState extends ConsumerState<_PageView> {
               ),
           ]),
         ),
+      ),
       ),
     );
   }

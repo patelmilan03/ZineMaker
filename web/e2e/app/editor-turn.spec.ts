@@ -1,0 +1,46 @@
+// Editor: swipe to turn spreads (touch) and the landscape phone layout.
+// Run by the 'app-phone' and 'app-desktop' projects.
+import { expect, test, type Page } from '@playwright/test';
+
+async function openEditor(page: Page): Promise<void> {
+  await page.goto('/');
+  await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 30_000 });
+  await page.locator('.zine3d.is-center .z-edit').click();
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+}
+
+/** A one-finger touch swipe across the stage, from the right side to the left (dx < 0) or back. */
+async function swipe(page: Page, dx: number): Promise<void> {
+  await page.locator('.stage').evaluate((stage, dx) => {
+    const r = stage.getBoundingClientRect();
+    const y = r.top + 12; // above the pages, so no page view takes the gesture
+    const x0 = r.left + r.width / 2 - dx / 2;
+    const ev = (type: string, x: number) =>
+      new PointerEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true });
+    stage.dispatchEvent(ev('pointerdown', x0));
+    stage.dispatchEvent(ev('pointerup', x0 + dx));
+  }, dx);
+}
+
+const current = (page: Page) => page.locator('.thumb[aria-current=true]');
+
+test('swiping the stage turns to the next and previous spread', async ({ page }) => {
+  await openEditor(page);
+  await expect(current(page)).toHaveAttribute('aria-label', /Front cover/);
+  await swipe(page, -200);
+  await expect(current(page)).toHaveAttribute('aria-label', /Pages 2/);
+  await expect(page.locator('.spread.turning')).toHaveCount(0, { timeout: 2000 }); // the fold finishes and is removed
+  await swipe(page, 200);
+  await expect(current(page)).toHaveAttribute('aria-label', /Front cover/);
+  await swipe(page, 200); // nothing before the cover
+  await expect(current(page)).toHaveAttribute('aria-label', /Front cover/);
+});
+
+test('a phone held sideways puts the stage left of the panel', async ({ page }) => {
+  await page.setViewportSize({ width: 915, height: 412 });
+  await openEditor(page);
+  const stage = (await page.locator('.stage').boundingBox())!;
+  const panel = (await page.locator('.panel').boundingBox())!;
+  expect(stage.x + stage.width).toBeLessThanOrEqual(panel.x + 1);
+  expect(panel.y).toBeLessThan(stage.y + stage.height / 2);
+});
