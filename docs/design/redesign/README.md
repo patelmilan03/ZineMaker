@@ -2,7 +2,7 @@
 
 Goal: keep the life of the home screen (paper zines on a lavender desk, round white tools, Nunito and Courier Prime) and carry it into the other screens.
 
-Mockup: `mockup.png` (source `mockup.html`). It is a sketch, not working code. Current screens: `../current-look/`.
+Mockups: `mockup.png` (phone) and `mockup-web.png` (desktop web: home, editor), sources `mockup.html` and `mockup-web.html`. They are sketches, not working code. Current screens: `../current-look/`.
 
 ## Problems seen in the current phone screens (390 x 844)
 
@@ -18,4 +18,6 @@ Mockup: `mockup.png` (source `mockup.html`). It is a sketch, not working code. C
 3. Export: sheets as a swipeable paper stack; paper size and Export PDF fixed at the bottom.
 4. Desk gradient darkened (top colour `#85839f` to `#6a6884`) and small desk text uses `#f6f5fa` (4.9:1).
 
-Not mocked: new zine, 3D preview, fold tutorial, desktop. Print output does not change.
+Desktop web: "New zine" moves to the top bar, "Flip through" and "Edit" sit under the centre zine, and the editor keeps strip, stage and panel with the same three tabs.
+
+Not mocked: new zine, 3D preview, fold tutorial. Print output does not change.
