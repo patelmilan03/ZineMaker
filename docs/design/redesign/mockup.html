@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ZineMaker redesign proposal (mockup)</title>
+<style>
+:root{--ink:#23222b;--ink2:#555368;--on:#f6f5fa;--paper:#f4f3f8;--zine:#fbfaf6}
+*{box-sizing:border-box;margin:0}
+body{background:#2f2d3d;font:700 14px/1.4 Nunito,system-ui,sans-serif;display:flex;gap:28px;padding:28px;width:max-content;color:var(--on)}
+figure{display:grid;gap:10px}figcaption{text-align:center}
+.phone{width:390px;height:780px;border-radius:28px;overflow:hidden;display:flex;flex-direction:column;background:radial-gradient(120% 90% at 15% 0%,#6a6884 0%,#5b5973 52%,#46445a 100%)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px}
+.c{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.25);font-size:18px;flex:none}
+h1{font-size:30px;font-weight:800;text-align:center}h2{font-size:18px;font-weight:800}
+.center{text-align:center}.grow{flex:1}
+.zine{position:relative;background:var(--zine);color:var(--ink);border-radius:3px 12px 12px 3px;box-shadow:14px 22px 30px rgba(30,26,55,.45),5px 5px 0 -1px #ddd8cc;margin:auto;padding:18px 18px 18px 30px;display:flex;flex-direction:column;gap:14px}
+.zine::before{content:"";position:absolute;left:0;top:0;bottom:0;width:14px;background:#5577a8;border-radius:3px 0 0 3px}
+.art{flex:1;background:radial-gradient(circle at 45% 62%,#5585c8 0 28%,transparent 28.5%),linear-gradient(135deg,#f2c94c 0 22%,transparent 22%),linear-gradient(225deg,#3fae98 0 24%,transparent 24%),#f1ede3}
+.title{font:700 22px "Courier Prime","Courier New",monospace}
+.tools{display:flex;justify-content:center;align-items:flex-end;gap:22px;padding:10px 16px 14px}
+.tool{display:grid;justify-items:center;gap:6px;font-size:12px;font-weight:800}
+.fab{width:48px;height:48px;border-radius:50%;background:#f1f0f6;color:var(--ink);display:grid;place-items:center;font-size:20px;box-shadow:0 6px 16px rgba(28,25,50,.32)}
+.big{min-height:52px;padding:0 26px;border-radius:26px;background:#f6f5fa;color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;box-shadow:0 6px 16px rgba(28,25,50,.32)}
+.strip{display:flex;gap:10px;justify-content:center;padding:10px}
+.th{width:62px;height:44px;background:var(--zine);border-radius:3px;box-shadow:0 4px 8px rgba(30,26,55,.4);color:var(--ink);font-size:11px;display:grid;place-items:end center}
+.th.on{outline:3px solid #fff;outline-offset:2px}
+.tray{background:var(--paper);color:var(--ink);border-radius:24px 24px 0 0;padding:14px 16px 18px;display:grid;gap:12px}
+.field{background:#fff;border:1.5px solid #d2cfdd;border-radius:14px;padding:12px 14px;font:400 16px "Courier Prime",monospace}
+.tabs{display:flex;background:#e9e7f0;border-radius:16px;padding:4px;gap:4px}
+.tabs span{white-space:nowrap;flex:1;text-align:center;padding:10px;border-radius:12px;color:var(--ink2)}
+.tabs span.on{background:#fff;color:var(--ink)}
+.sheet{width:250px;height:176px;background:#fff;display:grid;grid-template-columns:1fr 1fr;margin:0 auto;border-radius:3px;box-shadow:0 16px 24px rgba(30,26,55,.45);color:var(--ink)}
+.sheet div{border:1px dashed #d2cfdd;padding:8px;font-size:12px}
+.sheet{position:relative;z-index:1}.sheet.back{z-index:0;transform:rotate(-4deg);margin-bottom:-158px}
+</style>
+<figure><div class="phone">
+ <div class="top"><b style="font-size:17px">ZineMaker</b><span style="display:flex;gap:10px"><span class="c">⌕</span><span class="c">☰</span></span></div>
+ <h1>Soft Geometry</h1><p class="center">8 pages · Booklet · A4 · Sample</p>
+ <div class="zine" style="width:270px;height:380px;margin-top:30px"><div class="art"></div><div class="title">Soft Geometry</div></div>
+ <p class="center" style="margin-top:22px">Tap the zine to flip through it</p><div class="grow"></div>
+ <div class="tools"><div class="tool"><span class="fab">⋯</span>More</div><div class="big">＋ New zine</div><div class="tool"><span class="fab">↑</span>Export</div></div>
+ <p class="center" style="padding-bottom:14px;font-size:13px">Your photos stay on this device.</p>
+</div><figcaption>Home: one clear main action; Delete moves into More</figcaption></figure>
+<figure><div class="phone">
+ <div class="top"><span class="c">‹</span><div class="grow"><h2>Soft Geometry</h2><p>Saved</p></div><span class="c">↶</span><span class="c">↷</span><span class="fab">↑</span></div>
+ <div class="zine" style="width:250px;height:350px"><div class="art"></div><div class="title">Soft Geometry</div></div>
+ <div class="strip"><span class="th on">Cover</span><span class="th">2–3</span><span class="th">4–5</span><span class="th">6–7</span></div>
+ <div class="tray"><div class="tabs"><span class="on">Text</span><span>Photo</span><span>Paper</span></div><div class="field">Soft Geometry</div><div class="tabs"><span>B</span><span><i>I</i></span><span><u>U</u></span><span class="on">Left</span><span>Typewriter ▾</span></div></div>
+</div><figcaption>Editor: page stays large; tools in three tabs</figcaption></figure>
+<figure><div class="phone">
+ <div class="top"><span class="c">‹</span><div class="grow"><h2>Export</h2><p>Soft Geometry · A4 · 2 sheets</p></div></div>
+ <div style="margin-top:50px"><div class="sheet back"><div></div><div></div></div><div class="sheet"><div>8</div><div>1</div></div></div>
+ <p class="center" style="margin-top:20px">Sheet 1 of 2 · front · swipe</p>
+ <div class="grow"></div>
+ <div class="tray"><div class="tabs"><span class="on">A4</span><span>US Letter</span><span>A3 🔒</span><span>A5 🔒</span></div><div class="big" style="background:var(--ink);color:#fff">Export PDF</div><p class="center" style="color:var(--ink2)">5 free exports left this month · How to fold</p></div>
+</div><figcaption>Export: the button is visible without scrolling</figcaption></figure>
