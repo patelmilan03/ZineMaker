@@ -25,8 +25,35 @@ Future<void> openAccount(BuildContext context, WidgetRef ref) async {
 String welcome(Refreshed r) => switch (r.note) {
       RefreshNote.keyFull => 'Signed in. This device’s Pro key is already linked to two other accounts.',
       RefreshNote.offline => 'Signed in. We couldn’t check Pro just now and will try again.',
-      null => (r.account?.pro ?? false) ? 'Signed in. Pro is unlocked.' : 'Signed in. This account doesn’t have Pro yet.',
+      null => (r.account?.pro ?? false)
+          ? 'Signed in as ${r.account!.email}. Pro is unlocked.'
+          : 'Signed in as ${r.account?.email}. This account doesn’t have Pro yet.',
     };
+
+/// The home screen's way to the account, with a dot while signed in.
+class AccountButton extends StatelessWidget {
+  const AccountButton({super.key, required this.signedIn, required this.onPressed});
+  final bool signedIn;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        ZmIconButton(icon: 'user', label: signedIn ? 'Account, signed in' : 'Account, signed out', onPressed: onPressed),
+        if (signedIn)
+          Positioned(
+            right: 2,
+            top: 2,
+            child: IgnorePointer(
+              child: Container(
+                key: const ValueKey('signed-in-dot'),
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(color: const Color(0xFF35C46A), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+              ),
+            ),
+          ),
+      ]);
+}
 
 /// The account row for the menu.
 class AccountRow extends ConsumerWidget {
@@ -125,6 +152,8 @@ class _SignInState extends ConsumerState<_SignIn> {
     final withEmail = ref.read(appServicesProvider).account.emailSignIn;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (sentTo == null) ...[
+        const Text('You’re not signed in.', style: zmItemTitle),
+        const SizedBox(height: 4),
         const Text('Only Pro needs an account. Making zines stays free, with no sign-in.', style: zmItemSub),
         const SizedBox(height: 12),
         ZmButton(label: 'Continue with Google', kind: ZmButtonKind.secondary, wide: true, onPressed: _busy ? null : _google),
@@ -222,7 +251,16 @@ class _AccountState extends ConsumerState<_Account> {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ListItem(icon: 'sparkle', title: widget.status.email, sub: widget.status.pro ? 'Pro is active' : 'No Pro on this account yet'),
+        ListItem(icon: 'user', title: widget.status.email, sub: 'Signed in'),
+        ListItem(
+          icon: 'sparkle',
+          title: widget.status.pro || (ref.watch(libraryProvider).value?.pro ?? false) ? 'Pro is active' : 'No Pro yet',
+          sub: widget.status.pro
+              ? 'From this account'
+              : (ref.watch(libraryProvider).value?.pro ?? false)
+                  ? 'From the Pro key on this device'
+                  : 'This account doesn’t have Pro',
+        ),
         const SizedBox(height: 8),
         const Text('Signing out keeps your zines on this device.', style: zmNoteInk),
         const SizedBox(height: 12),

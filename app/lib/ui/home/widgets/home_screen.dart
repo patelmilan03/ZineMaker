@@ -11,6 +11,7 @@ import '../../../domain/core/config.dart';
 import '../../../domain/core/model.dart';
 import '../../../platform/images/preview_cache.dart';
 import '../../../routing/routes.dart';
+import '../../account/widgets/account_sheets.dart';
 import '../../core/app_providers.dart';
 import '../../core/app_sheets.dart';
 import '../../core/theme.dart';
@@ -133,8 +134,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: const Center(child: ZmIcon('logo', color: Zm.ink)),
             ),
             const SizedBox(width: 12),
-            Text(app.name, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 17, color: Zm.onBg)),
-            const Spacer(),
+            Expanded(
+              child: Text(app.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 17, color: Zm.onBg)),
+            ),
             ZmIconButton(icon: 'search', label: 'Search', onPressed: () => setState(() => _searchOpen = true)),
           ] else
             Expanded(
@@ -177,6 +182,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
           const SizedBox(width: 10),
+          AccountButton(signedIn: state.accountEmail != null, onPressed: () => openAccount(context, ref)),
+          const SizedBox(width: 8),
           ZmIconButton(icon: 'menu', label: 'Menu', onPressed: () => openMenu(context, ref, onSamplesAdded: focus)),
         ]),
       );
