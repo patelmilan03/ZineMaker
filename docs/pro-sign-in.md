@@ -24,6 +24,6 @@ Google, on Supabase; the email code is built but switched off. Design: `pro-acco
 
 - Before turning email on, set up custom SMTP (Resend plus a verified domain). Supabase won't let the templates be edited without it.
 - Then, Authentication → Emails → Templates: both **Confirm signup** and **Magic Link** must show `{{ .Token }}` (the code).
-- Google Cloud **Web** client, Authorised redirect URIs: `https://aajchmdnyeemjgdmjdjf.supabase.co/auth/v1/callback` (without it the website shows `redirect_uri_mismatch`).
+- Google Cloud **Web** client, Authorised redirect URIs: `https://aajchmdnyeemjgdmjdjf.supabase.co/auth/v1/callback` (without it the website shows `redirect_uri_mismatch`). `.github/workflows/signin-check.yml` checks this every day and alerts on Discord.
 - Google Cloud **Android** clients: package `dev.milanpatel.zinemaker`, one client per signing key (debug, release, later Play), since each holds one SHA-1. An unregistered key makes the account picker close with no account.
 - Edge Function secrets: `PASS_KID=a1`, `PASS_SIGNING_KEY`, `FRIEND_PASS_KEYS`.
