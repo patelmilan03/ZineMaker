@@ -108,6 +108,7 @@ test('every screen matches the frozen demo', async ({ browser }, info) => {
     async ([url, full]) => Object.assign((await import(url)).TYPE.full, full),
     [`/@fs/${repo}/zinemaker-handoff/app/js/config.js`, { ...TYPE.full }] as const,
   );
+  await ours.addInitScript(() => localStorage.setItem('zm-no-tour', '1'));
   await ours.goto('/');
   const results: string[] = [];
   const failures: string[] = [];

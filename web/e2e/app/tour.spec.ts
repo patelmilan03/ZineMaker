@@ -1,0 +1,82 @@
+// The first-run tour and the free zine limit (D19).
+import { expect, test, type Page } from '@playwright/test';
+
+const count = (page: Page, n: number) => expect(page.locator('.tour-count')).toHaveText(`${n}/12`);
+const next = (page: Page) => page.getByTestId('tour-next').click();
+/** The screen we left has finished fading out. */
+const settled = (page: Page) => expect(page.locator('.screen-host')).toHaveCount(1);
+
+test('a first visit runs all 12 steps without using an export or the zine slot', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await expect(page.getByTestId('tour-card')).toBeVisible({ timeout: 60_000 });
+  await count(page, 1);
+  await expect(page.locator('.zine3d')).toHaveCount(2);
+  await expect(page.locator('#home-title')).toHaveText('Soft Geometry');
+  await next(page);
+  await count(page, 2);
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await next(page);
+  await count(page, 3);
+  await page.getByRole('button', { name: 'New', exact: true }).click(); // the spotlit button itself
+  await count(page, 4);
+  await next(page);
+  await count(page, 5);
+  await page.locator('[data-tour="create"]').click();
+  await count(page, 6);
+  await next(page);
+  await next(page);
+  await next(page);
+  await count(page, 9);
+  await page.locator('[data-tour="editor-preview"]').click();
+  await count(page, 10);
+  await page.locator('[data-tour="fold"]').click();
+  await expect(page.locator('.fold3d')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('tour-card')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await count(page, 11);
+  await next(page);
+  await count(page, 12);
+  const download = page.waitForEvent('download');
+  await page.locator('[data-tour="export-pdf"]').click();
+  await download;
+  await expect(page.getByText('That’s a zine')).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Start making' }).click();
+  await expect(page.locator('.zine3d')).toHaveCount(3);
+
+  // It does not come back, and the tour used neither the export nor the slot.
+  await page.reload();
+  await expect(page.locator('#home-title')).toBeVisible();
+  await expect(page.getByTestId('tour-card')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(page.locator('.quota-box')).toHaveText('5 exports left this month');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await expect(page).toHaveURL(/\/new$/);
+  expect(errors).toEqual([]);
+});
+
+test('skip, replay from the menu, and one zine of your own', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Skip' }).click({ timeout: 60_000 });
+  await settled(page);
+  await expect(page.locator('.zine3d')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: /Replay the tour/ }).click();
+  await count(page, 1);
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await settled(page);
+
+  // The one free creation, then no more, even after deleting it.
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: /Duplicate/ }).click();
+  await expect(page.locator('.zine3d')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Deleting doesn’t free your slot')).toBeVisible();
+  await page.locator('.sheet').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.locator('.zine3d')).toHaveCount(3);
+  await settled(page);
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await expect(page.getByText('ZineMaker Pro')).toBeVisible();
+});

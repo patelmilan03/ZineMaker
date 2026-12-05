@@ -51,12 +51,12 @@ final _set = [
         7: (p) => p.copyWith(textMode: TextMode.blank),
         8: (p) => p.copyWith(backMode: BackMode.blank),
       })),
-  _Spec('Field Notes', ZineFormat.booklet, Paper.letter, [
+  _Spec('Field Notes', ZineFormat.mini, Paper.letter, [
     (SampleStyle.botanic, 13),
     (SampleStyle.sea, 31),
     (SampleStyle.dusk, 19),
     (SampleStyle.botanic, 52),
-  ], (1700, 2400), (n, p) => _p(n, p, {
+  ], (1100, 1550), (n, p) => _p(n, p, {
         3: (p) => p.copyWith(
               textMode: TextMode.full,
               body: 'Morning: fog on the lower field, light like milk. Counted eleven kinds of green before breakfast.',
@@ -69,6 +69,9 @@ final _set = [
 
 const _photoPages = [1, 2, 4, 6];
 
+/// The sample names, in library order.
+final sampleNames = [for (final s in _set) s.name];
+
 /// Builds and stores the sample zines; returns them in library order.
 Future<List<Zine>> seedSamples({
   required ZineRepository repo,
@@ -76,13 +79,15 @@ Future<List<Zine>> seedSamples({
   required PhotoImporter importer,
   int Function()? now,
   void Function(double fraction)? onProgress,
+  Set<String>? only,
 }) async {
   final clock = now ?? () => DateTime.now().millisecondsSinceEpoch;
   final out = <Zine>[];
-  final total = _set.length * _photoPages.length;
+  final total = (only?.length ?? _set.length) * _photoPages.length;
   var step = 0;
   for (var si = 0; si < _set.length; si++) {
     final spec = _set[si];
+    if (only != null && !only.contains(spec.name)) continue;
     final created = clock() - (_set.length - si) * 60000;
     final base = createZine(
       CreateZineOptions(format: spec.format, pageCount: 8, paper: spec.paper, name: spec.name),

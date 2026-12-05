@@ -22,6 +22,7 @@ import '../../core/app_sheets.dart';
 import '../../core/theme.dart';
 import '../../core/zm_icons.dart';
 import '../../core/zm_widgets.dart';
+import '../../tour/tour.dart';
 
 String fmtSize(int bytes) => bytes > 1e6 ? '${(bytes / 1e6).toStringAsFixed(1)} MB' : '${math.max(1, (bytes / 1e3).round())} KB';
 
@@ -74,7 +75,15 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
 
   Future<void> _run(Zine zine, {required bool test}) async {
     if (_running) return;
-    final pro = ref.read(libraryProvider).value?.pro ?? false;
+    // The tour's own export uses no free export, the first time only. On a
+    // replay the button just ends the tour (D19).
+    var free = false;
+    if (!test && Tour.instance.onExportStep) {
+      free = await Tour.instance.takeFreeExport();
+      if (!free) return Tour.instance.finish();
+    }
+    if (!mounted) return;
+    final pro = free || (ref.read(libraryProvider).value?.pro ?? false);
     final proService = ref.read(appServicesProvider).pro;
     if (!test && !pro && await proService.exportsLeftThisMonth(freeExportsPerMonth) <= 0) {
       if (!mounted) return;
@@ -112,6 +121,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         _last = _Result(out.bytes, zinePdfFilename(zine, test: test), test);
       });
       await _save();
+      if (free) await Tour.instance.exported();
     } on ExportCancelled {
       if (mounted) {
         setState(() => _running = false);
@@ -236,14 +246,14 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                     _QuotaBox(key: ValueKey('quota-$_exportsDone')),
                     const SizedBox(height: 10),
                   ],
-                  ZmButton(
+                  TourTarget(id: 'export-pdf', child: ZmButton(
                     key: const Key('export-pdf'),
                     label: 'Export PDF',
                     icon: 'download',
                     kind: ZmButtonKind.onDesk,
                     wide: true,
                     onPressed: _running ? null : () => _run(zine, test: false),
-                  ),
+                  )),
                   const SizedBox(height: 10),
                   ZmButton(
                     key: const Key('export-test'),

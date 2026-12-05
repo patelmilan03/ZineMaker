@@ -2,6 +2,8 @@
 // back), sign out, and that nobody who doesn't sign in ever contacts Supabase.
 import { expect, test, type Page } from '@playwright/test';
 
+test.beforeEach(({ context }) => context.addInitScript(() => localStorage.setItem('zm-no-tour', '1')));
+
 const SUPABASE = /aajchmdnyeemjgdmjdjf\.supabase\.co/;
 const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'a@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
 const jwt = ['{"alg":"HS256","typ":"JWT"}', `{"sub":"${user.id}","exp":4102444800}`, 'sig'].map((s) => Buffer.from(s).toString('base64url')).join('.');

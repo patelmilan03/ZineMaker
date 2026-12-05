@@ -17,6 +17,7 @@ import '../../core/app_sheets.dart';
 import '../../core/page_canvas.dart';
 import '../../core/theme.dart';
 import '../../core/zm_widgets.dart';
+import '../../tour/tour.dart';
 
 const _turnMs = 760;
 
@@ -166,14 +167,14 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> with SingleTicker
                         ),
                       ),
                     const SizedBox(width: 18),
-                    RoundFab(icon: 'next', label: 'Next page', onPressed: _turned == n ? null : () => _turn(1, n)),
+                    TourTarget(id: 'turn', child: RoundFab(icon: 'next', label: 'Next page', onPressed: _turned == n ? null : () => _turn(1, n))),
                   ]),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
                   child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    ZmPill(label: 'How to fold', icon: 'fold', onPressed: () => openFoldHelp(context, zine)),
-                    ZmPill(label: 'Export PDF', icon: 'download', primary: true, onPressed: () => openExport(context, zine.id)),
+                    TourTarget(id: 'fold', child: ZmPill(label: 'How to fold', icon: 'fold', onPressed: () => openFoldHelp(context, zine))),
+                    TourTarget(id: 'to-export', child: ZmPill(label: 'Export PDF', icon: 'download', primary: true, onPressed: () => openExport(context, zine.id))),
                   ]),
                 ),
               ]),

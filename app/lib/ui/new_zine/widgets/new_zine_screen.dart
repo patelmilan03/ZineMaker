@@ -16,6 +16,7 @@ import '../../core/background_widgets.dart';
 import '../../core/theme.dart';
 import '../../core/zm_icons.dart';
 import '../../core/zm_widgets.dart';
+import '../../tour/tour.dart';
 import '../../fold/diagrams.dart';
 
 String _fmt(double v) {
@@ -57,7 +58,22 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    // The tour fills the form in the way Field Notes was made.
+    if (Tour.instance.active) {
+      _paper = Paper.letter;
+      _name.text = 'Field Notes';
+    }
+  }
+
   Future<void> _create() async {
+    // In the tour, Create opens the ready-made Field Notes: nothing is made
+    // and the free zine slot stays free.
+    final tourZine = Tour.instance.active ? Tour.instance.fieldId : null;
+    if (tourZine != null) return openEditor(context, tourZine, replace: true);
+    if (!createOrUpgrade(context, ref)) return;
     setState(() => _creating = true);
     try {
       final zine = createZine(CreateZineOptions(
@@ -97,7 +113,9 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
                 const Text('Format', style: zmH2),
                 const SizedBox(height: 12),
-                _formatCard(ZineFormat.mini, 'Mini-zine', 'One sheet, 8 small pages. Fold it, make one cut, no staples.', miniCardDiagram()),
+                TourTarget(
+                    id: 'format',
+                    child: _formatCard(ZineFormat.mini, 'Mini-zine', 'One sheet, 8 small pages. Fold it, make one cut, no staples.', miniCardDiagram())),
                 const SizedBox(height: 12),
                 _formatCard(ZineFormat.booklet, 'Stapled booklet', 'Sheets folded in half and stapled on the fold. Pages come in fours.',
                     bookletCardDiagram()),
@@ -188,14 +206,14 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                   colors: [Color(0x004E4C64), Color(0x8C4E4C64)],
                 ),
               ),
-              child: ZmButton(
+              child: TourTarget(id: 'create', child: ZmButton(
                 key: const Key('create'),
                 label: _format == ZineFormat.mini ? 'Create mini-zine' : 'Create $_pageCount-page booklet',
                 icon: 'plus',
                 kind: ZmButtonKind.onDesk,
                 wide: true,
                 onPressed: _creating ? null : _create,
-              ),
+              )),
             ),
           ]),
         ),
