@@ -274,11 +274,11 @@ const SAMPLE_SET: SampleSpec[] = [
   },
   {
     name: 'Field Notes',
-    format: 'booklet',
+    format: 'mini',
     pageCount: 8,
     paper: 'letter',
     art: [['botanic', 13], ['sea', 31], ['dusk', 19], ['botanic', 52]],
-    size: [1700, 2400],
+    size: [1100, 1550],
     text: {
       3: {
         textMode: 'full',
@@ -292,12 +292,15 @@ const SAMPLE_SET: SampleSpec[] = [
 ];
 
 /** Build the sample zines; returns them in library order. */
-export async function seedSamples(onProgress?: (f: number) => void): Promise<Zine[]> {
+export const SAMPLE_NAMES = SAMPLE_SET.map((s) => s.name);
+
+export async function seedSamples(onProgress?: (f: number) => void, only?: readonly string[]): Promise<Zine[]> {
   const out: Zine[] = [];
   let step = 0;
-  const total = SAMPLE_SET.reduce((n, s) => n + s.art.length, 0);
+  const total = SAMPLE_SET.reduce((n, s) => n + (!only || only.includes(s.name) ? s.art.length : 0), 0);
   for (let si = 0; si < SAMPLE_SET.length; si++) {
     const spec = SAMPLE_SET[si]!;
+    if (only && !only.includes(spec.name)) continue;
     const zine = createZine({ format: spec.format, pageCount: spec.pageCount, paper: spec.paper, name: spec.name });
     zine.sample = true;
     zine.createdAt = Date.now() - (SAMPLE_SET.length - si) * 60000;

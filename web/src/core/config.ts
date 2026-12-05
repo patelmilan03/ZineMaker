@@ -54,7 +54,7 @@ export const TIERS: Readonly<Record<string, Tier>> = {
 };
 
 /** Zine creations a free account gets for its lifetime (D5-T3). */
-export const FREE_ZINE_LIMIT = 3;
+export const FREE_ZINE_LIMIT = 1;
 /** Print-ready PDF exports a free account gets per calendar month (D6e). */
 export const FREE_EXPORTS_PER_MONTH = 5;
 

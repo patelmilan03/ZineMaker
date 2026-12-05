@@ -2,12 +2,12 @@
 // Ported from the demo's app.js; routing (D16a) and photo clean-up (D16b) are new.
 import { h, icon, toast, openSheet, closeAllSheets, confirmDialog, promptDialog, reducedMotion } from '../ui/dom.ts';
 import * as store from './storage.ts';
-import { isAllowed, isProFeature, APP, FORMATS, TEXT_LIMITS, EMAIL_SIGN_IN, type FormatKey } from '../core/config.ts';
+import { isAllowed, isProFeature, APP, FORMATS, TEXT_LIMITS, EMAIL_SIGN_IN, FREE_ZINE_LIMIT, FREE_EXPORTS_PER_MONTH, type FormatKey } from '../core/config.ts';
 import { changeFormat, duplicateZine, imageIdsOf, formatLabel, type Zine } from '../core/model.ts';
 import { printableOnly } from '../core/charset.ts';
 import { copyImage, removeImage, useImageStore } from '../images/images.ts';
 import { ensureFonts } from '../render/fonts.ts';
-import { seedSamples } from './samples.ts';
+import { seedSamples, SAMPLE_NAMES } from './samples.ts';
 import { loadProStatus, redeemKey, savedProKey } from './pro.ts';
 import * as account from './account.ts';
 import { openAccount, openSignIn, welcome } from '../ui/account.ts';
@@ -19,6 +19,7 @@ import * as newZine from '../ui/newzine.ts';
 import * as editor from '../ui/editor.ts';
 import * as preview from '../ui/preview.ts';
 import * as exporter from '../ui/export.ts';
+import { startTour, tourActive, tourWentTo } from '../ui/tour.ts';
 
 export type ScreenName = Route['name'];
 
@@ -51,12 +52,13 @@ interface State {
   zines: Zine[];
   pro: boolean;
   search: string;
+  zinesCreated: number; // zines of the user's own ever made here (samples don't count)
 }
 
 // Pro is true only when a signed Pro pass for this browser is stored
 // (app/pro.ts). The demo's "Unlock Pro" switch was removed before the site
 // went live (D17).
-const state: State = { zines: [], pro: false, search: '' };
+const state: State = { zines: [], pro: false, search: '', zinesCreated: 0 };
 let root: HTMLElement;
 let current: { name: ScreenName; host: HTMLElement; api: ScreenApi | null } | null = null;
 let navToken = 0;
@@ -162,9 +164,45 @@ export const app = {
     input.focus();
   },
 
+  /** True if another zine of the user's own may be made; otherwise says why. */
+  createOrUpgrade(): boolean {
+    if (app.isAllowed('zines.unlimited') || state.zinesCreated < FREE_ZINE_LIMIT) return true;
+    toast(`Free includes ${FREE_ZINE_LIMIT} zine of your own, and it’s been used. Pro makes as many as you like.`, 'error');
+    app.openUpgrade();
+    return false;
+  },
+
+  /** The New buttons. */
+  openNew(): void {
+    if (tourActive() || app.createOrUpgrade()) void app.go('new');
+  },
+
+  /** The samples keep their layout on the free tier (D19). */
+  sampleLayoutOrUpgrade(zine: Zine): boolean {
+    if (!zine.sample || state.pro) return true;
+    toast('Samples keep their layout on the free tier.');
+    app.openUpgrade();
+    return false;
+  },
+
+  /** Only what is missing, so there are never more than three samples. */
+  async addMissingSamples(): Promise<Zine[]> {
+    const have = state.zines.filter((z) => z.sample);
+    const names = new Set(have.map((z) => z.name));
+    const missing = SAMPLE_NAMES.filter((n) => !names.has(n)).slice(0, Math.max(0, SAMPLE_NAMES.length - have.length));
+    if (!missing.length) return [];
+    const made = await seedSamples(undefined, missing);
+    state.zines.push(...made);
+    return made;
+  },
+
   async addZine(zine: Zine): Promise<void> {
     state.zines.push(zine);
     await store.putZine(zine);
+    if (!zine.sample) {
+      state.zinesCreated += 1;
+      await store.setMeta('zinesCreated', state.zinesCreated);
+    }
     void store.requestPersistence();
   },
 
@@ -219,6 +257,7 @@ export const app = {
       return;
     }
     current = { name, host, api };
+    tourWentTo(name, Boolean(opts.fromPop));
     document.title = titleFor(name, params);
     requestAnimationFrame(() => host.classList.remove('enter'));
   },
@@ -242,7 +281,9 @@ export const app = {
   async deleteZineFlow(zine: Zine): Promise<void> {
     const ok = await confirmDialog({
       title: `Delete “${zine.name}”?`,
-      message: 'This removes the zine and its photos from this device. It can’t be undone.',
+      message:
+        'This removes the zine and its photos from this device. It can’t be undone.' +
+        (zine.sample || app.isAllowed('zines.unlimited') ? '' : ` Deleting doesn’t free your slot: free ZineMaker includes ${FREE_ZINE_LIMIT} zine of your own, ever.`),
       confirmLabel: 'Delete',
       danger: true,
     });
@@ -262,12 +303,14 @@ export const app = {
   },
 
   async duplicateFlow(zine: Zine): Promise<void> {
+    if (!app.createOrUpgrade()) return;
     const map: Record<string, string> = {};
     for (const id of imageIdsOf(zine)) {
       const copy = await copyImage(id, 'pending');
       if (copy) map[id] = copy;
     }
     const copy = duplicateZine(zine, map);
+    delete copy.sample; // a copy is the user's own zine and uses a creation
     // re-point copied images at the new zine id
     for (const newId of Object.values(map)) {
       const rec = await store.getImage(newId);
@@ -376,6 +419,7 @@ export const app = {
 
   /** Change format from the library (not undoable; the sheet asks first). */
   async changeFormatFlow(zine: Zine): Promise<void> {
+    if (!app.sampleLayoutOrUpgrade(zine)) return;
     const choice = await app.pickFormat(zine);
     if (!choice) return;
     const next = changeFormat(zine, choice.format, choice.pageCount).zine;
@@ -429,9 +473,10 @@ export const app = {
         h(
           'ul',
           { class: 'feats' },
+          feat('plus', 'Unlimited zines and exports', `Free includes ${FREE_ZINE_LIMIT} zine of your own and ${FREE_EXPORTS_PER_MONTH} PDFs a month`),
           feat('book', 'Longer booklets', '12, 16 and 20 pages'),
-          feat('layout', 'More layouts', 'Alternate photo and text arrangements'),
-          feat('custom', 'Custom layouts', 'Resize and move photo and text slots'),
+          feat('layout', 'More layouts', 'Alternate photo and text arrangements (coming soon)'),
+          feat('custom', 'Custom layouts', 'Resize and move photo and text slots (coming soon)'),
           feat('pages', 'A3 and A5 sheets', 'Big-format zines and pocket sizes'),
           feat('dots', 'Dot grid and paper controls', 'Dot backgrounds, grid spacing, ink colour and strength'),
         ),
@@ -478,6 +523,13 @@ export const app = {
       h('span', { class: 'li-ic' }, icon('copy', 20)),
       h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: 'Add the sample zines again' }), h('span', { class: 'li-sub', text: 'Three examples to explore' })),
     );
+    const replay = h(
+      'button',
+      { class: 'list-item', type: 'button' },
+      h('span', { class: 'li-ic' }, icon('book', 20)),
+      h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: 'Replay the tour' }), h('span', { class: 'li-sub', text: 'Make a zine, step by step' })),
+    );
+    replay.addEventListener('click', () => (sheet.close(), void startTour(app)));
     const sheet = openSheet({
       title: 'Menu',
       body: [
@@ -503,6 +555,7 @@ export const app = {
             h('span', { class: 'li-ic' }, icon('shield', 20)),
             h('span', { class: 'li-copy' }, acctTitle, acctSub),
           ),
+          replay,
           restore,
         ),
         h(
@@ -523,8 +576,8 @@ export const app = {
     restore.addEventListener('click', async () => {
       sheet.close();
       toast('Adding samples…');
-      const made = await seedSamples();
-      state.zines.push(...made);
+      const made = await app.addMissingSamples();
+      if (!made.length) return void toast('All three samples are already here');
       current?.api?.refresh?.(made[made.length - 1]?.id);
     });
   },
@@ -596,7 +649,9 @@ export async function boot(el: HTMLElement): Promise<void> {
     console.error(e);
   }
   const seeded = await store.getMeta('seeded', false);
+  let firstRun = false;
   if (!zines.length && !seeded) {
+    firstRun = true;
     loading.querySelector('.boot-text')!.textContent = 'Setting up three sample zines…';
     try {
       zines = await seedSamples();
@@ -606,6 +661,10 @@ export async function boot(el: HTMLElement): Promise<void> {
     }
   }
   state.zines = zines;
+  // Installs from before the limit start from the zines they still have.
+  const created = await store.getMeta<number | null>('zinesCreated', null);
+  state.zinesCreated = created ?? zines.filter((z) => !z.sample).length;
+  if (created === null) await store.setMeta('zinesCreated', state.zinesCreated);
   // Coming back from Google: finish before the router rewrites the address.
   let returned: Awaited<ReturnType<typeof account.finishRedirect>> = null;
   try {
@@ -623,6 +682,8 @@ export async function boot(el: HTMLElement): Promise<void> {
   });
   const r = parseRoute(location.pathname, location.search);
   await app.go(r.name, paramsFor(r), { replace: true });
+  // First visit: the tour starts by itself (e2e tests switch it off).
+  if (firstRun && r.name === 'home' && !localStorage.getItem('zm-no-tour')) await startTour(app);
   if (returned) {
     if (returned.ok) welcome(returned);
     else toast(returned.message, 'error');
