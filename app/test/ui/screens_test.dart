@@ -135,7 +135,7 @@ void main() {
     await settle(tester);
     final stage = tester.getRect(find.byKey(const Key('editor-page-turn')));
     final undo = tester.getRect(find.byKey(const Key('undo')));
-    final panel = tester.getRect(find.text('Fill').first);
+    final panel = tester.getRect(find.text('Front cover').last);
     expect(stage.right, lessThanOrEqualTo(panel.left + 1));
     expect(stage.top, greaterThan(undo.bottom - 1));
     expect(panel.left, greaterThan(2340 / 2.75 / 2)); // controls in the right-hand column

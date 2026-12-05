@@ -1,6 +1,8 @@
-// A swipeable pager with a page-turn animation: the outgoing page folds
-// away around its spine edge while the next one waits underneath, the same
-// rotateY + shading the 3D preview uses for its leaves. Reusable: the editor
+// A swipeable pager with a page-turn animation hinged at the spine (the
+// vertical centre line): turning forward, the old right half lifts and folds
+// over to the left, then the new left half comes down onto the left side,
+// like a real book; turning back mirrors it. Same rotateY + shading the 3D
+// preview uses for its leaves. Reusable: the editor
 // flips spreads with it, and a later booklet view can flip leaves.
 //
 // Swipes are read from raw pointer events (a Listener), not a drag gesture
@@ -120,29 +122,40 @@ class _PageTurnState extends State<PageTurn> with SingleTickerProviderStateMixin
           final from = _from;
           if (from == null || !_anim.isAnimating) return child!;
           final t = Curves.easeInOutCubic.transform(_anim.value);
-          // Forward: the old page folds left around its left edge (the spine).
-          // Back: it folds right around its right edge.
-          final angle = (_dir > 0 ? -1 : 1) * (math.pi / 2) * t;
-          final shade = (math.sin(angle.abs()) * 0.35).clamp(0.0, 1.0);
+          final fwd = _dir > 0;
+          // The half that leaves (old right half going forward) and the half
+          // that arrives (new left half going forward), both hinged at the spine.
+          final leaving = fwd ? _Half.right : _Half.left;
+          final arriving = fwd ? _Half.left : _Half.right;
+          final firstPhase = t < 0.5;
+          final k = firstPhase ? t * 2 : (t - 0.5) * 2; // 0..1 within the phase
+          final sign = fwd ? -1.0 : 1.0;
+          final angle = firstPhase ? sign * (math.pi / 2) * k : -sign * (math.pi / 2) * (1 - k);
+          final shade = math.sin(angle.abs()) * 0.3;
+          Widget old() => KeyedSubtree(key: ValueKey('turning-$from'), child: widget.builder(context, from));
+          Widget half(Widget w, _Half h) => ClipRect(clipper: _HalfClipper(h), child: w);
+          Widget hinged(Widget w) => Transform(
+                alignment: Alignment.center, // the spine
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 0.0012)
+                  ..rotateY(angle),
+                child: Stack(fit: StackFit.expand, children: [
+                  w,
+                  // shading only over the turning half
+                  if (shade > 0.01) Positioned.fill(child: w is ClipRect ? ClipRect(clipper: w.clipper, child: ColoredBox(color: Colors.black.withValues(alpha: shade))) : const SizedBox()),
+                ]),
+              );
           return Stack(
             fit: StackFit.passthrough,
             children: [
-              child!,
+              child!, // the new spread, live, underneath
+              // The old spread's side the turning page will land on stays until covered.
+              Positioned.fill(child: IgnorePointer(child: half(old(), arriving))),
               Positioned.fill(
                 child: IgnorePointer(
-                  child: Transform(
-                    alignment: _dir > 0 ? Alignment.centerLeft : Alignment.centerRight,
-                    transform: Matrix4.identity()
-                      ..setEntry(3, 2, 0.0012)
-                      ..rotateY(angle),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        KeyedSubtree(key: ValueKey('turning-$from'), child: widget.builder(context, from)),
-                        if (shade > 0.01) ColoredBox(color: Colors.black.withValues(alpha: shade * 0.4)),
-                      ],
-                    ),
-                  ),
+                  child: firstPhase
+                      ? hinged(half(old(), leaving))
+                      : hinged(half(KeyedSubtree(key: ValueKey('arriving-${widget.index}'), child: widget.builder(context, widget.index)), arriving)),
                 ),
               ),
             ],
@@ -151,4 +164,18 @@ class _PageTurnState extends State<PageTurn> with SingleTickerProviderStateMixin
       ),
     );
   }
+}
+
+enum _Half { left, right }
+
+class _HalfClipper extends CustomClipper<Rect> {
+  const _HalfClipper(this.half);
+  final _Half half;
+
+  @override
+  Rect getClip(Size size) =>
+      half == _Half.left ? Rect.fromLTWH(0, 0, size.width / 2, size.height) : Rect.fromLTWH(size.width / 2, 0, size.width / 2, size.height);
+
+  @override
+  bool shouldReclip(_HalfClipper old) => old.half != half;
 }
