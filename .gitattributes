@@ -1,2 +1,5 @@
 # Shared fixtures are compared byte for byte (D11i): always LF, on every OS.
 shared/fixtures/** text eol=lf
+
+# Impeccable launcher is a POSIX sh script: CRLF would break it.
+.claude/skills/impeccable/scripts/impeccable text eol=lf

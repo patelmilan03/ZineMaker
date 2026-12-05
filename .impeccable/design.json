@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T22:05:53Z",
+  "title": "Design System: ZineMaker",
+  "extensions": {
+    "shadows": [
+      { "name": "tool", "value": "0 6px 16px rgba(28,25,50,0.32), 0 1px 2px rgba(28,25,50,0.22)", "purpose": "Round tool buttons." }
+    ],
+    "motion": [ { "name": "ease", "value": "cubic-bezier(0.3, 0.1, 0.2, 1)", "purpose": "Default state transitions, about 220ms." } ],
+    "breakpoints": [ { "name": "desktop", "value": "960px" } ]
+  },
+  "components": [
+    { "name": "Round tool", "kind": "button", "refersTo": "fab", "description": "Home and editor actions.", "html": "<button class=\"ds-fab\" aria-label=\"New\">+</button>", "css": ".ds-fab{width:48px;height:48px;border-radius:50%;border:0;background:#f1f0f6;color:#23222b;font:800 22px Nunito,sans-serif;box-shadow:0 6px 16px rgba(28,25,50,.32)} .ds-fab:focus-visible{outline:3px solid #4d47a8}" },
+    { "name": "Primary button", "kind": "button", "refersTo": "button-primary", "description": "The one main action.", "html": "<button class=\"ds-primary\">Export PDF</button>", "css": ".ds-primary{min-height:48px;padding:0 20px;border-radius:24px;border:0;background:#23222b;color:#fff;font:800 16px Nunito,sans-serif} .ds-primary:focus-visible{outline:3px solid #4d47a8}" }
+  ],
+  "narrative": {
+    "northStar": "The Making Desk",
+    "overview": "Zines are paper objects lying on a lavender desk, with round white tools beside them.",
+    "keyCharacteristics": ["Lavender-to-slate ground", "Light paper surfaces", "Zines as physical objects", "Soft rounded controls"],
+    "rules": [ { "name": "The Print Face Rule", "body": "Courier Prime means this prints.", "section": "typography" } ],
+    "dos": ["Do let user photos be the strongest colour."],
+    "donts": ["Don't add loud brand colour to the chrome."]
+  }
+}
