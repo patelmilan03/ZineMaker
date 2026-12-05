@@ -40,11 +40,21 @@ class EditorScreen extends ConsumerStatefulWidget {
 class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBindingObserver {
   EditorController? _c;
   final Set<int> _busyPages = {};
+  bool _editingText = false;
+
+  // A text field has focus: hide the page strip (and stage on short screens)
+  // while typing, and bring them back on unfocus.
+  void _onFocus() {
+    final w = FocusManager.instance.primaryFocus?.context?.widget;
+    final editing = w is EditableText;
+    if (editing != _editingText && mounted) setState(() => _editingText = editing);
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    FocusManager.instance.addListener(_onFocus);
     final services = ref.read(appServicesProvider);
     final zine = ref.read(libraryProvider).value?.byId(widget.zineId);
     if (zine == null) {
@@ -70,6 +80,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    FocusManager.instance.removeListener(_onFocus);
     final c = _c;
     if (c != null) {
       // Save and tidy unused photo files; undo history ends with this visit.
@@ -117,7 +128,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
                     ),
                   ]);
                 }
-                final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+                // The Scaffold strips the keyboard inset from its body's
+                // MediaQuery, so read it from above the Scaffold.
+                final keyboard = MediaQuery.viewInsetsOf(this.context).bottom > 0;
                 if (box.maxWidth > box.maxHeight && box.maxWidth >= 560) {
                   // Phone in landscape: page strip, preview on the left, controls on the right
                   // (the web desktop layout, sized for a short screen).
@@ -140,7 +153,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
                   header,
                   if (!keyboard) Expanded(flex: 5, child: stage),
                   Flexible(flex: keyboard ? 1 : 4, child: panel),
-                  if (!keyboard) SizedBox(height: 104, child: strip),
+                  if (!keyboard && !_editingText) SizedBox(height: 104, child: strip),
                 ]);
               }),
             ),
@@ -271,7 +284,7 @@ class _Stage extends ConsumerWidget {
     final aspect = size.widthMm / size.heightMm;
     return LayoutBuilder(builder: (context, box) {
       const pad = 12.0;
-      const hintH = 30.0;
+      const hintH = 44.0;
       final availW = (box.maxWidth - pad * 2).clamp(80.0, double.infinity);
       final availH = (box.maxHeight - pad * 2 - hintH).clamp(80.0, double.infinity);
       Widget spread(BuildContext context, int i) {
@@ -308,7 +321,24 @@ class _Stage extends ConsumerWidget {
         ),
         SizedBox(
           height: hintH,
-          child: Center(child: Text(_hint(), style: zmSub)),
+          // Previous / next page buttons beside the hint, as well as swipe.
+          child: Row(children: [
+            ZmIconButton(
+              key: const Key('prev-spread'),
+              icon: 'back',
+              label: 'Previous page',
+              size: 36,
+              onPressed: c.spreadIndex > 0 ? () => c.goSpread(c.spreadIndex - 1) : null,
+            ),
+            Expanded(child: Center(child: Text(_hint(), style: zmSub, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis))),
+            ZmIconButton(
+              key: const Key('next-spread'),
+              icon: 'next',
+              label: 'Next page',
+              size: 36,
+              onPressed: c.spreadIndex < c.spreads.length - 1 ? () => c.goSpread(c.spreadIndex + 1) : null,
+            ),
+          ]),
         ),
       ]);
     });
@@ -902,52 +932,70 @@ class _StyleBar extends ConsumerWidget {
       );
     }
 
-    return Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      markBtn(MarkFlag.bold, 'B', const TextStyle(fontWeight: FontWeight.w800)),
-      markBtn(MarkFlag.italic, 'I', const TextStyle(fontStyle: FontStyle.italic)),
-      markBtn(MarkFlag.underline, 'U', const TextStyle(decoration: TextDecoration.underline)),
-      DropdownButton<BlockAlign>(
+    Widget title(String t) => Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          child: Text(t, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 12, color: Zm.ink2)),
+        );
+    bool fontAllowed(FontId f) => (lib?.isAllowed(f.feature) ?? false) || f == font;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      title('Style'),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        markBtn(MarkFlag.bold, 'B', const TextStyle(fontWeight: FontWeight.w800)),
+        markBtn(MarkFlag.italic, 'I', const TextStyle(fontStyle: FontStyle.italic)),
+        markBtn(MarkFlag.underline, 'U', const TextStyle(decoration: TextDecoration.underline)),
+      ]),
+      title('Alignment'),
+      Segmented<BlockAlign>(
         key: Key('align-${field.name}'),
+        label: 'Alignment',
+        small: true,
+        options: const [
+          SegOption(BlockAlign.left, 'Left'),
+          SegOption(BlockAlign.center, 'Centre'),
+          SegOption(BlockAlign.right, 'Right'),
+          SegOption(BlockAlign.justify, 'Justify'),
+        ],
         value: style?.align ?? usual,
-        isDense: true,
-        items: [
-          for (final (al, label) in const [
-            (BlockAlign.left, 'Left'),
-            (BlockAlign.center, 'Centre'),
-            (BlockAlign.right, 'Right'),
-            (BlockAlign.justify, 'Justify'),
-          ])
-            DropdownMenuItem(value: al, child: Text(label)),
-        ],
         onChanged: (v) {
-          if (v != null && !c.setTextAlign(v, usual)) onRefused();
+          if (!c.setTextAlign(v, usual)) onRefused();
         },
       ),
-      // Capped and ellipsised so long names ("Playfair Display (Pro)") fit a
-      // narrow panel (landscape phones).
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 200),
-        child: DropdownButton<FontId>(
-        key: Key('font-${field.name}'),
-        value: font,
-        isDense: true,
-        isExpanded: true,
-        items: [
-          for (final f in FontId.values)
-            DropdownMenuItem(
-              value: f,
-              child: Text((lib?.isAllowed(f.feature) ?? false) || f == font ? f.label : '${f.label} (Pro)',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: f.family, fontWeight: f == FontId.display ? FontWeight.w700 : FontWeight.w400)),
-            ),
-        ],
-        onChanged: (v) {
-          if (v == null || v == font) return;
-          if (!allowOrUpgrade(context, ref, v.feature)) return;
-          if (!c.setTextFont(v)) onRefused();
-        },
-      ),
+      title('Font'),
+      // Themed like the other controls (surface fill, app font and ink);
+      // ellipsised so long names fit a narrow landscape panel.
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(14)),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<FontId>(
+            key: Key('font-${field.name}'),
+            value: font,
+            isExpanded: true,
+            dropdownColor: Zm.surface,
+            borderRadius: BorderRadius.circular(14),
+            iconEnabledColor: Zm.ink2,
+            style: const TextStyle(fontFamily: Zm.font, fontSize: 15, color: Zm.ink),
+            items: [
+              for (final f in FontId.values)
+                DropdownMenuItem(
+                  value: f,
+                  child: Text(fontAllowed(f) ? f.label : '${f.label} (Pro)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontFamily: f.family,
+                          fontSize: 15,
+                          color: fontAllowed(f) ? Zm.ink : Zm.ink2,
+                          fontWeight: f == FontId.display ? FontWeight.w700 : FontWeight.w400)),
+                ),
+            ],
+            onChanged: (v) {
+              if (v == null || v == font) return;
+              if (!allowOrUpgrade(context, ref, v.feature)) return;
+              if (!c.setTextFont(v)) onRefused();
+            },
+          ),
+        ),
       ),
     ]);
   }

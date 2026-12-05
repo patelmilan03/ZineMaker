@@ -29,7 +29,7 @@ void main() {
     await tester.pump();
     expect(i.value, 1);
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('page 0'), findsOneWidget); // old page still folding away
+    expect(find.text('page 0'), findsWidgets); // old page still folding away (both halves)
     await tester.pumpAndSettle();
     expect(find.text('page 0'), findsNothing);
     expect(find.text('page 1'), findsOneWidget);
