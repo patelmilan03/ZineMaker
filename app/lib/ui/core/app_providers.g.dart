@@ -78,7 +78,7 @@ final class LibraryProvider
   Library create() => Library();
 }
 
-String _$libraryHash() => r'34cf8635f69d788b6fb7cb5c418b86c6e801e26f';
+String _$libraryHash() => r'2dd74a870639c8a702022f11d4a4dbc406fdce26';
 
 abstract class _$Library extends $AsyncNotifier<LibraryState> {
   FutureOr<LibraryState> build();

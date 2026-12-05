@@ -61,7 +61,7 @@
       "input": {
         "name": "FREE_ZINE_LIMIT"
       },
-      "expected": 3
+      "expected": 1
     },
     {
       "name": "FREE_EXPORTS_PER_MONTH",

@@ -1,0 +1,310 @@
+// The first-run tour (D19): a spotlight over the real screens, 12 steps from
+// the library to the exported PDF. Tapping the highlighted spot or "Next" does
+// the same thing. The Android twin is app/lib/ui/tour/tour.dart: keep the
+// steps the same. Targets are elements marked data-tour="<id>".
+import { h, icon, openSheet } from './dom.ts';
+import * as store from '../app/storage.ts';
+import { FREE_ZINE_LIMIT, FREE_EXPORTS_PER_MONTH } from '../core/config.ts';
+import type { App, Params, ScreenName } from '../app/app.ts';
+
+type Screen = 'home' | 'soft' | 'new' | 'editor' | 'preview' | 'export';
+
+interface Step {
+  screen: Screen;
+  target: string;
+  title: string;
+  text: string;
+  page?: number; // editor page the step is about
+}
+
+export const TOUR_STEPS: readonly Step[] = [
+  { screen: 'home', target: 'library', title: 'Your library', text: 'Every zine you make lives here. Here are two samples. Open the one in front.' },
+  { screen: 'soft', target: 'turn', title: 'Flip through it', text: 'This is Soft Geometry in 3D. Use the arrow to turn pages, then Next.' },
+  { screen: 'home', target: 'new', title: 'Start a zine', text: 'Press New. We’ll make a third one together.' },
+  { screen: 'new', target: 'format', title: 'Format and paper', text: 'A mini-zine is one sheet, 8 pages and one cut. The form is filled in for you.' },
+  { screen: 'new', target: 'create', title: 'Create it', text: 'Press Create. It opens Field Notes, already filled in.' },
+  { screen: 'editor', target: 'photo', title: 'The cover photo', text: 'Replace or adjust the photo here. This is optional.' },
+  { screen: 'editor', target: 'cover-title', title: 'The cover title', text: 'Type here to change the words on the cover.' },
+  { screen: 'editor', target: 'strip', title: 'Other pages', text: 'Pick a page in this strip to add photos and words to it.', page: 5 },
+  { screen: 'editor', target: 'editor-preview', title: 'See it in 3D', text: 'Press the book to preview your zine.', page: 5 },
+  { screen: 'preview', target: 'fold', title: 'How to fold', text: 'Press How to fold to watch it. Close it to come back to the tour.' },
+  { screen: 'preview', target: 'to-export', title: 'Export', text: 'Happy with it? Press Export PDF.' },
+  { screen: 'export', target: 'export-pdf', title: 'Make the PDF', text: 'Press Export PDF to save it. The tour’s PDF doesn’t use a free export. Next finishes without one.' },
+];
+
+const CREATE_STEP = 4;
+const FOLD_STEP = 9;
+/** What covers the screen: sheets, dialogs and the fold tutorial. */
+const COVERS = '.backdrop, .fold3d';
+
+let app: App;
+let step = -1;
+let softId = '';
+let fieldId = '';
+let moving = false;
+let foldOpen = false;
+let raf = 0;
+let layer: HTMLElement | null = null;
+let shown = -1;
+
+/** Set by the open editor so the tour can show a given page. */
+let editorPage: ((page: number) => void) | null = null;
+export const setEditorPage = (show: ((page: number) => void) | null): void => {
+  editorPage = show;
+};
+
+export const tourActive = (): boolean => step >= 0;
+export const onExportStep = (): boolean => step === TOUR_STEPS.length - 1;
+/** Field Notes stays out of the library until the tour "creates" it. */
+export const tourHiddenId = (): string => (tourActive() && step <= CREATE_STEP ? fieldId : '');
+export const tourFocusId = (): string => (tourActive() && step <= 2 ? softId : '');
+/** Field Notes: what Create opens during the tour. */
+export const tourCreateTarget = (): string => (tourActive() ? fieldId : '');
+
+export async function startTour(host: App): Promise<void> {
+  app = host;
+  await app.addMissingSamples();
+  await store.setMeta('tourSeen', true);
+  const zines = app.state.zines;
+  const named = (name: string) => zines.find((z) => z.sample && z.name === name);
+  const soft = named('Soft Geometry') || zines[0];
+  const field = named('Field Notes') || zines[zines.length - 1];
+  if (!soft || !field) return;
+  softId = soft.id;
+  fieldId = field.id;
+  app.state.search = '';
+  step = 0;
+  shown = -1;
+  foldOpen = false;
+  await move('home', { focusId: softId });
+  build();
+}
+
+const ROUTES: Record<Screen, ScreenName> = { home: 'home', soft: 'preview', new: 'new', editor: 'editor', preview: 'preview', export: 'export' };
+
+async function move(screen: Screen, params: Params = {}): Promise<void> {
+  moving = true;
+  try {
+    await app.go(ROUTES[screen], params);
+  } finally {
+    moving = false;
+  }
+}
+
+/** Moves to step [i]; the screen is only reopened when it changes (or [reopen]). */
+async function goTo(i: number, reopen = false): Promise<void> {
+  const to = TOUR_STEPS[i]!;
+  const from = TOUR_STEPS[step]!;
+  step = i;
+  if (!reopen && from.screen === to.screen) {
+    if (to.screen === 'editor') editorPage?.(to.page ?? 1);
+    return draw();
+  }
+  const params: Params =
+    to.screen === 'home' ? { focusId: tourFocusId() || fieldId }
+    : to.screen === 'soft' ? { id: softId }
+    : to.screen === 'new' ? {}
+    : { id: fieldId, ...(to.page ? { page: to.page } : {}) };
+  await move(to.screen, params);
+  draw();
+}
+
+function next(): void {
+  if (step === FOLD_STEP) return void showFold();
+  if (step === TOUR_STEPS.length - 1) return finish();
+  void goTo(step + 1);
+}
+
+async function showFold(): Promise<void> {
+  const zine = app.zine(fieldId);
+  if (!zine) return void goTo(FOLD_STEP + 1);
+  foldOpen = true;
+  await app.openFoldHelp(zine.format, zine);
+}
+
+/** The app changed screens: follow what the person did. */
+export function tourWentTo(name: ScreenName, fromPop: boolean): void {
+  if (!tourActive() || moving) return;
+  if (fromPop) return void goTo(Math.max(0, step - 1), true); // browser Back
+  const expected: Record<number, ScreenName> = { 0: 'preview', 2: 'new', [CREATE_STEP]: 'editor', 8: 'preview', 10: 'export' };
+  if (expected[step] === name) {
+    step += 1;
+    draw();
+  } else if (ROUTES[TOUR_STEPS[step]!.screen] !== name) {
+    void goTo(step, true); // wandered off
+  }
+}
+
+/** Whether the tour's export may skip the monthly allowance (once ever). */
+export const takeFreeExport = async (): Promise<boolean> => !(await store.getMeta('tourExportUsed', false));
+
+export async function tourExported(): Promise<void> {
+  await store.setMeta('tourExportUsed', true);
+  finish();
+}
+
+export function skipTour(): void {
+  end();
+}
+
+export function finish(): void {
+  end();
+  showEndCard();
+}
+
+function end(): void {
+  if (!tourActive()) return;
+  step = -1;
+  cancelAnimationFrame(raf);
+  layer?.remove();
+  layer = null;
+  void app.go('home', { focusId: fieldId });
+}
+
+// ---------------------------------------------------------------- overlay
+let blocks: HTMLElement[] = [];
+let ring: HTMLElement;
+let card: HTMLElement;
+let titleEl: HTMLElement;
+let textEl: HTMLElement;
+let countEl: HTMLElement;
+let backBtn: HTMLButtonElement;
+let nextLabel: HTMLElement;
+
+function build(): void {
+  layer?.remove();
+  blocks = [0, 1, 2, 3].map(() => h('div', { class: 'tour-block' }));
+  ring = h('div', { class: 'tour-ring' });
+  titleEl = h('p', { class: 'li-title' });
+  textEl = h('p', { class: 'li-sub' });
+  countEl = h('span', { class: 'tour-count' });
+  backBtn = h('button', { class: 'tour-back', type: 'button', 'aria-label': 'Previous step', onClick: () => step > 0 && void goTo(step - 1) }, icon('back', 16));
+  nextLabel = h('span', { text: 'Next' });
+  card = h(
+    'div',
+    { class: 'tour-card', role: 'dialog', 'aria-label': 'Tour', 'data-testid': 'tour-card' },
+    h('div', { 'aria-live': 'polite' }, titleEl, textEl),
+    h(
+      'div',
+      { class: 'tour-row' },
+      h('button', { class: 'link-btn tour-skip', type: 'button', text: 'Skip', onClick: skipTour }),
+      countEl,
+      backBtn,
+      h('button', { class: 'btn primary sm', type: 'button', 'data-testid': 'tour-next', onClick: next }, nextLabel),
+    ),
+  );
+  layer = h('div', { class: 'tour-layer' }, ...blocks, ring, card);
+  document.body.appendChild(layer);
+  draw();
+  cancelAnimationFrame(raf);
+  follow();
+}
+
+function draw(): void {
+  if (!tourActive() || !layer) return;
+  const s = TOUR_STEPS[step]!;
+  titleEl.textContent = s.title;
+  textEl.textContent = s.text;
+  countEl.textContent = `${step + 1}/${TOUR_STEPS.length}`;
+  backBtn.disabled = step === 0;
+  nextLabel.textContent = step === TOUR_STEPS.length - 1 ? 'Finish' : 'Next';
+}
+
+const px = (el: HTMLElement, x: number, y: number, w: number, hgt: number): void => {
+  el.style.cssText = `left:${x}px;top:${y}px;width:${Math.max(0, w)}px;height:${Math.max(0, hgt)}px`;
+};
+
+/** Every frame: follow the target as the screen scrolls and animates. */
+function follow(): void {
+  if (!tourActive() || !layer) return;
+  raf = requestAnimationFrame(follow);
+  const covered = Boolean(document.querySelector(COVERS));
+  layer.hidden = covered;
+  if (foldOpen && step === FOLD_STEP) {
+    // Wait for the tutorial (or its picture steps) to open, then to close.
+    if (covered) foldSeen = true;
+    else if (foldSeen) {
+      foldOpen = foldSeen = false;
+      void goTo(FOLD_STEP + 1);
+    }
+    return;
+  }
+  if (step === FOLD_STEP && covered) {
+    foldOpen = foldSeen = true; // the person pressed How to fold
+    return;
+  }
+  if (covered) return;
+  const found = [...document.querySelectorAll<HTMLElement>(`.screen-host:not(.leave) [data-tour="${TOUR_STEPS[step]!.target}"]`)]
+    .find((el) => el.getClientRects().length > 0);
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  if (!found) {
+    px(blocks[0]!, 0, 0, W, H);
+    blocks.slice(1).forEach((b) => px(b, 0, 0, 0, 0));
+    ring.hidden = true;
+    return;
+  }
+  if (shown !== step) {
+    shown = step;
+    found.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }
+  const r = found.getBoundingClientRect();
+  const x = Math.max(0, r.left - 6);
+  const y = Math.max(0, r.top - 6);
+  const x2 = Math.min(W, r.right + 6);
+  const y2 = Math.min(H, r.bottom + 6);
+  px(blocks[0]!, 0, 0, W, y);
+  px(blocks[1]!, 0, y2, W, H - y2);
+  px(blocks[2]!, 0, y, x, y2 - y);
+  px(blocks[3]!, x2, y, W - x2, y2 - y);
+  ring.hidden = false;
+  px(ring, x, y, x2 - x, y2 - y);
+  // The card keeps to the half of the screen the spotlight isn't in.
+  card.classList.toggle('top', (y + y2) / 2 > H / 2);
+}
+let foldSeen = false;
+
+// ---------------------------------------------------------------- end card
+// Add to these lists as features arrive; `soon` marks what isn't built yet.
+const FREE: Array<[string, boolean?]> = [
+  ['Edit the 3 sample zines (their layout stays)'],
+  [`${FREE_ZINE_LIMIT} zine of your own`],
+  [`${FREE_EXPORTS_PER_MONTH} PDF exports a month`],
+  ['3 built-in layouts plus 1 custom layout', true],
+];
+const PRO: Array<[string, boolean?]> = [
+  ['Unlimited zines and exports'],
+  ['12, 16 and 20 page booklets'],
+  ['A3 and A5 paper'],
+  ['Pro fonts'],
+  ['Dot grid and paper controls'],
+  ['More layouts and free-form layout', true],
+  ['Saved templates, synced across devices', true],
+  ['No ads', true],
+];
+
+function showEndCard(): void {
+  const list = (title: string, lines: Array<[string, boolean?]>) =>
+    h(
+      'section',
+      { class: 'tour-list' },
+      h('p', { class: 'li-title', text: title }),
+      h('ul', {}, lines.map(([text, soon]) => h('li', {}, h('span', { text }), soon ? h('span', { class: 'tour-soon', text: 'Soon' }) : null))),
+    );
+  const done = h('button', { class: 'btn primary wide', type: 'button', text: 'Start making', onClick: () => sheet.close() });
+  const pro = h('button', { class: 'btn secondary wide', type: 'button', text: 'See Pro', onClick: () => app.openUpgrade() });
+  // Opened after the move home, which closes any open sheets.
+  let sheet: ReturnType<typeof openSheet>;
+  setTimeout(() => {
+    sheet = openSheet({
+      title: 'That’s a zine',
+      body: [
+        list('Free', FREE),
+        list('Pro', PRO),
+        h('p', { class: 'note', text: 'Your own zine uses your one free slot, and deleting it doesn’t give the slot back.' }),
+        h('p', { class: 'note', text: 'Get Pro any time: Menu, then What’s in Pro. Buying is coming soon.' }),
+        h('div', { class: 'stack' }, done, pro),
+      ],
+    });
+  }, 300);
+}

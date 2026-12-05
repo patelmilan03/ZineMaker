@@ -211,7 +211,7 @@ void main() {
       expect(tiers['layout.swap'], Tier.free);
       expect(isProFeature('zines.unlimited'), isTrue);
       expect(isProFeature('exports.unlimited'), isTrue);
-      expect(freeZineLimit, 3);
+      expect(freeZineLimit, 1);
       expect(freeExportsPerMonth, 5);
     });
 

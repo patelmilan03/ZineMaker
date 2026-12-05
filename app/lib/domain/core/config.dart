@@ -64,8 +64,9 @@ const Map<String, Tier> tiers = {
   'exports.unlimited': Tier.pro,
 };
 
-/// Zine creations a free account gets for its lifetime (D5-T3).
-const freeZineLimit = 3;
+/// Zines of their own a free user can ever create (D19). The samples don't
+/// count, and deleting one doesn't give the slot back.
+const freeZineLimit = 1;
 
 /// Print-ready PDF exports a free account gets per calendar month (D6e).
 const freeExportsPerMonth = 5;

@@ -4,6 +4,7 @@ import { buildZineObject, paintCover, spineColor, type ZineObject } from './zine
 import { formatLabel, zinePageSize, type Zine } from '../core/model.ts';
 import { preloadPreviews, onPreviewLoaded } from '../images/images.ts';
 import { APP } from '../core/config.ts';
+import { tourFocusId, tourHiddenId } from './tour.ts';
 import type { App, Params, ScreenApi } from '../app/app.ts';
 
 interface View extends ZineObject {
@@ -60,7 +61,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     track,
   );
   const empty = h('div', { class: 'c-empty', hidden: true });
-  const carousel = h('section', { class: 'carousel' }, stage, scroller, empty);
+  const carousel = h('section', { class: 'carousel', 'data-tour': 'library' }, stage, scroller, empty);
 
   // ------------------------------------------------------------ actions
   const current = (): Zine | null => items[centerIdx] || null;
@@ -76,7 +77,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const z = current();
     if (z) void app.deleteZineFlow(z);
   });
-  const newBtn = actionBtn('plus', 'New', () => app.go('new'));
+  const newBtn = actionBtn('plus', 'New', () => app.openNew());
+  newBtn.querySelector('button')!.dataset.tour = 'new';
   const actions = h('div', { class: 'home-actions' }, moreBtn, exportBtn, deleteBtn, newBtn);
 
   const privacy = h('p', { class: 'privacy' }, icon('shield', 16), h('span', { text: 'Your photos stay on this device. Nothing is uploaded.' }));
@@ -96,7 +98,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ build
   function filtered(): Zine[] {
     const q = (app.state.search || '').trim().toLowerCase();
-    const all = app.state.zines.slice().sort((a, b) => a.createdAt - b.createdAt);
+    const all = app.state.zines.filter((z) => z.id !== tourHiddenId()).sort((a, b) => a.createdAt - b.createdAt);
     return q ? all.filter((z) => z.name.toLowerCase().includes(q)) : all;
   }
 
@@ -127,7 +129,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     });
     layout();
     let start = items.length - 1;
-    const want = focusId || params.focusId;
+    const want = tourFocusId() || focusId || params.focusId;
     const wanted = want ? items.findIndex((z) => z.id === want) : -1;
     if (wanted >= 0) start = wanted;
     else if (items.every((z) => z.sample)) {
@@ -156,7 +158,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       h('div', { class: 'empty-zine', 'aria-hidden': 'true' }, icon('plus', 28)),
       h('p', { class: 'empty-title', text: 'No zines yet' }),
       h('p', { class: 'empty-text', text: 'Pick a format, add photos and a few words, then print and fold.' }),
-      h('button', { class: 'btn light', type: 'button', onClick: () => app.go('new') }, icon('plus', 18), 'Make a zine'),
+      h('button', { class: 'btn light', type: 'button', onClick: () => app.openNew() }, icon('plus', 18), 'Make a zine'),
     );
   }
 

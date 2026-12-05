@@ -16,6 +16,7 @@ import '../../core/app_sheets.dart';
 import '../../core/theme.dart';
 import '../../core/zm_icons.dart';
 import '../../core/zm_widgets.dart';
+import '../../tour/tour.dart';
 import '../../fold/widgets/fold_tutorial_screen.dart' show TutorialHost;
 import 'zine_object.dart';
 
@@ -37,6 +38,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   void dispose() {
+    Tour.instance.removeListener(_onTour);
     _warmTimer?.cancel();
     _pages?.dispose();
     _search.dispose();
@@ -89,14 +91,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _warmed = false;
   Timer? _warmTimer;
 
+  void _onTour() => setState(() {
+        // The tour opens on its own two samples, with Soft Geometry centred.
+        final id = Tour.instance.focusId;
+        if (id != null) {
+          _focusId = id;
+          _lastIds = const [];
+        }
+      });
+
+  @override
+  void initState() {
+    super.initState();
+    Tour.instance.addListener(_onTour);
+  }
+
   Widget _body(LibraryState state) {
+    if (state.firstRun) Tour.instance.autoStart();
     if (!_warmed && TutorialHost.available) {
       _warmed = true;
       // Load the fold tutorial's WebView in the background once the library
       // is up, so opening it later is quick.
       _warmTimer = Timer(const Duration(seconds: 2), TutorialHost.instance.warmUp);
     }
-    final items = state.filtered;
+    final items = [for (final z in state.filtered) if (z.id != Tour.instance.hiddenId) z];
     final ids = [for (final z in items) z.id];
     if (_pages == null || ids.join(',') != _lastIds.join(',')) {
       // The list changed (new, deleted, search): keep the centred zine if we can.
@@ -113,7 +131,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Column(children: [
       _topBar(state),
       if (state.zines.isNotEmpty) _title(current, items.isEmpty),
-      Expanded(child: items.isEmpty ? _empty(state.zines.isNotEmpty) : _carousel(items)),
+      Expanded(child: TourTarget(id: 'library', child: items.isEmpty ? _empty(state.zines.isNotEmpty) : _carousel(items))),
       _actions(current),
       const Padding(
         padding: EdgeInsets.fromLTRB(16, 6, 16, 14),
@@ -242,7 +260,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   const SizedBox(height: 6),
                   const Text('Pick a format, add photos and a few words, then print and fold.', textAlign: TextAlign.center, style: zmNote),
                   const SizedBox(height: 14),
-                  ZmButton(label: 'Make a zine', icon: 'plus', kind: ZmButtonKind.light, onPressed: () => openNew(context)),
+                  ZmButton(label: 'Make a zine', icon: 'plus', kind: ZmButtonKind.light, onPressed: () => openNewZine(context, ref)),
                 ]),
         ),
       );
@@ -375,7 +393,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         action('more', 'More', z == null ? null : () => openMore(context, ref, z, onFocus: focus)),
         action('share', 'Export', z == null ? null : () => openExport(context, z.id)),
         action('trash', 'Delete', z == null ? null : () => deleteZineFlow(context, ref, z)),
-        action('plus', 'New', () => openNew(context)),
+        TourTarget(id: 'new', child: action('plus', 'New', () => openNewZine(context, ref))),
       ]),
     );
   }

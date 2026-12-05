@@ -6,6 +6,7 @@ import 'domain/core/config.dart';
 import 'ui/core/app_providers.dart';
 import 'ui/core/theme.dart';
 import 'ui/home/widgets/home_screen.dart';
+import 'ui/tour/tour.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +25,9 @@ class ZineMakerApp extends StatelessWidget {
         title: app.name,
         debugShowCheckedModeBanner: false,
         theme: zmTheme(),
+        navigatorKey: Tour.instance.navigator,
+        navigatorObservers: [Tour.instance.observer],
+        builder: (context, child) => TourOverlay(child: child!),
         home: const HomeScreen(),
       );
 }
