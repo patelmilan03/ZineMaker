@@ -2,8 +2,10 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:zinemaker/data/services/account_service.dart';
 import 'package:zinemaker/data/services/pro_service.dart';
+import 'package:zinemaker/platform/auth/supabase_gateway.dart';
 
 import 'support/test_app.dart';
 
@@ -51,15 +53,18 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 }
 
 void main() {
-  late TestEnv env;
+  TestEnv? env;
 
-  tearDown(() async => env.dispose());
+  tearDown(() async {
+    await env?.dispose();
+    env = null;
+  });
 
   Future<void> openSignIn(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(env.app());
+    await tester.pumpWidget(env!.app());
     await _settle(tester);
     await _tap(tester, find.byTooltip('Menu'));
     await _tap(tester, find.byKey(const ValueKey('account-row')));
@@ -74,14 +79,24 @@ void main() {
     expect(find.textContaining('We couldn’t check Pro just now'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 5)); // the toast goes
-    await _tap(tester, find.byTooltip('Menu'));
+    // The home screen now shows who is signed in, with a way out.
+    expect(find.byKey(const ValueKey('signed-in-dot')), findsOneWidget);
+    await _tap(tester, find.byTooltip('Account, signed in'));
     expect(find.text('a@example.test'), findsOneWidget);
-    await _tap(tester, find.byKey(const ValueKey('account-row')));
+    expect(find.text('No Pro yet'), findsOneWidget);
     await _tap(tester, find.text('Sign out'));
     await tester.pump(const Duration(seconds: 5));
+    expect(find.byKey(const ValueKey('signed-in-dot')), findsNothing);
+    expect(find.byTooltip('Account, signed out'), findsOneWidget);
     await _tap(tester, find.byTooltip('Menu'));
     expect(find.text('With Google. Free use needs no account.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  test('a closed or refused account picker is never silent', () {
+    final closed = googleFailureMessage(const GoogleSignInException(code: GoogleSignInExceptionCode.canceled, description: '[16] nope'));
+    expect(closed, startsWith('Not signed in.'));
+    expect(closed, contains('canceled: [16] nope'));
   });
 
   testWidgets('with email switched on, a code signs in', (tester) async {

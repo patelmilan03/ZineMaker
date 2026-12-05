@@ -96,16 +96,21 @@ class SupabaseGateway implements AuthGateway {
 
   @override
   Future<Session?> signInWithGoogle() => _plainWords(() async {
-        final nonce = await (_google ??= _initGoogle());
+        final String nonce;
+        try {
+          nonce = await (_google ??= _initGoogle());
+        } catch (_) {
+          _google = null; // let the next try start again
+          rethrow;
+        }
         final GoogleSignInAccount account;
         try {
           account = await GoogleSignIn.instance.authenticate();
         } on GoogleSignInException catch (e) {
-          if (e.code == GoogleSignInExceptionCode.canceled) return null;
-          throw const AuthFailure('Google sign-in didn’t work. Please try again, or use email.');
+          throw AuthFailure(googleFailureMessage(e));
         }
         final idToken = account.authentication.idToken;
-        if (idToken == null) throw const AuthFailure('Google sign-in didn’t work. Please try again, or use email.');
+        if (idToken == null) throw const AuthFailure('Google sign-in didn’t work. Please try again.');
         final r = await _auth.signInWithIdToken(provider: OAuthProvider.google, idToken: idToken, nonce: nonce);
         final s = r.session;
         if (s == null) throw const AuthFailure('Sign-in didn’t work. Please try again.');
@@ -139,6 +144,17 @@ class SupabaseGateway implements AuthGateway {
       // no Google services: nothing to forget
     }
   }
+}
+
+/// Why the account picker gave no account. Android reports an app it doesn't
+/// recognise (signing key not registered) as "canceled", the same as backing
+/// out, so say something either way and keep Google's detail.
+String googleFailureMessage(GoogleSignInException e) {
+  final detail = e.description?.trim() ?? '';
+  final base = e.code == GoogleSignInExceptionCode.canceled
+      ? 'Not signed in. If you picked an account, Google doesn’t recognise this build of the app yet.'
+      : 'Google sign-in didn’t work. Please try again.';
+  return detail.isEmpty ? '$base (${e.code.name})' : '$base (${e.code.name}: $detail)';
 }
 
 /// Plain words for what Supabase Auth reports (web: account.ts authMessage).
