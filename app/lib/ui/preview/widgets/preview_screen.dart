@@ -134,6 +134,10 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> with SingleTicker
                   ]),
                 ),
                 Expanded(
+                  child: TourTarget(
+                    id: 'book',
+                    child: Column(children: [
+                Expanded(
                   child: Semantics(
                     label: '${zine.name}. Swipe or tap the sides to turn pages.',
                     child: GestureDetector(
@@ -167,8 +171,11 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> with SingleTicker
                         ),
                       ),
                     const SizedBox(width: 18),
-                    TourTarget(id: 'turn', child: RoundFab(icon: 'next', label: 'Next page', onPressed: _turned == n ? null : () => _turn(1, n))),
+                    RoundFab(icon: 'next', label: 'Next page', onPressed: _turned == n ? null : () => _turn(1, n)),
                   ]),
+                ),
+                    ]),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),

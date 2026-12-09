@@ -29,6 +29,7 @@ class TourStep {
     this.title,
     this.text, {
     this.page = 1,
+    this.cardTop = false,
   });
   final TourScreen screen;
 
@@ -39,6 +40,9 @@ class TourStep {
 
   /// Editor page the step is about.
   final int page;
+
+  /// Keep the card at the top (the spotlight is big).
+  final bool cardTop;
 }
 
 const tourSteps = [
@@ -50,9 +54,10 @@ const tourSteps = [
   ),
   TourStep(
     TourScreen.softPreview,
-    'turn',
+    'book',
     'Flip through it',
-    'This is Soft Geometry in 3D. Tap the arrow to turn pages, then Next.',
+    'This is a flip-through preview of Soft Geometry. Use both arrows or swipe to turn pages, then Next.',
+    cardTop: true,
   ),
   TourStep(
     TourScreen.home,
@@ -94,8 +99,8 @@ const tourSteps = [
   TourStep(
     TourScreen.editor,
     'editor-preview',
-    'See it in 3D',
-    'Tap the book to preview your zine.',
+    'Preview it',
+    'Tap the book to flip through your zine.',
     page: 5,
   ),
   TourStep(
@@ -442,6 +447,8 @@ class _TourOverlayState extends State<TourOverlay>
   final _tour = Tour.instance;
   late final Ticker _ticker;
   Rect? _hole;
+  bool _inArea = false;
+  Rect? _ring; // the target itself, when it is inside a scrolling area
   int? _shownStep;
 
   @override
@@ -463,7 +470,7 @@ class _TourOverlayState extends State<TourOverlay>
     if (_tour.active && !_ticker.isActive) _ticker.start();
     if (!_tour.active && _ticker.isActive) _ticker.stop();
     setState(() {
-      if (_shownStep != _tour.step) _hole = null;
+      if (_shownStep != _tour.step) _hole = _ring = null;
     });
   }
 
@@ -473,6 +480,8 @@ class _TourOverlayState extends State<TourOverlay>
     final mine = context.findRenderObject();
     if (i == null || mine is! RenderBox || !mine.hasSize) return;
     Rect? found;
+    Rect? ring;
+    var inArea = false;
     for (final t in _tour._targets) {
       if (t.widget.id != tourSteps[i].target ||
           !t.mounted ||
@@ -486,12 +495,32 @@ class _TourOverlayState extends State<TourOverlay>
         Scrollable.ensureVisible(t.context, alignment: 0.5);
         return;
       }
+      final screen = Offset.zero & mine.size;
       found = (box.localToGlobal(Offset.zero, ancestor: mine) & box.size)
           .inflate(6)
-          .intersect(Offset.zero & mine.size);
+          .intersect(screen);
+      // Inside a scrolling area (the editor's settings): the whole area stays
+      // reachable so it can be scrolled, and the ring only shows the part of
+      // the target that is in view.
+      final area = Scrollable.maybeOf(t.context)?.context.findRenderObject();
+      if (area is RenderBox && area.hasSize) {
+        final view =
+            (area.localToGlobal(Offset.zero, ancestor: mine) & area.size)
+                .intersect(screen);
+        final seen = found.intersect(view);
+        ring = seen.width > 8 && seen.height > 8 ? seen : null;
+        found = view;
+        inArea = true;
+      }
       break;
     }
-    if (found != _hole) setState(() => _hole = found);
+    if (found != _hole || ring != _ring || inArea != _inArea) {
+      setState(() {
+        _inArea = inArea;
+        _hole = found;
+        _ring = ring;
+      });
+    }
   }
 
   @override
@@ -518,12 +547,15 @@ class _TourOverlayState extends State<TourOverlay>
       );
       // The card keeps to the half of the screen the spotlight isn't in.
       final atTop =
-          hole != null &&
-          hole.center.dy > (size.height - media.viewInsets.bottom) / 2;
+          tourSteps[i].cardTop ||
+          (hole != null &&
+              hole.center.dy > (size.height - media.viewInsets.bottom) / 2);
       return Stack(
         children: [
           Positioned.fill(
-            child: IgnorePointer(child: CustomPaint(painter: _Spot(hole))),
+            child: IgnorePointer(
+              child: CustomPaint(painter: _Spot(hole, _ring, _inArea)),
+            ),
           ),
           if (hole == null)
             block(Offset.zero & size)
@@ -614,8 +646,12 @@ class _TourOverlayState extends State<TourOverlay>
 }
 
 class _Spot extends CustomPainter {
-  const _Spot(this.hole);
+  const _Spot(this.hole, this.ring, this.inArea);
   final Rect? hole;
+
+  /// Outlined instead of the hole when the hole is a scrolling area.
+  final Rect? ring;
+  final bool inArea;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -630,8 +666,10 @@ class _Spot extends CustomPainter {
       Path.combine(PathOperation.difference, dim, Path()..addRRect(spot)),
       Paint()..color = const Color(0x8C23222B),
     );
+    final outline = inArea ? ring : h;
+    if (outline == null) return;
     canvas.drawRRect(
-      spot,
+      RRect.fromRectAndRadius(outline, const Radius.circular(14)),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
@@ -640,5 +678,6 @@ class _Spot extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Spot old) => old.hole != hole;
+  bool shouldRepaint(_Spot old) =>
+      old.hole != hole || old.ring != ring || old.inArea != inArea;
 }

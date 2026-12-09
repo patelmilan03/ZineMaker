@@ -101,6 +101,28 @@ void main() {
     expect(env.saver.saved, isEmpty);
   });
 
+  testWidgets('the settings panel keeps scrolling during the tour', (tester) async {
+    await tester.runAsync(() async => env = await TestEnv.create(seeded: false));
+    await start(tester);
+    // A short screen, so the settings panel has to scroll.
+    tester.view.physicalSize = const Size(1000, 1100);
+    await tester.pump();
+    Tour.instance.goTo(6);
+    await settle(tester, rounds: 20);
+    final target = find.byWidgetPredicate((w) => w is TourTarget && w.id == 'cover-title');
+    expect(target, findsOneWidget);
+    final scroll = Scrollable.of(tester.element(target)).position;
+    expect(scroll.maxScrollExtent, greaterThan(0));
+    final from = tester.getCenter(find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last);
+    await tester.dragFrom(from, const Offset(0, -150));
+    await settle(tester, rounds: 5);
+    expect(scroll.pixels, greaterThan(0));
+    // Not trapped: it can be dragged straight back.
+    await tester.dragFrom(from, const Offset(0, 300));
+    await settle(tester, rounds: 5);
+    expect(scroll.pixels, 0);
+  });
+
   testWidgets(
     'Skip ends it, shows all three samples and it does not come back',
     (tester) async {

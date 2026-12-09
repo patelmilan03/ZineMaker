@@ -6,7 +6,7 @@ const next = (page: Page) => page.getByTestId('tour-next').click();
 /** The screen we left has finished fading out. */
 const settled = (page: Page) => expect(page.locator('.screen-host')).toHaveCount(1);
 
-test('a first visit runs all 12 steps without using an export or the zine slot', async ({ page }) => {
+test('a first visit runs all 12 steps without using an export or the zine slot', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
@@ -16,7 +16,12 @@ test('a first visit runs all 12 steps without using an export or the zine slot',
   await expect(page.locator('#home-title')).toHaveText('Soft Geometry');
   await next(page);
   await count(page, 2);
+  // Both arrows work here, and the step stays put.
   await page.getByRole('button', { name: 'Next page' }).click();
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await page.getByRole('button', { name: 'Previous page' }).click();
+  await count(page, 2);
+  await expect(page.getByTestId('tour-card')).not.toContainText('3D');
   await next(page);
   await count(page, 3);
   await page.getByRole('button', { name: 'New', exact: true }).click(); // the spotlit button itself
@@ -26,7 +31,21 @@ test('a first visit runs all 12 steps without using an export or the zine slot',
   await page.locator('[data-tour="create"]').click();
   await count(page, 6);
   await next(page);
+  await count(page, 7);
+  // The settings panel scrolls during the tour and can always be scrolled back.
+  const panel = page.locator('.panel');
+  const scrolls = await panel.evaluate((el) => el.scrollHeight > el.clientHeight + 1);
+  if (info.project.name === 'app-phone') expect(scrolls).toBe(true);
+  if (scrolls) {
+    const box = (await panel.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 20);
+    await page.mouse.wheel(0, 200);
+    await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await page.mouse.wheel(0, -400);
+    await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBe(0);
+  }
   await next(page);
+  await count(page, 8);
   await next(page);
   await count(page, 9);
   await page.locator('[data-tour="editor-preview"]').click();

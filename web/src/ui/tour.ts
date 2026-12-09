@@ -15,18 +15,19 @@ interface Step {
   title: string;
   text: string;
   page?: number; // editor page the step is about
+  cardTop?: boolean; // keep the card at the top (the spotlight is big)
 }
 
 export const TOUR_STEPS: readonly Step[] = [
   { screen: 'home', target: 'library', title: 'Your library', text: 'Every zine you make lives here. Here are two samples. Open the one in front.' },
-  { screen: 'soft', target: 'turn', title: 'Flip through it', text: 'This is Soft Geometry in 3D. Use the arrow to turn pages, then Next.' },
+  { screen: 'soft', target: 'book', title: 'Flip through it', text: 'This is a flip-through preview of Soft Geometry. Use both arrows, swipe or the arrow keys to turn pages, then Next.', cardTop: true },
   { screen: 'home', target: 'new', title: 'Start a zine', text: 'Press New. We’ll make a third one together.' },
   { screen: 'new', target: 'format', title: 'Format and paper', text: 'A mini-zine is one sheet, 8 pages and one cut. The form is filled in for you.' },
   { screen: 'new', target: 'create', title: 'Create it', text: 'Press Create. It opens Field Notes, already filled in.' },
   { screen: 'editor', target: 'photo', title: 'The cover photo', text: 'Replace or adjust the photo here. This is optional.' },
   { screen: 'editor', target: 'cover-title', title: 'The cover title', text: 'Type here to change the words on the cover.' },
   { screen: 'editor', target: 'strip', title: 'Other pages', text: 'Pick a page in this strip to add photos and words to it.', page: 5 },
-  { screen: 'editor', target: 'editor-preview', title: 'See it in 3D', text: 'Press the book to preview your zine.', page: 5 },
+  { screen: 'editor', target: 'editor-preview', title: 'Preview it', text: 'Press the book to flip through your zine.', page: 5 },
   { screen: 'preview', target: 'fold', title: 'How to fold', text: 'Press How to fold to watch it. Close it to come back to the tour.' },
   { screen: 'preview', target: 'to-export', title: 'Export', text: 'Happy with it? Press Export PDF.' },
   { screen: 'export', target: 'export-pdf', title: 'Make the PDF', text: 'Press Export PDF to save it. The tour’s PDF doesn’t use a free export. Next finishes without one.' },
@@ -234,11 +235,13 @@ function follow(): void {
     return;
   }
   if (covered) return;
-  const found = [...document.querySelectorAll<HTMLElement>(`.screen-host:not(.leave) [data-tour="${TOUR_STEPS[step]!.target}"]`)]
-    .find((el) => el.getClientRects().length > 0);
+  // A step can mark several elements (the book and its arrows): the spotlight covers them all.
+  const els = [...document.querySelectorAll<HTMLElement>(`.screen-host:not(.leave) [data-tour="${TOUR_STEPS[step]!.target}"]`)].filter(
+    (el) => el.getClientRects().length > 0,
+  );
   const W = window.innerWidth;
   const H = window.innerHeight;
-  if (!found) {
+  if (!els.length) {
     px(blocks[0]!, 0, 0, W, H);
     blocks.slice(1).forEach((b) => px(b, 0, 0, 0, 0));
     ring.hidden = true;
@@ -246,21 +249,56 @@ function follow(): void {
   }
   if (shown !== step) {
     shown = step;
-    found.scrollIntoView({ block: 'center', inline: 'nearest' });
+    els[0]!.scrollIntoView({ block: 'center', inline: 'nearest' });
   }
-  const r = found.getBoundingClientRect();
-  const x = Math.max(0, r.left - 6);
-  const y = Math.max(0, r.top - 6);
-  const x2 = Math.min(W, r.right + 6);
-  const y2 = Math.min(H, r.bottom + 6);
+  let rect = union(els.map((el) => el.getBoundingClientRect()));
+  // Inside a scrolling area (the editor's settings): the whole area stays reachable so it
+  // can be scrolled, and the ring only shows the part of the target that is in view.
+  const area = scrollArea(els[0]!);
+  let ringRect: Rect | null = rect;
+  if (area) {
+    const v = area.getBoundingClientRect();
+    ringRect = clip(rect, v);
+    rect = v;
+  }
+  const x = Math.max(0, rect.left - 6);
+  const y = Math.max(0, rect.top - 6);
+  const x2 = Math.min(W, rect.right + 6);
+  const y2 = Math.min(H, rect.bottom + 6);
   px(blocks[0]!, 0, 0, W, y);
   px(blocks[1]!, 0, y2, W, H - y2);
   px(blocks[2]!, 0, y, x, y2 - y);
   px(blocks[3]!, x2, y, W - x2, y2 - y);
-  ring.hidden = false;
-  px(ring, x, y, x2 - x, y2 - y);
+  ring.hidden = !ringRect;
+  if (ringRect) px(ring, Math.max(0, ringRect.left - 6), Math.max(0, ringRect.top - 6), Math.min(W, ringRect.right + 6) - Math.max(0, ringRect.left - 6), Math.min(H, ringRect.bottom + 6) - Math.max(0, ringRect.top - 6));
   // The card keeps to the half of the screen the spotlight isn't in.
-  card.classList.toggle('top', (y + y2) / 2 > H / 2);
+  card.classList.toggle('top', Boolean(TOUR_STEPS[step]!.cardTop) || (y + y2) / 2 > H / 2);
+}
+
+interface Rect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+const union = (rs: Rect[]): Rect => ({
+  left: Math.min(...rs.map((r) => r.left)),
+  top: Math.min(...rs.map((r) => r.top)),
+  right: Math.max(...rs.map((r) => r.right)),
+  bottom: Math.max(...rs.map((r) => r.bottom)),
+});
+/** The part of [r] inside [v], or null when none is in view. */
+function clip(r: Rect, v: Rect): Rect | null {
+  const c = { left: Math.max(r.left, v.left), top: Math.max(r.top, v.top), right: Math.min(r.right, v.right), bottom: Math.min(r.bottom, v.bottom) };
+  return c.right - c.left > 8 && c.bottom - c.top > 8 ? c : null;
+}
+/** The nearest ancestor that scrolls vertically, if [el] sits inside one. */
+function scrollArea(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight + 1) return p;
+  }
+  return null;
 }
 let foldSeen = false;
 

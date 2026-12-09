@@ -50,16 +50,16 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       role: 'group',
       'aria-roledescription': 'book',
       'aria-label': `${zine.name}. Use left and right arrow keys to turn pages.`,
+      'data-tour': 'book',
     },
     tilt,
   );
 
   const prevBtn = fab('back', 'Previous page', () => turn(-1));
   const nextBtn = fab('next', 'Next page', () => turn(1));
-  nextBtn.dataset.tour = 'turn';
   const dots = h('div', { class: 'turn-dots', 'aria-hidden': 'true' });
   for (let i = 0; i <= N; i++) dots.appendChild(h('span'));
-  const nav = h('div', { class: 'preview-nav' }, prevBtn, dots, nextBtn);
+  const nav = h('div', { class: 'preview-nav', 'data-tour': 'book' }, prevBtn, dots, nextBtn);
 
   const foldBtn = h('button', { class: 'pill', type: 'button', 'data-tour': 'fold', onClick: () => app.openFoldHelp(zine.format, zine) }, icon('fold', 18), h('span', { text: 'How to fold' }));
   const exportBtn = h(
