@@ -866,7 +866,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     el.addEventListener('mouseup', sync);
     sync();
     const usual: BlockAlign = field === 'backText' ? 'center' : 'left';
-    const alignNames: Record<BlockAlign, string> = { left: 'Left', center: 'Centre', right: 'Right', justify: 'Justify' };
+    const alignNames: Record<BlockAlign, string> = { left: 'Left', center: 'Centre', right: 'Right', justify: 'Justify (even edges)' };
     const alignSel = h('select', { class: 'field style-align', 'aria-label': 'Alignment' }) as HTMLSelectElement;
     for (const a of ['left', 'center', 'right', 'justify'] as BlockAlign[]) alignSel.appendChild(h('option', { value: a, text: alignNames[a] }));
     alignSel.value = page.textStyle?.align ?? usual;
@@ -1008,7 +1008,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function backgroundControls(page: Page): HTMLDivElement {
     const note = h('p', { class: 'note bg-note' });
     const showNote = () => {
-      note.textContent = `Zine default: ${backgroundSummary(zineBackground(zine))}`;
+      note.textContent = `Same as zine follows the zine background (${backgroundSummary(zineBackground(zine))}). Plain shows no pattern on this page.`;
     };
     showNote();
     const seg = segmented({

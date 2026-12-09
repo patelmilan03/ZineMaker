@@ -517,7 +517,7 @@ class _Panel extends ConsumerWidget {
             label: 'Background for this page',
             small: true,
             options: [
-              const SegOption(PageBackground.inherit, 'Default'),
+              const SegOption(PageBackground.inherit, 'Same as zine'),
               for (final o in patternOptions(lib, icons: false)) SegOption(PageBackground.parse(o.value.key), o.label, locked: o.locked),
             ],
             value: c.page.background,
@@ -529,7 +529,7 @@ class _Panel extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           Row(children: [
-            Expanded(child: Text('Zine default: ${zineBackgroundSummary(c.zine)}', style: zmNoteInk)),
+            Expanded(child: Text('Same as zine follows the zine background (${zineBackgroundSummary(c.zine)}). Plain shows no pattern on this page.', style: zmNoteInk)),
             ZmButton(
               label: 'Zine background',
               icon: 'paper',
@@ -915,7 +915,7 @@ class _StyleBar extends ConsumerWidget {
             (BlockAlign.left, 'Left'),
             (BlockAlign.center, 'Centre'),
             (BlockAlign.right, 'Right'),
-            (BlockAlign.justify, 'Justify'),
+            (BlockAlign.justify, 'Justify (even edges)'),
           ])
             DropdownMenuItem(value: al, child: Text(label)),
         ],
