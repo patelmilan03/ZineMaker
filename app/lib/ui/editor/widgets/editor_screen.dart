@@ -117,8 +117,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
               child: LayoutBuilder(builder: (context, box) {
                 final wide = box.maxWidth >= 900;
                 final header = _header(c, compact: box.maxWidth < 420);
-                final stage = _Stage(controller: c, busyPages: _busyPages, onPick: _pick);
-                final panel = KeyedSubtree(key: _panelKey, child: _Panel(controller: c, onPick: _pick));
+                final stage = _Stage(controller: c, busyPages: _busyPages, onPick: _pick, compact: _editingText);
+                final panel = KeyedSubtree(key: _panelKey, child: _Panel(controller: c, onPick: _pick, typing: _editingText));
                 final strip = _Strip(controller: c, vertical: wide);
                 if (wide) {
                   return Column(children: [
@@ -155,8 +155,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
                 }
                 return Column(children: [
                   header,
-                  if (!keyboard) Expanded(flex: 5, child: stage),
-                  Flexible(flex: keyboard ? 1 : 4, child: panel),
+                  // The preview stays while typing (#74): it shrinks to share
+                  // the space above the keyboard with the text controls.
+                  Expanded(flex: keyboard ? 2 : 5, child: stage),
+                  Flexible(flex: keyboard ? 3 : 4, child: panel),
                   if (!keyboard && !_editingText) SizedBox(height: 104, child: strip),
                 ]);
               }),
@@ -267,7 +269,10 @@ String pageLabel(Zine z, int p) => switch (pageRole(z, p)) {
 // ---------------------------------------------------------------- stage
 
 class _Stage extends ConsumerWidget {
-  const _Stage({required this.controller, required this.busyPages, required this.onPick});
+  const _Stage({required this.controller, required this.busyPages, required this.onPick, this.compact = false});
+
+  /// While typing: no hint row, so the page gets the little room there is.
+  final bool compact;
 
   final EditorController controller;
   final Set<int> busyPages;
@@ -288,16 +293,20 @@ class _Stage extends ConsumerWidget {
     final aspect = size.widthMm / size.heightMm;
     return LayoutBuilder(builder: (context, box) {
       const pad = 12.0;
-      const hintH = 44.0;
+      final hintH = compact ? 0.0 : 44.0;
       final availW = (box.maxWidth - pad * 2).clamp(80.0, double.infinity);
       final availH = (box.maxHeight - pad * 2 - hintH).clamp(80.0, double.infinity);
+      // Every page is drawn at the spread page size (#77). A lone cover sits
+      // in its half of the open book (front on the right, back on the left)
+      // and the whole stage slides to centre it, so a turn never rescales.
+      final pw = (availW / 2).clamp(0.0, availH * aspect).floorToDouble();
+      final ph = (pw / aspect).floorToDouble();
       Widget spread(BuildContext context, int i) {
         final pages = c.spreads[i];
         final single = pages.length == 1;
-        final pw = (single ? (availW * 0.72).clamp(0.0, availH * aspect) : (availW / 2).clamp(0.0, availH * aspect)).floorToDouble();
-        final ph = (pw / aspect).floorToDouble();
         return Center(
           child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (single && i == 0) SizedBox(width: pw),
             for (final p in pages)
               _PageView(
                 key: ValueKey('page-$p'),
@@ -308,22 +317,31 @@ class _Stage extends ConsumerWidget {
                 busy: busyPages.contains(p),
                 onPick: onPick,
               ),
+            if (single && i != 0) SizedBox(width: pw),
           ]),
         );
       }
+      final singleNow = c.spreads[c.spreadIndex].length == 1;
+      final shift = !singleNow ? 0.0 : (c.spreadIndex == 0 ? -pw / 2 : pw / 2);
 
       return Column(children: [
         Expanded(
           // Swipe left/right to flip to the next/previous spread.
-          child: PageTurn(
-            key: const Key('editor-page-turn'),
-            index: c.spreadIndex,
-            count: c.spreads.length,
-            onChanged: c.goSpread,
-            builder: spread,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: shift),
+            duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 420),
+            curve: Curves.easeInOutCubic,
+            builder: (context, dx, child) => Transform.translate(offset: Offset(dx, 0), child: child),
+            child: PageTurn(
+              key: const Key('editor-page-turn'),
+              index: c.spreadIndex,
+              count: c.spreads.length,
+              onChanged: c.goSpread,
+              builder: spread,
+            ),
           ),
         ),
-        SizedBox(
+        if (!compact) SizedBox(
           height: hintH,
           // Previous / next page buttons beside the hint, as well as swipe.
           child: Row(children: [
@@ -501,7 +519,10 @@ class _PageViewState extends ConsumerState<_PageView> {
 // ---------------------------------------------------------------- panel
 
 class _Panel extends ConsumerWidget {
-  const _Panel({required this.controller, required this.onPick});
+  const _Panel({required this.controller, required this.onPick, this.typing = false});
+
+  /// A text field has focus: only the text controls are shown (#74).
+  final bool typing;
 
   final EditorController controller;
   final Future<void> Function(int page) onPick;
@@ -544,6 +565,7 @@ class _Panel extends ConsumerWidget {
             _TextControls(controller: c)
           else
             _BackControls(controller: c),
+          if (!typing) ...[
           const SizedBox(height: 16),
           const Text('Background', style: zmLabel),
           const SizedBox(height: 6),
@@ -600,6 +622,7 @@ class _Panel extends ConsumerWidget {
                   },
                 ),
             ]),
+          ],
           ],
         ],
       ),

@@ -148,6 +148,46 @@ void main() {
     tester.view.resetViewInsets();
   });
 
+  testWidgets('editor: the page preview stays visible while typing (#74)', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Preview')));
+    await start(tester);
+    await tester.tap(find.byKey(const Key('edit-centre')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('field-title')));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await settle(tester);
+    final stage = tester.getRect(find.byKey(const Key('editor-page-turn')));
+    expect(stage.height, greaterThan(80));
+    expect(find.bySemanticsLabel(RegExp(r'^Front cover, cover page')), findsOneWidget);
+    expect(find.text('Background'), findsNothing); // non-text settings fold away while typing
+    tester.view.resetViewInsets();
+  });
+
+  testWidgets('editor: covers are drawn at the spread page size, no rescale on a turn (#77)', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Same size')));
+    await start(tester);
+    await tester.tap(find.byKey(const Key('edit-centre')));
+    await settle(tester);
+    final cover = tester.getSize(find.byKey(const ValueKey('page-1')));
+    await tester.tap(find.byKey(const Key('next-spread')));
+    await settle(tester, rounds: 20);
+    final inner = tester.getSize(find.byKey(const ValueKey('page-2')));
+    expect(cover.width, closeTo(inner.width, 1));
+    expect(cover.height, closeTo(inner.height, 1));
+  });
+
+  testWidgets('home: every nearby zine card carries its own edit button (#79)', (tester) async {
+    final a = _zine('Older', at: 1000);
+    final b = _zine('Newer', at: 2000);
+    await tester.runAsync(() async {
+      await env.repo.put(a);
+      await env.repo.put(b);
+    });
+    await start(tester);
+    expect(find.byKey(const Key('edit-centre')), findsOneWidget);
+    expect(find.byKey(Key('edit-${a.id}')), findsOneWidget); // the neighbour's own button
+  });
+
   testWidgets('home: landscape phone fits the carousel without cutting covers (#68)', (tester) async {
     await tester.runAsync(() => env.repo.put(_zine('Wide')));
     tester.view.physicalSize = const Size(2340, 1080);

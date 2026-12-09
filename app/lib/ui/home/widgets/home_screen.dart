@@ -271,9 +271,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
       }
       final controller = _pages!;
-      final centreZine = items[_center.clamp(0, items.length - 1)];
-      final cs = zinePageSize(centreZine);
-      final centreW = (cardH * (cs.widthMm / cs.heightMm)).roundToDouble();
       return Stack(children: [
         // The scroller takes the swipes and taps; the covers draw over it
         // but let touches through.
@@ -307,42 +304,81 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             },
           ),
         ),
-        // Edit button on the centred zine.
-        Positioned(
-          left: box.maxWidth / 2 + centreW / 2 - 56,
-          bottom: box.maxHeight * 0.09 + cardH - 56,
-          child: Semantics(
-            button: true,
-            label: 'Edit ${centreZine.name}',
-            excludeSemantics: true,
-            child: GestureDetector(
-              key: const Key('edit-centre'),
-              onTap: () => openEditor(context, centreZine.id),
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(color: Color(0x8C23222B), shape: BoxShape.circle),
-                child: const Center(child: ZmIcon('sliders', size: 20, color: Colors.white)),
+        // An edit button on each zine card, moving with it (#79).
+        AnimatedBuilder(
+          animation: controller,
+          builder: (context, _) {
+            final double pos = controller.hasClients && controller.position.haveDimensions
+                ? controller.page ?? _center.toDouble()
+                : _center.toDouble();
+            return Stack(children: [
+              for (var i = 0; i < items.length; i++)
+                if ((i - pos).abs() <= 1.6) _editButton(items[i], i, i.toDouble() - pos, cardH, box),
+            ]);
+          },
+        ),
+      ]);
+    });
+  }
+
+  /// The card's transform d slots from the centre (shared by cover and button).
+  Matrix4 _cardMatrix(double d) {
+    final a = d.abs();
+    final scale = 1 - 0.14 * math.min(a, 2.5);
+    final ry = (MediaQuery.of(context).disableAnimations ? 0 : math.max(-2.0, math.min(2.0, -d)) * 9) * math.pi / 180;
+    return Matrix4.identity()
+      ..setEntry(3, 2, 0.0008)
+      ..translateByDouble(_offsetX(d), 0, 0, 1)
+      ..rotateY(ry)
+      ..scaleByDouble(scale, scale, 1, 1);
+  }
+
+  Widget _editButton(Zine zine, int i, double d, double cardH, BoxConstraints box) {
+    final size = zinePageSize(zine);
+    final w = (cardH * (size.widthMm / size.heightMm)).roundToDouble();
+    final centre = i == _center;
+    return Positioned(
+      left: box.maxWidth / 2 - w / 2,
+      bottom: box.maxHeight * 0.09,
+      width: w,
+      height: cardH,
+      child: Transform(
+        alignment: Alignment.bottomCenter,
+        transform: _cardMatrix(d),
+        child: Align(
+          alignment: Alignment.topRight,
+          child: Opacity(
+            opacity: (1 - d.abs() * 0.5).clamp(0.0, 1.0),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Semantics(
+                button: true,
+                label: 'Edit ${zine.name}',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  key: centre ? const Key('edit-centre') : Key('edit-${zine.id}'),
+                  onTap: () => openEditor(context, zine.id),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(color: Color(0x8C23222B), shape: BoxShape.circle),
+                    child: const Center(child: ZmIcon('sliders', size: 20, color: Colors.white)),
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ]);
-    });
+      ),
+    );
   }
 
   Widget _positioned(Zine zine, double d, double cardH, BoxConstraints box, PreviewCache previewCache) {
     final a = d.abs();
     final size = zinePageSize(zine);
     final w = (cardH * (size.widthMm / size.heightMm)).roundToDouble();
-    final scale = 1 - 0.14 * math.min(a, 2.5);
-    final ry = (MediaQuery.of(context).disableAnimations ? 0 : math.max(-2.0, math.min(2.0, -d)) * 9) * math.pi / 180;
     final opacity = a > 2.6 ? math.max(0.0, 1 - (a - 2.6)) : 1.0;
-    final m = Matrix4.identity()
-      ..setEntry(3, 2, 0.0008)
-      ..translateByDouble(_offsetX(d), 0, 0, 1)
-      ..rotateY(ry)
-      ..scaleByDouble(scale, scale, 1, 1);
+    final m = _cardMatrix(d);
     return Positioned(
       left: box.maxWidth / 2 - w / 2,
       bottom: box.maxHeight * 0.09,
