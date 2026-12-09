@@ -6,6 +6,8 @@ import 'package:zinemaker/ui/editor/widgets/editor_screen.dart';
 import 'package:zinemaker/ui/export/widgets/export_screen.dart';
 import 'package:zinemaker/ui/new_zine/widgets/new_zine_screen.dart' show sizeNote;
 
+import 'package:zinemaker/ui/core/zm_widgets.dart' show promptDialog;
+
 import 'support/test_app.dart';
 
 Zine _zine(String name, {ZineFormat format = ZineFormat.mini, int at = 1000}) => createZine(
@@ -125,6 +127,53 @@ void main() {
     await tester.dragFrom(tester.getCenter(turn) - const Offset(120, 0), const Offset(260, 0));
     await settle(tester, rounds: 20);
     expect(find.bySemanticsLabel(RegExp(r'^Front cover, cover page')), findsOneWidget);
+  });
+
+  testWidgets('editor: a text field keeps focus when the keyboard opens and the strip hides (#63)', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Type here')));
+    await start(tester);
+    await tester.tap(find.byKey(const Key('edit-centre')));
+    await settle(tester);
+    final field = find.byKey(const Key('field-title'));
+    await tester.tap(field);
+    await settle(tester);
+    // The keyboard opens: the stage and strip leave the layout.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await settle(tester);
+    final editable = tester.widget<EditableText>(find.descendant(of: find.byKey(const Key('field-title')), matching: find.byType(EditableText)));
+    expect(editable.focusNode.hasFocus, isTrue);
+    await tester.enterText(find.byKey(const Key('field-title')), 'Still typing');
+    await settle(tester);
+    expect(find.text('Still typing'), findsWidgets);
+    tester.view.resetViewInsets();
+  });
+
+  testWidgets('home: landscape phone fits the carousel without cutting covers (#68)', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Wide')));
+    tester.view.physicalSize = const Size(2340, 1080);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(env.app());
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    final carousel = tester.getRect(find.byKey(const Key('carousel')));
+    final edit = tester.getRect(find.byKey(const Key('edit-centre')));
+    expect(edit.top, greaterThanOrEqualTo(carousel.top - 1)); // the cover's top corner is inside the carousel
+  });
+
+  testWidgets('rename dialog closes without a disposed-controller error (#62)', (tester) async {
+    await start(tester);
+    final ctx = tester.element(find.byType(Scaffold).first);
+    final result = promptDialog(ctx, title: 'Rename zine', label: 'Name', value: 'Old');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextField), 'New name');
+    await tester.tap(find.text('Save'));
+    await tester.pump(); // closing animation starts; the field is still on screen
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(await result, 'New name');
   });
 
   testWidgets('editor: landscape puts the preview left and the controls right', (tester) async {

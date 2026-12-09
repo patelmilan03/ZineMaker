@@ -41,6 +41,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
   EditorController? _c;
   final Set<int> _busyPages = {};
   bool _editingText = false;
+  // Keeps the panel (and the focused text field in it) alive when the layout
+  // changes around it as the keyboard opens; without it the field was rebuilt,
+  // lost focus and the keyboard closed again (#63).
+  final _panelKey = GlobalKey(debugLabel: 'editor-panel');
 
   // A text field has focus: hide the page strip (and stage on short screens)
   // while typing, and bring them back on unfocus.
@@ -114,7 +118,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
                 final wide = box.maxWidth >= 900;
                 final header = _header(c, compact: box.maxWidth < 420);
                 final stage = _Stage(controller: c, busyPages: _busyPages, onPick: _pick);
-                final panel = _Panel(controller: c, onPick: _pick);
+                final panel = KeyedSubtree(key: _panelKey, child: _Panel(controller: c, onPick: _pick));
                 final strip = _Strip(controller: c, vertical: wide);
                 if (wide) {
                   return Column(children: [

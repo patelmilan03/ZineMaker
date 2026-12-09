@@ -115,9 +115,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (state.zines.isNotEmpty) _title(current, items.isEmpty),
       Expanded(child: items.isEmpty ? _empty(state.zines.isNotEmpty) : _carousel(items)),
       _actions(current),
-      const Padding(
-        padding: EdgeInsets.fromLTRB(16, 6, 16, 14),
-        child: PrivacyLine('Your photos stay on this device. Nothing is uploaded.'),
+      Padding(
+        padding: EdgeInsets.fromLTRB(16, 6, 16, _short ? 8 : 14),
+        child: const PrivacyLine('Your photos stay on this device. Nothing is uploaded.'),
       ),
     ]);
   }
@@ -193,7 +193,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 30, height: 1.1, color: Zm.onBg),
+                style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: _short ? 26 : 30, height: 1.1, color: Zm.onBg),
               ),
               const SizedBox(height: 6),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -260,7 +260,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _carousel(List<Zine> items) {
     final previews = ref.read(appServicesProvider).previews;
     return LayoutBuilder(builder: (context, box) {
-      final cardH = math.max(180.0, math.min(math.min(box.maxHeight * 0.8, 460.0), box.maxWidth * 1.05));
+      // Never taller than the carousel itself (landscape phones were cut off
+      // at the 180 px floor, #68); same rule as the web home.
+      final cardH = math.min(math.max(180.0, math.min(math.min(box.maxHeight * 0.8, 460.0), box.maxWidth * 1.05)), box.maxHeight * 0.88);
       _slotW = (cardH * 0.707 * 1.06).roundToDouble();
       final fraction = (_slotW / box.maxWidth).clamp(0.2, 1.0);
       if ((_pages!.viewportFraction - fraction).abs() > 0.001) {
@@ -357,13 +359,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  /// Short screens (landscape phones): the web's `max-height: 640px` rules.
+  bool get _short => MediaQuery.sizeOf(context).height < 640;
+
   Widget _actions(Zine? current) {
     Widget action(String icon, String label, VoidCallback? onTap) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             RoundFab(icon: icon, label: label, onPressed: onTap),
-            const SizedBox(height: 6),
-            ExcludeSemantics(
+            if (!_short) const SizedBox(height: 6),
+            if (!_short) ExcludeSemantics(
               child: Text(label, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 12, color: Zm.onBg2)),
             ),
           ]),

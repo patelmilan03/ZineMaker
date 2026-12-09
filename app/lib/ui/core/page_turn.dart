@@ -47,6 +47,7 @@ class PageTurn extends StatefulWidget {
 class _PageTurnState extends State<PageTurn> with SingleTickerProviderStateMixin {
   late final AnimationController _anim = AnimationController(vsync: this, duration: widget.duration);
   int? _from; // page folding away while animating
+  Widget? _oldPage, _newPage; // cached for the current turn
   int _dir = 1; // 1 = forward (next), -1 = back
 
   final Map<int, Offset> _down = {};
@@ -63,6 +64,8 @@ class _PageTurnState extends State<PageTurn> with SingleTickerProviderStateMixin
         return;
       }
       _from = old.index;
+      _oldPage = null;
+      _newPage = null;
       _dir = widget.index > old.index ? 1 : -1;
       _anim.forward(from: 0).whenComplete(() {
         if (mounted) setState(() => _from = null);
@@ -120,7 +123,11 @@ class _PageTurnState extends State<PageTurn> with SingleTickerProviderStateMixin
         child: current,
         builder: (context, child) {
           final from = _from;
-          if (from == null || !_anim.isAnimating) return child!;
+          // Same tree shape whether turning or not, so the live page keeps
+          // its state (and is not rebuilt) when a turn starts or ends.
+          if (from == null || !_anim.isAnimating) {
+            return Stack(fit: StackFit.passthrough, children: [RepaintBoundary(child: child!)]);
+          }
           final t = Curves.easeInOutCubic.transform(_anim.value);
           final fwd = _dir > 0;
           // The half that leaves (old right half going forward) and the half
@@ -132,30 +139,32 @@ class _PageTurnState extends State<PageTurn> with SingleTickerProviderStateMixin
           final sign = fwd ? -1.0 : 1.0;
           final angle = firstPhase ? sign * (math.pi / 2) * k : -sign * (math.pi / 2) * (1 - k);
           final shade = math.sin(angle.abs()) * 0.3;
-          Widget old() => KeyedSubtree(key: ValueKey('turning-$from'), child: widget.builder(context, from));
+          // Built once per turn, not every frame.
+          final oldPage = _oldPage ??= KeyedSubtree(key: ValueKey('turning-$from'), child: widget.builder(context, from));
+          final newPage = _newPage ??= KeyedSubtree(key: ValueKey('arriving-${widget.index}'), child: widget.builder(context, widget.index));
           Widget half(Widget w, _Half h) => ClipRect(clipper: _HalfClipper(h), child: w);
           Widget hinged(Widget w) => Transform(
                 alignment: Alignment.center, // the spine
                 transform: Matrix4.identity()
                   ..setEntry(3, 2, 0.0012)
                   ..rotateY(angle),
-                child: Stack(fit: StackFit.expand, children: [
-                  w,
-                  // shading only over the turning half
-                  if (shade > 0.01) Positioned.fill(child: w is ClipRect ? ClipRect(clipper: w.clipper, child: ColoredBox(color: Colors.black.withValues(alpha: shade))) : const SizedBox()),
-                ]),
+                // Shade only the page's own pixels (srcATop), so the empty
+                // stage around the page stays transparent (#66).
+                child: shade > 0.01
+                    ? ColorFiltered(colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: shade), BlendMode.srcATop), child: w)
+                    : w,
               );
           return Stack(
             fit: StackFit.passthrough,
             children: [
-              child!, // the new spread, live, underneath
+              RepaintBoundary(child: child!), // the new spread, live, underneath
               // The old spread's side the turning page will land on stays until covered.
-              Positioned.fill(child: IgnorePointer(child: half(old(), arriving))),
+              Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: half(oldPage, arriving)))),
               Positioned.fill(
                 child: IgnorePointer(
                   child: firstPhase
-                      ? hinged(half(old(), leaving))
-                      : hinged(half(KeyedSubtree(key: ValueKey('arriving-${widget.index}'), child: widget.builder(context, widget.index)), arriving)),
+                      ? hinged(RepaintBoundary(child: half(oldPage, leaving)))
+                      : hinged(RepaintBoundary(child: half(newPage, arriving))),
                 ),
               ),
             ],
