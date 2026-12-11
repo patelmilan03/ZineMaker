@@ -906,10 +906,15 @@ class _StyleBar extends ConsumerWidget {
       markBtn(MarkFlag.bold, 'B', const TextStyle(fontWeight: FontWeight.w800)),
       markBtn(MarkFlag.italic, 'I', const TextStyle(fontStyle: FontStyle.italic)),
       markBtn(MarkFlag.underline, 'U', const TextStyle(decoration: TextDecoration.underline)),
-      DropdownButton<BlockAlign>(
+      // Capped and ellipsised like the font menu so the longer "Justify (even
+      // edges)" label fits a narrow panel (landscape phones).
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 150),
+        child: DropdownButton<BlockAlign>(
         key: Key('align-${field.name}'),
         value: style?.align ?? usual,
         isDense: true,
+        isExpanded: true,
         items: [
           for (final (al, label) in const [
             (BlockAlign.left, 'Left'),
@@ -917,11 +922,12 @@ class _StyleBar extends ConsumerWidget {
             (BlockAlign.right, 'Right'),
             (BlockAlign.justify, 'Justify (even edges)'),
           ])
-            DropdownMenuItem(value: al, child: Text(label)),
+            DropdownMenuItem(value: al, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
         ],
         onChanged: (v) {
           if (v != null && !c.setTextAlign(v, usual)) onRefused();
         },
+        ),
       ),
       // Capped and ellipsised so long names ("Playfair Display (Pro)") fit a
       // narrow panel (landscape phones).
