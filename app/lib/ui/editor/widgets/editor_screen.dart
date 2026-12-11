@@ -980,7 +980,7 @@ class _StyleBar extends ConsumerWidget {
           SegOption(BlockAlign.left, 'Left'),
           SegOption(BlockAlign.center, 'Centre'),
           SegOption(BlockAlign.right, 'Right'),
-          SegOption(BlockAlign.justify, 'Justify'),
+          SegOption(BlockAlign.justify, 'Justify (even edges)'),
         ],
         value: style?.align ?? usual,
         onChanged: (v) {
