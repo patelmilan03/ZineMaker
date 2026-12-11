@@ -2,6 +2,8 @@
 // Run by the 'app-phone' and 'app-desktop' projects.
 import { expect, test, type Page } from '@playwright/test';
 
+test.beforeEach(({ context }) => context.addInitScript(() => localStorage.setItem('zm-no-tour', '1')));
+
 async function openEditor(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 30_000 });

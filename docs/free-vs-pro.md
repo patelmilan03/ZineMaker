@@ -68,6 +68,7 @@ Every free or Pro change lands here as a row, newest first. Brainstorm rows mark
 
 | Date | Change | Tier |
 |---|---|---|
+| 2026-12-05 | Free: the 3 samples plus 1 zine of your own, ever (New and Duplicate count; deleting never gives it back). Samples keep their layout. Replaces the 3-creation limit (D19) | Free |
 | 2026-12-02 | Free exports cut from 20 to 5 print-ready PDFs a month; Export shows "N exports left this month" to free users (D6e amended) | Free |
 | 2026-12-02 | Free layouts: 4 in total, 3 built-in plus 1 custom layout saved on the device only | Free |
 | 2026-12-02 | Full-page text gets a size choice (small, medium, large); the default is smaller than before | Free |

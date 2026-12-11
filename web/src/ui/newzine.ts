@@ -6,6 +6,7 @@ import { patternSwatch, canUsePattern } from './background.ts';
 import { pageSize, sheetSize, sheetCount } from '../core/imposition.ts';
 import { createZine } from '../core/model.ts';
 import { printableOnly } from '../core/charset.ts';
+import { tourCreateTarget } from './tour.ts';
 import type { App, Params, ScreenApi } from '../app/app.ts';
 
 const fmtMm = (v: number) => (Math.round(v * 10) / 10).toString();
@@ -127,7 +128,20 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
   });
 
   const create = h('button', { class: 'btn primary wide', type: 'button' }, icon('plus', 18), h('span', { text: 'Create zine' }));
+
+  create.dataset.tour = 'create';
+
+  miniCard.dataset.tour = 'format';
+
+  // The tour fills the form in the way Field Notes was made.
+
+  if (tourCreateTarget()) choice.paper = 'letter';
   create.addEventListener('click', async () => {
+    // In the tour, Create opens the ready-made Field Notes: nothing is made
+    // and the free zine slot stays free.
+    const tourZine = tourCreateTarget();
+    if (tourZine) return void app.go('editor', { id: tourZine });
+    if (!app.createOrUpgrade()) return;
     create.disabled = true;
     try {
       const zine = createZine({ ...choice, name: nameInput.value });
@@ -171,6 +185,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
       h('section', { class: 'block', 'aria-labelledby': 'name-h' }, h('h2', { id: 'name-h' }, h('label', { for: 'new-name', text: 'Title' })), nameInput, nameNote),
     ),
   );
+  if (tourCreateTarget()) nameInput.value = 'Field Notes';
   const footer = h('footer', { class: 'cta-bar' }, create);
   const screen = h('main', { class: 'screen new light-ui' }, header, body, footer);
   host.appendChild(screen);

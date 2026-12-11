@@ -23,7 +23,7 @@ describe('tiers', () => {
     expect(isProFeature('exports.unlimited')).toBe(true);
     expect(isAllowed('zines.unlimited', false)).toBe(false);
     expect(isAllowed('exports.unlimited', true)).toBe(true);
-    expect(FREE_ZINE_LIMIT).toBe(3);
+    expect(FREE_ZINE_LIMIT).toBe(1);
     expect(FREE_EXPORTS_PER_MONTH).toBe(5);
   });
 

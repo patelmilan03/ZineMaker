@@ -24,6 +24,7 @@ import '../../core/theme.dart';
 import '../../core/zm_icons.dart';
 import '../../core/page_turn.dart';
 import '../../core/zm_widgets.dart';
+import '../../tour/tour.dart';
 import '../view_models/editor_controller.dart';
 import 'photo_picker.dart';
 
@@ -73,6 +74,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
       onSaved: (z) => ref.read(libraryProvider.notifier).replaced(z),
     );
     _c = c;
+    Tour.instance.editorPage = c.select;
     services.previews.load(imageIdsOf(zine));
   }
 
@@ -86,6 +88,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
     WidgetsBinding.instance.removeObserver(this);
     FocusManager.instance.removeListener(_onFocus);
     final c = _c;
+    if (c != null && Tour.instance.editorPage == c.select) Tour.instance.editorPage = null;
     if (c != null) {
       // Save and tidy unused photo files; undo history ends with this visit.
       unawaited(c.close().whenComplete(c.dispose));
@@ -125,7 +128,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
                     header,
                     Expanded(
                       child: Row(children: [
-                        SizedBox(width: 140, child: strip),
+                        SizedBox(width: 140, child: TourTarget(id: 'strip', child: strip)),
                         Expanded(child: stage),
                         SizedBox(width: 340, child: Padding(padding: const EdgeInsets.fromLTRB(0, 0, 16, 16), child: panel)),
                       ]),
@@ -143,7 +146,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
                     header,
                     Expanded(
                       child: Row(children: [
-                        if (!keyboard) SizedBox(width: 124, child: _Strip(controller: c, vertical: true)),
+                        if (!keyboard) SizedBox(width: 124, child: TourTarget(id: 'strip', child: _Strip(controller: c, vertical: true))),
                         if (!keyboard) Expanded(child: stage),
                         SizedBox(
                           width: keyboard ? box.maxWidth : panelW,
@@ -159,7 +162,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
                   // the space above the keyboard with the text controls.
                   Expanded(flex: keyboard ? 2 : 5, child: stage),
                   Flexible(flex: keyboard ? 3 : 4, child: panel),
-                  if (!keyboard && !_editingText) SizedBox(height: 104, child: strip),
+                  if (!keyboard && !_editingText) SizedBox(height: 104, child: TourTarget(id: 'strip', child: strip)),
                 ]);
               }),
             ),
@@ -202,6 +205,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
               child: GestureDetector(
                 key: const Key('format-label'),
                 onTap: () async {
+                  if (!sampleLayoutOrUpgrade(context, ref, c.zine)) return;
                   final choice = await pickFormat(context, ref, c.zine);
                   if (choice != null) c.changeFormat(choice.format, choice.pageCount);
                 },
@@ -219,12 +223,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
         const SizedBox(width: 6),
         ZmIconButton(key: const Key('redo'), icon: 'redo', label: 'Redo', size: 40, onPressed: c.canRedo ? c.redo : null),
         const SizedBox(width: 6),
-        ZmIconButton(
+        TourTarget(id: 'editor-preview', child: ZmIconButton(
           icon: 'book',
           label: 'Preview in 3D',
           size: 40,
           onPressed: () => _leave(() => openPreview(context, c.zine.id, from: From.editor, page: c.selected)),
-        ),
+        )),
         const SizedBox(width: 6),
         compact
             ? ZmIconButton(icon: 'share', label: 'Export', size: 40, onPressed: () => _leave(() => openExport(context, c.zine.id)))
@@ -556,9 +560,9 @@ class _Panel extends ConsumerWidget {
           ]),
           const SizedBox(height: 14),
           if (role == PageRole.cover) ...[
-            _GuardedText(controller: c, field: TextField.title, label: 'Cover title', hint: 'Your zine’s title'),
+            TourTarget(id: 'cover-title', child: _GuardedText(controller: c, field: TextField.title, label: 'Cover title', hint: 'Your zine’s title')),
             const SizedBox(height: 14),
-            _PhotoControls(controller: c, onPick: onPick),
+            TourTarget(id: 'photo', child: _PhotoControls(controller: c, onPick: onPick)),
           ] else if (role == PageRole.photo)
             _PhotoControls(controller: c, onPick: onPick)
           else if (role == PageRole.text)
@@ -613,6 +617,7 @@ class _Panel extends ConsumerWidget {
                   locked: !(lib?.isAllowed(feature) ?? false),
                   onPressed: () {
                     if (!allowOrUpgrade(context, ref, feature)) return;
+                    if (!sampleLayoutOrUpgrade(context, ref, c.zine)) return;
                     if (feature == 'layout.swap') {
                       c.swapLayout();
                       toast(context, 'Photo and text sides swapped');

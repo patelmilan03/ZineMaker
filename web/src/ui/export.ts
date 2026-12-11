@@ -12,6 +12,7 @@ import { pdfFilename } from '../pdf/filename.ts';
 
 // pdf-lib is about 400 kB, so the PDF builder loads when this screen opens.
 const loadPdf = () => import('../pdf/pdf.ts');
+import { onExportStep, takeFreeExport, tourExported, finish } from './tour.ts';
 import type { App, Params, ScreenApi } from '../app/app.ts';
 
 const fmtSize = (bytes: number) => (bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`);
@@ -80,6 +81,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     quotaBox.hidden = false;
   }
   testBtn.addEventListener('click', () => run(true));
+  exportBtn.dataset.tour = 'export-pdf';
   const result = h('div', { class: 'result', hidden: true, 'aria-live': 'polite' });
 
   // progress overlay
@@ -219,7 +221,14 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ export
   async function run(test: boolean): Promise<void> {
     if (running) return;
-    if (!test && !app.state.pro) {
+    // The tour's own export uses no free export, the first time only. On a
+    // replay the button just ends the tour (D19).
+    let free = false;
+    if (!test && onExportStep()) {
+      free = await takeFreeExport();
+      if (!free) return finish();
+    }
+    if (!test && !app.state.pro && !free) {
       const left = await exportsLeftThisMonth(FREE_EXPORTS_PER_MONTH);
       if (left <= 0) {
         const back = resetDate(Date.now()).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
@@ -247,7 +256,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           if (text && !cancelled) progLabel.textContent = text;
         },
       });
-      if (!test && !app.state.pro) {
+      if (!test && !app.state.pro && !free) {
         await countExport();
         void syncQuota();
       }
@@ -255,6 +264,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       overlay.hidden = true;
       running = false;
       save(pdf.saveFile);
+      if (free) void tourExported();
     } catch (err) {
       overlay.hidden = true;
       running = false;
