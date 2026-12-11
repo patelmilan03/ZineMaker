@@ -18,7 +18,7 @@ export function patternOptions(app: App, { withDefault = false, icons = true } =
     icon: icons ? PATTERN_ICON[p.key] : null,
     locked: p.feature ? !app.isAllowed(p.feature) : false,
   }));
-  return withDefault ? [{ value: 'inherit', label: 'Default' }, ...opts] : opts;
+  return withDefault ? [{ value: 'inherit', label: 'Same as zine' }, ...opts] : opts;
 }
 
 /** True if the pattern can be chosen; otherwise opens the upgrade sheet. */
