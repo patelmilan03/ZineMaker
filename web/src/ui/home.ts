@@ -164,7 +164,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   function layout(): void {
     const rect = carousel.getBoundingClientRect();
-    cardH = Math.max(180, Math.min(rect.height * 0.8, 460, rect.width * 1.05));
+    cardH = Math.min(Math.max(180, Math.min(rect.height * 0.8, 460, rect.width * 1.05)), rect.height * 0.88);
     const baseW = cardH * 0.707;
     slotW = Math.round(baseW * 1.06);
     const pad = Math.max(0, (rect.width - slotW) / 2);

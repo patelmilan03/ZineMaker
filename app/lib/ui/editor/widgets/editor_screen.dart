@@ -41,11 +41,25 @@ class EditorScreen extends ConsumerStatefulWidget {
 class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBindingObserver {
   EditorController? _c;
   final Set<int> _busyPages = {};
+  bool _editingText = false;
+  // Keeps the panel (and the focused text field in it) alive when the layout
+  // changes around it as the keyboard opens; without it the field was rebuilt,
+  // lost focus and the keyboard closed again (#63).
+  final _panelKey = GlobalKey(debugLabel: 'editor-panel');
+
+  // A text field has focus: hide the page strip (and stage on short screens)
+  // while typing, and bring them back on unfocus.
+  void _onFocus() {
+    final w = FocusManager.instance.primaryFocus?.context?.widget;
+    final editing = w is EditableText;
+    if (editing != _editingText && mounted) setState(() => _editingText = editing);
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    FocusManager.instance.addListener(_onFocus);
     final services = ref.read(appServicesProvider);
     final zine = ref.read(libraryProvider).value?.byId(widget.zineId);
     if (zine == null) {
@@ -72,6 +86,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    FocusManager.instance.removeListener(_onFocus);
     final c = _c;
     if (c != null && Tour.instance.editorPage == c.select) Tour.instance.editorPage = null;
     if (c != null) {
@@ -105,8 +120,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
               child: LayoutBuilder(builder: (context, box) {
                 final wide = box.maxWidth >= 900;
                 final header = _header(c, compact: box.maxWidth < 420);
-                final stage = _Stage(controller: c, busyPages: _busyPages, onPick: _pick);
-                final panel = _Panel(controller: c, onPick: _pick);
+                final stage = _Stage(controller: c, busyPages: _busyPages, onPick: _pick, compact: _editingText);
+                final panel = KeyedSubtree(key: _panelKey, child: _Panel(controller: c, onPick: _pick, typing: _editingText));
                 final strip = _Strip(controller: c, vertical: wide);
                 if (wide) {
                   return Column(children: [
@@ -120,7 +135,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
                     ),
                   ]);
                 }
-                final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+                // The Scaffold strips the keyboard inset from its body's
+                // MediaQuery, so read it from above the Scaffold.
+                final keyboard = MediaQuery.viewInsetsOf(this.context).bottom > 0;
                 if (box.maxWidth > box.maxHeight && box.maxWidth >= 560) {
                   // Phone in landscape: page strip, preview on the left, controls on the right
                   // (the web desktop layout, sized for a short screen).
@@ -141,9 +158,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
                 }
                 return Column(children: [
                   header,
-                  if (!keyboard) Expanded(flex: 5, child: stage),
-                  Flexible(flex: keyboard ? 1 : 4, child: panel),
-                  if (!keyboard) SizedBox(height: 104, child: TourTarget(id: 'strip', child: strip)),
+                  // The preview stays while typing (#74): it shrinks to share
+                  // the space above the keyboard with the text controls.
+                  Expanded(flex: keyboard ? 2 : 5, child: stage),
+                  Flexible(flex: keyboard ? 3 : 4, child: panel),
+                  if (!keyboard && !_editingText) SizedBox(height: 104, child: TourTarget(id: 'strip', child: strip)),
                 ]);
               }),
             ),
@@ -254,7 +273,10 @@ String pageLabel(Zine z, int p) => switch (pageRole(z, p)) {
 // ---------------------------------------------------------------- stage
 
 class _Stage extends ConsumerWidget {
-  const _Stage({required this.controller, required this.busyPages, required this.onPick});
+  const _Stage({required this.controller, required this.busyPages, required this.onPick, this.compact = false});
+
+  /// While typing: no hint row, so the page gets the little room there is.
+  final bool compact;
 
   final EditorController controller;
   final Set<int> busyPages;
@@ -275,16 +297,20 @@ class _Stage extends ConsumerWidget {
     final aspect = size.widthMm / size.heightMm;
     return LayoutBuilder(builder: (context, box) {
       const pad = 12.0;
-      const hintH = 30.0;
+      final hintH = compact ? 0.0 : 44.0;
       final availW = (box.maxWidth - pad * 2).clamp(80.0, double.infinity);
       final availH = (box.maxHeight - pad * 2 - hintH).clamp(80.0, double.infinity);
+      // Every page is drawn at the spread page size (#77). A lone cover sits
+      // in its half of the open book (front on the right, back on the left)
+      // and the whole stage slides to centre it, so a turn never rescales.
+      final pw = (availW / 2).clamp(0.0, availH * aspect).floorToDouble();
+      final ph = (pw / aspect).floorToDouble();
       Widget spread(BuildContext context, int i) {
         final pages = c.spreads[i];
         final single = pages.length == 1;
-        final pw = (single ? (availW * 0.72).clamp(0.0, availH * aspect) : (availW / 2).clamp(0.0, availH * aspect)).floorToDouble();
-        final ph = (pw / aspect).floorToDouble();
         return Center(
           child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (single && i == 0) SizedBox(width: pw),
             for (final p in pages)
               _PageView(
                 key: ValueKey('page-$p'),
@@ -295,24 +321,50 @@ class _Stage extends ConsumerWidget {
                 busy: busyPages.contains(p),
                 onPick: onPick,
               ),
+            if (single && i != 0) SizedBox(width: pw),
           ]),
         );
       }
+      final singleNow = c.spreads[c.spreadIndex].length == 1;
+      final shift = !singleNow ? 0.0 : (c.spreadIndex == 0 ? -pw / 2 : pw / 2);
 
       return Column(children: [
         Expanded(
           // Swipe left/right to flip to the next/previous spread.
-          child: PageTurn(
-            key: const Key('editor-page-turn'),
-            index: c.spreadIndex,
-            count: c.spreads.length,
-            onChanged: c.goSpread,
-            builder: spread,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: shift),
+            duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 420),
+            curve: Curves.easeInOutCubic,
+            builder: (context, dx, child) => Transform.translate(offset: Offset(dx, 0), child: child),
+            child: PageTurn(
+              key: const Key('editor-page-turn'),
+              index: c.spreadIndex,
+              count: c.spreads.length,
+              onChanged: c.goSpread,
+              builder: spread,
+            ),
           ),
         ),
-        SizedBox(
+        if (!compact) SizedBox(
           height: hintH,
-          child: Center(child: Text(_hint(), style: zmSub)),
+          // Previous / next page buttons beside the hint, as well as swipe.
+          child: Row(children: [
+            ZmIconButton(
+              key: const Key('prev-spread'),
+              icon: 'back',
+              label: 'Previous page',
+              size: 36,
+              onPressed: c.spreadIndex > 0 ? () => c.goSpread(c.spreadIndex - 1) : null,
+            ),
+            Expanded(child: Center(child: Text(_hint(), style: zmSub, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis))),
+            ZmIconButton(
+              key: const Key('next-spread'),
+              icon: 'next',
+              label: 'Next page',
+              size: 36,
+              onPressed: c.spreadIndex < c.spreads.length - 1 ? () => c.goSpread(c.spreadIndex + 1) : null,
+            ),
+          ]),
         ),
       ]);
     });
@@ -471,7 +523,10 @@ class _PageViewState extends ConsumerState<_PageView> {
 // ---------------------------------------------------------------- panel
 
 class _Panel extends ConsumerWidget {
-  const _Panel({required this.controller, required this.onPick});
+  const _Panel({required this.controller, required this.onPick, this.typing = false});
+
+  /// A text field has focus: only the text controls are shown (#74).
+  final bool typing;
 
   final EditorController controller;
   final Future<void> Function(int page) onPick;
@@ -514,6 +569,7 @@ class _Panel extends ConsumerWidget {
             _TextControls(controller: c)
           else
             _BackControls(controller: c),
+          if (!typing) ...[
           const SizedBox(height: 16),
           const Text('Background', style: zmLabel),
           const SizedBox(height: 6),
@@ -521,7 +577,7 @@ class _Panel extends ConsumerWidget {
             label: 'Background for this page',
             small: true,
             options: [
-              const SegOption(PageBackground.inherit, 'Default'),
+              const SegOption(PageBackground.inherit, 'Same as zine'),
               for (final o in patternOptions(lib, icons: false)) SegOption(PageBackground.parse(o.value.key), o.label, locked: o.locked),
             ],
             value: c.page.background,
@@ -533,7 +589,7 @@ class _Panel extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           Row(children: [
-            Expanded(child: Text('Zine default: ${zineBackgroundSummary(c.zine)}', style: zmNoteInk)),
+            Expanded(child: Text('Same as zine follows the zine background (${zineBackgroundSummary(c.zine)}). Plain shows no pattern on this page.', style: zmNoteInk)),
             ZmButton(
               label: 'Zine background',
               icon: 'paper',
@@ -571,6 +627,7 @@ class _Panel extends ConsumerWidget {
                   },
                 ),
             ]),
+          ],
           ],
         ],
       ),
@@ -907,52 +964,70 @@ class _StyleBar extends ConsumerWidget {
       );
     }
 
-    return Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      markBtn(MarkFlag.bold, 'B', const TextStyle(fontWeight: FontWeight.w800)),
-      markBtn(MarkFlag.italic, 'I', const TextStyle(fontStyle: FontStyle.italic)),
-      markBtn(MarkFlag.underline, 'U', const TextStyle(decoration: TextDecoration.underline)),
-      DropdownButton<BlockAlign>(
+    Widget title(String t) => Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          child: Text(t, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 12, color: Zm.ink2)),
+        );
+    bool fontAllowed(FontId f) => (lib?.isAllowed(f.feature) ?? false) || f == font;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      title('Style'),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        markBtn(MarkFlag.bold, 'B', const TextStyle(fontWeight: FontWeight.w800)),
+        markBtn(MarkFlag.italic, 'I', const TextStyle(fontStyle: FontStyle.italic)),
+        markBtn(MarkFlag.underline, 'U', const TextStyle(decoration: TextDecoration.underline)),
+      ]),
+      title('Alignment'),
+      Segmented<BlockAlign>(
         key: Key('align-${field.name}'),
+        label: 'Alignment',
+        small: true,
+        options: const [
+          SegOption(BlockAlign.left, 'Left'),
+          SegOption(BlockAlign.center, 'Centre'),
+          SegOption(BlockAlign.right, 'Right'),
+          SegOption(BlockAlign.justify, 'Justify (even edges)'),
+        ],
         value: style?.align ?? usual,
-        isDense: true,
-        items: [
-          for (final (al, label) in const [
-            (BlockAlign.left, 'Left'),
-            (BlockAlign.center, 'Centre'),
-            (BlockAlign.right, 'Right'),
-            (BlockAlign.justify, 'Justify'),
-          ])
-            DropdownMenuItem(value: al, child: Text(label)),
-        ],
         onChanged: (v) {
-          if (v != null && !c.setTextAlign(v, usual)) onRefused();
+          if (!c.setTextAlign(v, usual)) onRefused();
         },
       ),
-      // Capped and ellipsised so long names ("Playfair Display (Pro)") fit a
-      // narrow panel (landscape phones).
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 200),
-        child: DropdownButton<FontId>(
-        key: Key('font-${field.name}'),
-        value: font,
-        isDense: true,
-        isExpanded: true,
-        items: [
-          for (final f in FontId.values)
-            DropdownMenuItem(
-              value: f,
-              child: Text((lib?.isAllowed(f.feature) ?? false) || f == font ? f.label : '${f.label} (Pro)',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: f.family, fontWeight: f == FontId.display ? FontWeight.w700 : FontWeight.w400)),
-            ),
-        ],
-        onChanged: (v) {
-          if (v == null || v == font) return;
-          if (!allowOrUpgrade(context, ref, v.feature)) return;
-          if (!c.setTextFont(v)) onRefused();
-        },
-      ),
+      title('Font'),
+      // Themed like the other controls (surface fill, app font and ink);
+      // ellipsised so long names fit a narrow landscape panel.
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(14)),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<FontId>(
+            key: Key('font-${field.name}'),
+            value: font,
+            isExpanded: true,
+            dropdownColor: Zm.surface,
+            borderRadius: BorderRadius.circular(14),
+            iconEnabledColor: Zm.ink2,
+            style: const TextStyle(fontFamily: Zm.font, fontSize: 15, color: Zm.ink),
+            items: [
+              for (final f in FontId.values)
+                DropdownMenuItem(
+                  value: f,
+                  child: Text(fontAllowed(f) ? f.label : '${f.label} (Pro)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontFamily: f.family,
+                          fontSize: 15,
+                          color: fontAllowed(f) ? Zm.ink : Zm.ink2,
+                          fontWeight: f == FontId.display ? FontWeight.w700 : FontWeight.w400)),
+                ),
+            ],
+            onChanged: (v) {
+              if (v == null || v == font) return;
+              if (!allowOrUpgrade(context, ref, v.feature)) return;
+              if (!c.setTextFont(v)) onRefused();
+            },
+          ),
+        ),
       ),
     ]);
   }

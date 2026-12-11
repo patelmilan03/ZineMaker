@@ -213,7 +213,11 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
 .field:focus { outline: none; border-color: #4d47a8; box-shadow: 0 0 0 3px rgba(77, 71, 168, 0.2); }
 .block > .field { border-color: transparent; }
 .field-meta { display: flex; justify-content: flex-end; gap: 10px; align-items: center; margin-top: 4px; min-height: 20px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
-.style-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.style-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; margin-top: 6px; }
+.style-group { display: grid; gap: 4px; flex: 1 1 auto; }
+.style-group .row { gap: 6px; flex-wrap: nowrap; }
+.style-title { font-size: 12px; font-weight: 800; color: var(--ink-2); }
+.style-bar select.field { background-color: var(--surface-2); color: var(--ink); border-color: transparent; border-radius: 14px; font: inherit; font-weight: 700; }
 .style-btn { min-width: 34px; justify-content: center; font-weight: 800; }
 .style-btn.style-italic { font-style: italic; }
 .style-btn.style-underline { text-decoration: underline; }
