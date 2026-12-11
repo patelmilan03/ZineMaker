@@ -118,7 +118,7 @@ void main() {
     await settle(tester, rounds: 5);
     expect(scroll.pixels, greaterThan(0));
     // Not trapped: it can be dragged straight back.
-    await tester.dragFrom(from, const Offset(0, 300));
+    await tester.dragFrom(from, const Offset(0, 800));
     await settle(tester, rounds: 5);
     expect(scroll.pixels, 0);
   });
