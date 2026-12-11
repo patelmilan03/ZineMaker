@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 const _p = <String, String>{
   'search': '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/>',
   'menu': '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  'user': '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.5"/>',
   'more':
       '<circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
   'share': '<path d="M12 15V4m0 0 4 4m-4-4L8 8"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',

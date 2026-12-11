@@ -20,7 +20,7 @@ part 'app_providers.g.dart';
 AppServices appServices(Ref ref) => throw UnimplementedError('appServicesProvider must be overridden');
 
 class LibraryState {
-  const LibraryState({required this.zines, required this.pro, this.search = '', this.zinesCreated = 0, this.firstRun = false});
+  const LibraryState({required this.zines, required this.pro, this.search = '', this.accountEmail, this.zinesCreated = 0, this.firstRun = false});
 
   /// Zines of their own ever created on this device (samples don't count).
   final int zinesCreated;
@@ -38,6 +38,9 @@ class LibraryState {
   /// or the signed-in account's (AccountService).
   final bool pro;
   final String search;
+
+  /// Who is signed in to a Pro account; null when nobody is.
+  final String? accountEmail;
 
   Zine? byId(String id) {
     for (final z in zines) {
@@ -57,6 +60,7 @@ class LibraryState {
       zines: zines ?? this.zines,
       pro: pro ?? this.pro,
       search: search ?? this.search,
+      accountEmail: accountEmail,
       zinesCreated: zinesCreated ?? this.zinesCreated,
       firstRun: firstRun);
 }
@@ -86,7 +90,7 @@ class Library extends _$Library {
     }
     // Renew the account's pass once a day, without holding up the app.
     unawaited(Future(renewAccount).catchError((Object _) {}));
-    return LibraryState(zines: _sorted(zines), pro: pro, zinesCreated: created, firstRun: firstRun);
+    return LibraryState(zines: _sorted(zines), pro: pro, accountEmail: await _accountEmail(), zinesCreated: created, firstRun: firstRun);
   }
 
   Future<bool> _isPro() async {
@@ -94,38 +98,44 @@ class Library extends _$Library {
     return (await _s.account.load().catchError((Object _) => null))?.pro ?? false;
   }
 
-  Future<void> _syncPro() async {
+  Future<String?> _accountEmail() async => (await _s.account.load().catchError((Object _) => null))?.email;
+
+  /// After the account changed: Pro and who is signed in.
+  Future<void> _syncAccount() async {
     final pro = await _isPro();
-    if (state.hasValue) state = AsyncData(_now.copyWith(pro: pro));
+    final email = await _accountEmail();
+    if (state.hasValue) {
+      state = AsyncData(LibraryState(zines: _now.zines, pro: pro, search: _now.search, accountEmail: email, zinesCreated: _now.zinesCreated, firstRun: _now.firstRun));
+    }
   }
 
   Future<void> renewAccount() async {
     await future;
     if (!await _s.account.refreshDue()) return;
     await _s.account.refresh();
-    await _syncPro();
+    await _syncAccount();
   }
 
   Future<Refreshed> signInWithCode(String email, String code) async {
     final r = await _s.account.verifyCode(email, code);
-    await _syncPro();
+    await _syncAccount();
     return r;
   }
 
   Future<Refreshed?> signInWithGoogle() async {
     final r = await _s.account.signInWithGoogle();
-    if (r != null) await _syncPro();
+    if (r != null) await _syncAccount();
     return r;
   }
 
   Future<void> signOut() async {
     await _s.account.signOut();
-    await _syncPro();
+    await _syncAccount();
   }
 
   Future<void> deleteAccount() async {
     await _s.account.deleteAccount();
-    await _syncPro();
+    await _syncAccount();
   }
 
   LibraryState get _now => state.requireValue;
