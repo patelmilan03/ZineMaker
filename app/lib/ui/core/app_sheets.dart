@@ -14,6 +14,7 @@ import '../../domain/core/model.dart' as core show changeFormat;
 import '../../routing/routes.dart';
 import '../account/widgets/account_sheets.dart';
 import '../fold/diagrams.dart';
+import '../tour/tour.dart';
 import 'app_providers.dart';
 import 'theme.dart';
 import 'zm_icons.dart';
@@ -47,9 +48,10 @@ void openUpgrade(BuildContext context, WidgetRef ref) {
     builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Text('More room for bigger ideas.', style: TextStyle(fontFamily: Zm.font, fontSize: 16, fontWeight: FontWeight.w700, color: Zm.ink2)),
       const SizedBox(height: 10),
+      feat('plus', 'Unlimited zines and exports', 'Free includes $freeZineLimit zine of your own and $freeExportsPerMonth PDFs a month'),
       feat('book', 'Longer booklets', '12, 16 and 20 pages'),
-      feat('layout', 'More layouts', 'Alternate photo and text arrangements, swap sides'),
-      feat('custom', 'Custom layouts', 'Resize and move photo and text slots'),
+      feat('layout', 'More layouts', 'Alternate photo and text arrangements (coming soon)'),
+      feat('custom', 'Custom layouts', 'Resize and move photo and text slots (coming soon)'),
       feat('pages', 'A3 and A5 sheets', 'Big-format zines and pocket sizes'),
       feat('dots', 'Dot grid and paper controls', 'Dot backgrounds, grid spacing, ink colour and strength'),
       if (pro)
@@ -114,6 +116,15 @@ void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId
           openAccount(context, ref);
         }),
         ListItem(
+          icon: 'book',
+          title: 'Replay the tour',
+          sub: 'Make a zine, step by step',
+          onTap: () {
+            Navigator.pop(ctx);
+            Tour.instance.start();
+          },
+        ),
+        ListItem(
           icon: 'copy',
           title: 'Add the sample zines again',
           sub: 'Three examples to explore',
@@ -121,7 +132,11 @@ void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId
             Navigator.pop(ctx);
             toast(context, 'Adding samples…');
             final made = await ref.read(libraryProvider.notifier).addSamples();
-            onSamplesAdded?.call(made.last.id);
+            if (made.isNotEmpty) {
+              onSamplesAdded?.call(made.last.id);
+            } else if (context.mounted) {
+              toast(context, 'All three samples are already here');
+            }
           },
         ),
         const SizedBox(height: 12),
@@ -230,11 +245,39 @@ class _RedeemDialogState extends ConsumerState<_RedeemDialog> {
       );
 }
 
+bool _losesSlot(WidgetRef ref, Zine zine) =>
+    zine.sample != true && !(ref.read(libraryProvider).value?.isAllowed('zines.unlimited') ?? false);
+
+/// The samples keep their layout on the free tier (D19).
+bool sampleLayoutOrUpgrade(BuildContext context, WidgetRef ref, Zine zine) {
+  if (zine.sample != true || (ref.read(libraryProvider).value?.pro ?? false)) return true;
+  toast(context, 'Samples keep their layout on the free tier.');
+  openUpgrade(context, ref);
+  return false;
+}
+
+/// True if another zine of the user's own may be made; otherwise says why and
+/// shows the Pro sheet.
+bool createOrUpgrade(BuildContext context, WidgetRef ref) {
+  final ok = ref.read(libraryProvider).value?.canCreate ?? false;
+  if (!ok) {
+    toast(context, 'Free includes $freeZineLimit zine of your own, and it’s been used. Pro makes as many as you like.', error: true);
+    openUpgrade(context, ref);
+  }
+  return ok;
+}
+
+/// The New buttons.
+void openNewZine(BuildContext context, WidgetRef ref) {
+  if (Tour.instance.active || createOrUpgrade(context, ref)) openNew(context);
+}
+
 Future<void> deleteZineFlow(BuildContext context, WidgetRef ref, Zine zine) async {
   final ok = await confirmDialog(
     context,
     title: 'Delete “${zine.name}”?',
-    message: 'This removes the zine and its photos from this device. It can’t be undone.',
+    message: 'This removes the zine and its photos from this device. It can’t be undone.'
+        '${_losesSlot(ref, zine) ? '\n\nDeleting doesn’t free your slot: free ZineMaker includes $freeZineLimit zine of your own, ever.' : ''}',
     confirmLabel: 'Delete',
     danger: true,
   );
@@ -244,6 +287,7 @@ Future<void> deleteZineFlow(BuildContext context, WidgetRef ref, Zine zine) asyn
 }
 
 Future<String?> duplicateFlow(BuildContext context, WidgetRef ref, Zine zine) async {
+  if (!createOrUpgrade(context, ref)) return null;
   final copy = await ref.read(libraryProvider.notifier).duplicate(zine);
   if (context.mounted) toast(context, 'Duplicated');
   return copy.id;
@@ -274,6 +318,7 @@ void openMore(BuildContext context, WidgetRef ref, Zine zine, {void Function(Str
           title: 'Change format',
           sub: '${zine.format == ZineFormat.mini ? 'Mini-zine' : 'Booklet'} · ${zine.pageCount} pages',
           onTap: () => go(() async {
+            if (!sampleLayoutOrUpgrade(context, ref, zine)) return;
             final choice = await pickFormat(context, ref, zine);
             if (choice != null) await ref.read(libraryProvider.notifier).changeFormat(zine, choice.format, choice.pageCount);
           }),

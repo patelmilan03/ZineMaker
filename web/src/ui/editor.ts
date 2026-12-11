@@ -29,6 +29,7 @@ import { rebaseMarks, toggleMark, hasMark, withMarks, cleanTextStyle, fontOf, MA
 import { printableOnly } from '../core/charset.ts';
 import { storageMode } from '../app/storage.ts';
 import { UndoHistory } from '../app/history.ts';
+import { setEditorPage } from './tour.ts';
 import type { App, Params, ScreenApi } from '../app/app.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -79,7 +80,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const pagesEl = h('span', { class: 'pages hide-xs' });
   const sub = h('p', { class: 'bar-sub' }, fmtEl, pagesEl, status);
   nameBtn.addEventListener('click', rename);
-  fmtEl.addEventListener('click', changeFormatHere);
+  fmtEl.addEventListener('click', () => app.sampleLayoutOrUpgrade(zine) && void changeFormatHere());
+  const previewBtn = fab('book', 'Preview in 3D', () => leave('preview'), 'icon-btn');
+  previewBtn.dataset.tour = 'editor-preview';
   const undoBtn = fab('undo', 'Undo', () => undo(), 'icon-btn');
   const redoBtn = fab('redo', 'Redo', () => redo(), 'icon-btn');
   undoBtn.title = 'Undo (Ctrl+Z)';
@@ -94,7 +97,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       { class: 'bar-actions' },
       undoBtn,
       redoBtn,
-      fab('book', 'Preview in 3D', () => leave('preview'), 'icon-btn'),
+      previewBtn,
       h('button', { class: 'btn light sm', type: 'button', onClick: () => leave('export') }, icon('share', 18), h('span', { class: 'hide-xs', text: 'Export' })),
     ),
   );
@@ -104,7 +107,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const stageHint = h('p', { class: 'stage-hint' });
   const stage = h('section', { class: 'stage', 'aria-label': 'Current spread' }, spreadEl, stageHint);
   const panel = h('aside', { class: 'panel', 'aria-label': 'Page settings' });
-  const strip = h('nav', { class: 'strip', 'aria-label': 'Pages' });
+  const strip = h('nav', { class: 'strip', 'aria-label': 'Pages', 'data-tour': 'strip' });
   const fileInput = h('input', { type: 'file', accept: IMAGES.acceptedTypes, class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true', 'data-testid': 'photo-input' });
   const body = h('div', { class: 'editor-body' }, stage, panel, strip);
   const screen = h('main', { class: 'screen editor' }, header, body, fileInput);
@@ -631,7 +634,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function photoControls(page: Page): HTMLDivElement {
     const has = Boolean(page.photo);
     const add = h('button', { class: 'btn secondary sm', type: 'button', onClick: () => openPicker(selected) }, icon('imagePlus', 18), h('span', { text: has ? 'Replace photo' : 'Add photo' }));
-    const topRow = h('div', { class: 'row' }, add);
+    const topRow = h('div', { class: 'row', 'data-tour': 'photo' }, add);
     if (has) topRow.appendChild(fab('trash', 'Remove photo', removePhoto, 'icon-btn ink'));
 
     const ph = page.photo || newPhoto('');
@@ -866,7 +869,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     el.addEventListener('mouseup', sync);
     sync();
     const usual: BlockAlign = field === 'backText' ? 'center' : 'left';
-    const alignNames: Record<BlockAlign, string> = { left: 'Left', center: 'Centre', right: 'Right', justify: 'Justify' };
+    const alignNames: Record<BlockAlign, string> = { left: 'Left', center: 'Centre', right: 'Right', justify: 'Justify (even edges)' };
     const alignSel = h('select', { class: 'field style-align', 'aria-label': 'Alignment' }) as HTMLSelectElement;
     for (const a of ['left', 'center', 'right', 'justify'] as BlockAlign[]) alignSel.appendChild(h('option', { value: a, text: alignNames[a] }));
     alignSel.value = page.textStyle?.align ?? usual;
@@ -890,7 +893,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       }
       if (!setStyle({ ...page.textStyle, font: id })) fontSel.value = fontOf(page.textStyle);
     });
-    return h('div', { class: 'style-bar row' }, ...markBtns, alignSel, fontSel);
+    const group = (title: string, ...kids: HTMLElement[]) =>
+      h('div', { class: 'style-group' }, h('span', { class: 'style-title', text: title }), h('div', { class: 'row' }, ...kids));
+    return h('div', { class: 'style-bar' }, group('Style', ...markBtns), group('Alignment', alignSel), group('Font', fontSel));
   }
 
   function titleControls(page: Page): HTMLDivElement {
@@ -908,7 +913,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         }
       },
     });
-    return h('div', { class: 'group' }, h('label', { class: 'field-label', for: 'ctl-title', text: 'Cover title' }), g.el, g.meta);
+    return h('div', { class: 'group', 'data-tour': 'cover-title' }, h('label', { class: 'field-label', for: 'ctl-title', text: 'Cover title' }), g.el, g.meta);
   }
 
   function textControls(page: Page): HTMLDivElement {
@@ -1008,7 +1013,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function backgroundControls(page: Page): HTMLDivElement {
     const note = h('p', { class: 'note bg-note' });
     const showNote = () => {
-      note.textContent = `Zine default: ${backgroundSummary(zineBackground(zine))}`;
+      note.textContent = `Same as zine follows the zine background (${backgroundSummary(zineBackground(zine))}). Plain shows no pattern on this page.`;
     };
     showNote();
     const seg = segmented({
@@ -1074,6 +1079,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         { class: 'chips wrap' },
         item('layout.change', 'layout', 'Change layout', soon),
         item('layout.swap', 'swap', 'Swap photo/text sides', () => {
+          if (!app.sampleLayoutOrUpgrade(zine)) return;
           zine = swapLayout(zine);
           buildSpread();
           buildPanel();
@@ -1167,6 +1173,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   };
   panel.addEventListener('beforeinput', onBeforeInput);
 
+  setEditorPage((p) => select(p));
+
   return {
     onProChange() {
       buildPanel();
@@ -1176,6 +1184,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     },
     destroy() {
       destroyed = true;
+      setEditorPage(null);
       ro.disconnect();
       offPreview();
       document.removeEventListener('visibilitychange', onHide);

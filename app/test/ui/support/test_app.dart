@@ -12,6 +12,7 @@ import 'package:zinemaker/main.dart';
 import 'package:zinemaker/platform/images/photo_import.dart';
 import 'package:zinemaker/platform/jpeg/jpeg_encoder.dart';
 import 'package:zinemaker/ui/core/app_providers.dart';
+import 'package:zinemaker/ui/tour/tour.dart';
 
 import '../../data/support/host_sqlite.dart';
 
@@ -55,10 +56,13 @@ class TestEnv {
     return TestEnv._(services, dir, saver);
   }
 
-  Widget app() => ProviderScope(
+  Widget app() {
+    Tour.instance.reset();
+    return ProviderScope(
         overrides: [appServicesProvider.overrideWithValue(services)],
         child: const ZineMakerApp(),
       );
+  }
 
   Future<void> dispose() async {
     await services.db.close();

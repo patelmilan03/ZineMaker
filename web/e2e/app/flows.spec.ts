@@ -18,6 +18,9 @@ async function snap(page: Page, info: TestInfo, name: string): Promise<void> {
   await info.attach(file, { body: shot, contentType: 'image/png' });
 }
 
+// The first-run tour has its own spec (tour.spec.ts).
+test.beforeEach(({ context }) => context.addInitScript(() => localStorage.setItem('zm-no-tour', '1')));
+
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -159,13 +162,17 @@ test('library: open a sample, rename it, duplicate it', async ({ page }) => {
 test('change format: a booklet becomes a mini-zine, and back in the editor with undo', async ({ page }) => {
   const errors = watchErrors(page);
   await openHome(page);
+  // Samples keep their layout on the free tier, so change a copy of one.
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: /Duplicate/ }).click();
+  await expect(page.locator('#home-title')).toHaveText('Soft Geometry copy');
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: /Change format/ }).click();
   await page.locator('.sheet [data-format="mini"]').click();
   await page.getByTestId('apply-format').click();
   await expect(page.locator('.home-meta')).toContainText('8 pages · Mini-zine · A4');
   // Editor: back to a booklet from the format line, then undo.
-  await page.getByRole('button', { name: 'Edit Soft Geometry' }).click();
+  await page.getByRole('button', { name: 'Edit Soft Geometry copy' }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved');
   await page.getByTestId('format-label').click();
   await page.locator('.sheet [data-format="booklet"]').click();

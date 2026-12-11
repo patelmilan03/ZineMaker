@@ -1,6 +1,8 @@
-// A swipeable pager with a page-turn animation: the outgoing page folds
-// away around its spine edge while the next one waits underneath, the same
-// rotateY + shading the 3D preview uses for its leaves. Reusable: the editor
+// A swipeable pager with a page-turn animation hinged at the spine (the
+// vertical centre line): turning forward, the old right half lifts and folds
+// over to the left, then the new left half comes down onto the left side,
+// like a real book; turning back mirrors it. Same rotateY + shading the 3D
+// preview uses for its leaves. Reusable: the editor
 // flips spreads with it, and a later booklet view can flip leaves.
 //
 // Swipes are read from raw pointer events (a Listener), not a drag gesture
@@ -45,6 +47,7 @@ class PageTurn extends StatefulWidget {
 class _PageTurnState extends State<PageTurn> with SingleTickerProviderStateMixin {
   late final AnimationController _anim = AnimationController(vsync: this, duration: widget.duration);
   int? _from; // page folding away while animating
+  Widget? _oldPage, _newPage; // cached for the current turn
   int _dir = 1; // 1 = forward (next), -1 = back
 
   final Map<int, Offset> _down = {};
@@ -61,6 +64,8 @@ class _PageTurnState extends State<PageTurn> with SingleTickerProviderStateMixin
         return;
       }
       _from = old.index;
+      _oldPage = null;
+      _newPage = null;
       _dir = widget.index > old.index ? 1 : -1;
       _anim.forward(from: 0).whenComplete(() {
         if (mounted) setState(() => _from = null);
@@ -118,31 +123,48 @@ class _PageTurnState extends State<PageTurn> with SingleTickerProviderStateMixin
         child: current,
         builder: (context, child) {
           final from = _from;
-          if (from == null || !_anim.isAnimating) return child!;
+          // Same tree shape whether turning or not, so the live page keeps
+          // its state (and is not rebuilt) when a turn starts or ends.
+          if (from == null || !_anim.isAnimating) {
+            return Stack(fit: StackFit.passthrough, children: [RepaintBoundary(child: child!)]);
+          }
           final t = Curves.easeInOutCubic.transform(_anim.value);
-          // Forward: the old page folds left around its left edge (the spine).
-          // Back: it folds right around its right edge.
-          final angle = (_dir > 0 ? -1 : 1) * (math.pi / 2) * t;
-          final shade = (math.sin(angle.abs()) * 0.35).clamp(0.0, 1.0);
+          final fwd = _dir > 0;
+          // The half that leaves (old right half going forward) and the half
+          // that arrives (new left half going forward), both hinged at the spine.
+          final leaving = fwd ? _Half.right : _Half.left;
+          final arriving = fwd ? _Half.left : _Half.right;
+          final firstPhase = t < 0.5;
+          final k = firstPhase ? t * 2 : (t - 0.5) * 2; // 0..1 within the phase
+          final sign = fwd ? -1.0 : 1.0;
+          final angle = firstPhase ? sign * (math.pi / 2) * k : -sign * (math.pi / 2) * (1 - k);
+          final shade = math.sin(angle.abs()) * 0.3;
+          // Built once per turn, not every frame.
+          final oldPage = _oldPage ??= KeyedSubtree(key: ValueKey('turning-$from'), child: widget.builder(context, from));
+          final newPage = _newPage ??= KeyedSubtree(key: ValueKey('arriving-${widget.index}'), child: widget.builder(context, widget.index));
+          Widget half(Widget w, _Half h) => ClipRect(clipper: _HalfClipper(h), child: w);
+          Widget hinged(Widget w) => Transform(
+                alignment: Alignment.center, // the spine
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 0.0012)
+                  ..rotateY(angle),
+                // Shade only the page's own pixels (srcATop), so the empty
+                // stage around the page stays transparent (#66).
+                child: shade > 0.01
+                    ? ColorFiltered(colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: shade), BlendMode.srcATop), child: w)
+                    : w,
+              );
           return Stack(
             fit: StackFit.passthrough,
             children: [
-              child!,
+              RepaintBoundary(child: child!), // the new spread, live, underneath
+              // The old spread's side the turning page will land on stays until covered.
+              Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: half(oldPage, arriving)))),
               Positioned.fill(
                 child: IgnorePointer(
-                  child: Transform(
-                    alignment: _dir > 0 ? Alignment.centerLeft : Alignment.centerRight,
-                    transform: Matrix4.identity()
-                      ..setEntry(3, 2, 0.0012)
-                      ..rotateY(angle),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        KeyedSubtree(key: ValueKey('turning-$from'), child: widget.builder(context, from)),
-                        if (shade > 0.01) ColoredBox(color: Colors.black.withValues(alpha: shade * 0.4)),
-                      ],
-                    ),
-                  ),
+                  child: firstPhase
+                      ? hinged(RepaintBoundary(child: half(oldPage, leaving)))
+                      : hinged(RepaintBoundary(child: half(newPage, arriving))),
                 ),
               ),
             ],
@@ -151,4 +173,18 @@ class _PageTurnState extends State<PageTurn> with SingleTickerProviderStateMixin
       ),
     );
   }
+}
+
+enum _Half { left, right }
+
+class _HalfClipper extends CustomClipper<Rect> {
+  const _HalfClipper(this.half);
+  final _Half half;
+
+  @override
+  Rect getClip(Size size) =>
+      half == _Half.left ? Rect.fromLTWH(0, 0, size.width / 2, size.height) : Rect.fromLTWH(size.width / 2, 0, size.width / 2, size.height);
+
+  @override
+  bool shouldReclip(_HalfClipper old) => old.half != half;
 }

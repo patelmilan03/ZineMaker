@@ -563,34 +563,66 @@ Future<bool> confirmDialog(BuildContext context,
 }
 
 Future<String?> promptDialog(BuildContext context,
-    {required String title, required String label, String value = '', int maxLength = 60, String confirmLabel = 'Save'}) {
-  final controller = TextEditingController(text: value);
-  return showDialog<String>(
-    context: context,
-    builder: (ctx) {
-      void done() {
-        final v = controller.text.trim();
-        Navigator.pop(ctx, v.isEmpty ? null : v);
-      }
+        {required String title, required String label, String value = '', int maxLength = 60, String confirmLabel = 'Save'}) =>
+    showDialog<String>(
+      context: context,
+      builder: (ctx) => _PromptDialog(title: title, label: label, value: value, maxLength: maxLength, confirmLabel: confirmLabel),
+    );
 
-      return AlertDialog(
+// The dialog owns its controller so it is disposed with the dialog, after
+// the closing animation (disposing it when the future completed left the
+// still-animating TextField holding a disposed controller).
+class _PromptDialog extends StatefulWidget {
+  const _PromptDialog({required this.title, required this.label, required this.value, required this.maxLength, required this.confirmLabel});
+  final String title, label, value, confirmLabel;
+  final int maxLength;
+
+  @override
+  State<_PromptDialog> createState() => _PromptDialogState();
+}
+
+class _PromptDialogState extends State<_PromptDialog> {
+  late final TextEditingController _controller = TextEditingController(text: widget.value);
+  bool _closed = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    if (_closed) return;
+    _closed = true;
+    final v = _controller.text.trim();
+    Navigator.pop(context, v.isEmpty ? null : v);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
         backgroundColor: Zm.surface,
-        title: Text(title, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Zm.ink)),
+        title: Text(widget.title, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Zm.ink)),
         content: TextField(
-          controller: controller,
+          controller: _controller,
           autofocus: true,
-          maxLength: maxLength,
-          onSubmitted: (_) => done(),
+          maxLength: widget.maxLength,
+          onSubmitted: (_) => _done(),
           style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, color: Zm.ink),
-          decoration: zmFieldDecoration(label: label),
+          decoration: zmFieldDecoration(label: widget.label),
         ),
         actions: [
-          ZmButton(label: 'Cancel', kind: ZmButtonKind.secondary, small: true, onPressed: () => Navigator.pop(ctx)),
-          ZmButton(label: confirmLabel, small: true, onPressed: done),
+          ZmButton(
+              label: 'Cancel',
+              kind: ZmButtonKind.secondary,
+              small: true,
+              onPressed: () {
+                if (_closed) return;
+                _closed = true;
+                Navigator.pop(context);
+              }),
+          ZmButton(label: widget.confirmLabel, small: true, onPressed: _done),
         ],
       );
-    },
-  ).whenComplete(controller.dispose);
 }
 
 InputDecoration zmFieldDecoration({String? label, String? hint, bool onDesk = false}) => InputDecoration(
