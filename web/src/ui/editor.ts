@@ -890,7 +890,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       }
       if (!setStyle({ ...page.textStyle, font: id })) fontSel.value = fontOf(page.textStyle);
     });
-    return h('div', { class: 'style-bar row' }, ...markBtns, alignSel, fontSel);
+    const group = (title: string, ...kids: HTMLElement[]) =>
+      h('div', { class: 'style-group' }, h('span', { class: 'style-title', text: title }), h('div', { class: 'row' }, ...kids));
+    return h('div', { class: 'style-bar' }, group('Style', ...markBtns), group('Alignment', alignSel), group('Font', fontSel));
   }
 
   function titleControls(page: Page): HTMLDivElement {
