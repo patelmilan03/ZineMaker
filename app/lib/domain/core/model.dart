@@ -141,6 +141,7 @@ class Page {
     this.textSize = TextSize.medium,
     this.textStyle,
     this.items = const [],
+    this.kind,
   });
 
   factory Page.fromJson(Map<String, dynamic> json) => Page(
@@ -155,6 +156,7 @@ class Page {
         textSize: TextSize.parse(json['textSize'] as String?),
         textStyle: json['textStyle'] == null ? null : TextBlockStyle.fromJson((json['textStyle'] as Map).cast<String, dynamic>()),
         items: [for (final i in (json['items'] as List?) ?? const []) PageItem.fromJson((i as Map).cast<String, dynamic>())],
+        kind: json['kind'] == null ? null : PageRole.parse(json['kind'] as String),
       );
 
   final Photo? photo; // photo + cover pages
@@ -168,6 +170,7 @@ class Page {
   final TextSize textSize; // full-page text size; stored only when not medium
   final TextBlockStyle? textStyle; // alignment, font, bold/italic/underline; null = plain
   final List<PageItem> items; // extra text and photos on top of the page (#93)
+  final PageRole? kind; // inner page chosen as photo or text; null = as the layout says
 
   Page copyWith({
     Photo? photo,
@@ -183,6 +186,8 @@ class Page {
     TextBlockStyle? textStyle,
     bool clearTextStyle = false,
     List<PageItem>? items,
+    PageRole? kind,
+    bool clearKind = false,
   }) =>
       Page(
         photo: clearPhoto ? null : (photo ?? this.photo),
@@ -196,6 +201,7 @@ class Page {
         textSize: textSize ?? this.textSize,
         textStyle: clearTextStyle ? null : (textStyle ?? this.textStyle),
         items: items ?? this.items,
+        kind: clearKind ? null : (kind ?? this.kind),
       );
 
   Map<String, Object?> toJson() => {
@@ -210,6 +216,7 @@ class Page {
         if (textSize != TextSize.medium) 'textSize': textSize.key,
         if (textStyle != null) 'textStyle': textStyle!.toJson(),
         if (items.isNotEmpty) 'items': [for (final i in items) i.toJson()],
+        if (kind != null) 'kind': kind!.key,
       };
 }
 
@@ -455,7 +462,22 @@ PageRole pageRoleOf(int pageCount, ZineLayout layout, int pageNumber, [List<int>
 }
 
 /// Role of a 1-based page number: cover | photo | text | back.
-PageRole pageRole(Zine zine, int pageNumber) => pageRoleOf(zine.pageCount, zine.layout, pageNumber, zine.swappedSpreads);
+PageRole pageRole(Zine zine, int pageNumber) {
+  final inner = pageNumber > 1 && pageNumber < zine.pageCount && pageNumber <= zine.pages.length;
+  final own = inner ? zine.pages[pageNumber - 1].kind : null;
+  return own ?? pageRoleOf(zine.pageCount, zine.layout, pageNumber, zine.swappedSpreads);
+}
+
+/// Make one inner page a photo or a text page, whatever the layout. Nothing on
+/// the page is thrown away, so switching back brings it all back.
+Zine setPageKind(Zine zine, int pageNumber, PageRole kind) {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return zine;
+  if (kind != PageRole.photo && kind != PageRole.text) return zine;
+  final usual = pageRoleOf(zine.pageCount, zine.layout, pageNumber, zine.swappedSpreads);
+  final pages = List<Page>.of(zine.pages);
+  pages[pageNumber - 1] = pages[pageNumber - 1].copyWith(kind: kind, clearKind: kind == usual);
+  return zine.copyWith(pages: pages);
+}
 
 Size zinePageSize(Zine zine) => pageSize(zine.format, zine.paper);
 

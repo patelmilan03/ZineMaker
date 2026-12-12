@@ -32,6 +32,9 @@ export interface Photo extends PhotoTransform {
   panY: number;
 }
 
+/** What an inner page holds. */
+export type PageKind = 'photo' | 'text';
+
 export interface Page {
   photo: Photo | null; // photo + cover pages
   title: string; // cover
@@ -44,6 +47,7 @@ export interface Page {
   textSize?: TextSize; // full-page text size; missing = medium
   textStyle?: TextStyle; // alignment, font, bold/italic/underline; missing = plain
   items?: PageItem[]; // extra text and photos on top of the page (#93)
+  kind?: PageKind; // inner page chosen as photo or text; missing = as the layout says
 }
 
 export interface Zine {
@@ -131,13 +135,29 @@ export function createZine(
 }
 
 /** Role of a 1-based page number: 'cover' | 'photo' | 'text' | 'back'. */
-export function pageRole(zine: Pick<Zine, 'pageCount' | 'layout' | 'swappedSpreads'>, pageNumber: number): PageRole {
+export function pageRole(zine: Pick<Zine, 'pageCount' | 'layout' | 'swappedSpreads'> & { pages?: readonly Page[] }, pageNumber: number): PageRole {
   if (pageNumber === 1) return 'cover';
   if (pageNumber === zine.pageCount) return 'back';
+  const own = zine.pages?.[pageNumber - 1]?.kind;
+  if (own) return own;
   const isLeft = pageNumber % 2 === 0;
   const photoLeft = zine.layout !== 'text-left';
   const flipped = zine.swappedSpreads?.includes(pageNumber - (pageNumber % 2)) ?? false;
   return (isLeft === photoLeft) !== flipped ? 'photo' : 'text';
+}
+
+/**
+ * Make one inner page a photo or a text page, whatever the layout. Nothing on
+ * the page is thrown away, so switching back brings it all back.
+ */
+export function setPageKind(zine: Zine, pageNumber: number, kind: PageKind): Zine {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return zine;
+  const usual = pageRole({ ...zine, pages: undefined }, pageNumber);
+  const pages = zine.pages.slice();
+  const page: Page = { ...pages[pageNumber - 1]!, kind };
+  if (kind === usual) delete page.kind;
+  pages[pageNumber - 1] = page;
+  return { ...zine, pages };
 }
 
 /** True when the zine's photos run edge to edge. */
