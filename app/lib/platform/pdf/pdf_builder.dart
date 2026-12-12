@@ -100,7 +100,7 @@ class PdfBuilder {
     final photo = zine.pages[pageNumber - 1].photo;
     if (photo == null) return null;
     final size = zinePageSize(zine);
-    final slot = pageBoxes(pageRole(zine, pageNumber), size.widthMm, size.heightMm).photo;
+    final slot = pageBoxes(pageRole(zine, pageNumber), size.widthMm, size.heightMm, fullBleed: zine.isFullBleed).photo;
     if (slot == null) return null;
     final info = await images.imageInfo(photo.imageId);
     if (info == null) return null;

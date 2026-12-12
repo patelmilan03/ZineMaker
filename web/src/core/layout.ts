@@ -58,11 +58,18 @@ export function pageMargin(pageWmm: number): number {
  * Boxes for every element a page role can hold, in mm from the page's
  * top-left corner.
  */
-export function pageBoxes(role: PageRole, pageWmm: number, pageHmm: number): PageBoxes {
+export function pageBoxes(role: PageRole, pageWmm: number, pageHmm: number, fullBleed = false): PageBoxes {
   const W = pageWmm;
   const H = pageHmm;
   const m = pageMargin(W);
   const inset = m * 1.35;
+  if (fullBleed && (role === 'cover' || role === 'photo')) {
+    // Photo runs edge to edge. On the cover the title sits over its lower part.
+    const photo = { x: 0, y: 0, w: W, h: H };
+    if (role === 'photo') return { photo };
+    const titleTop = H * 0.78;
+    return { photo, title: { x: m, y: titleTop, w: W - 2 * m, h: H - m - titleTop } };
+  }
   switch (role) {
     case 'cover': {
       const photoBottom = H * 0.74;
@@ -225,6 +232,11 @@ export function panLimitFractions(slot: Box, photo: PhotoTransform, imgW: number
   const x = resolvePhoto(slot, { ...photo, panX: 1e6, panY: 0 }, imgW, imgH).panX;
   const y = resolvePhoto(slot, { ...photo, panX: 0, panY: 1e6 }, imgW, imgH).panY;
   return { x: Math.abs(x), y: Math.abs(y) };
+}
+
+/** Pixels a photo needs to fill a box of this size (mm) at a given print resolution. */
+export function pixelsFor(wMm: number, hMm: number, dpi: number): { w: number; h: number } {
+  return { w: Math.ceil((wMm / 25.4) * dpi), h: Math.ceil((hMm / 25.4) * dpi) };
 }
 
 /** 'ok' | 'warn' | 'low' for a photo's effective print resolution. */

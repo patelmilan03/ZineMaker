@@ -403,7 +403,7 @@ class _PageViewState extends ConsumerState<_PageView> {
 
   Box _boxFor(Photo photo) {
     final s = zinePageSize(c.zine);
-    final slot = pageBoxes(pageRole(c.zine, widget.page), s.widthMm, s.heightMm).photo!;
+    final slot = pageBoxes(pageRole(c.zine, widget.page), s.widthMm, s.heightMm, fullBleed: c.zine.isFullBleed).photo!;
     return photo.mode == PhotoMode.fit ? fitInnerBox(slot) : slot;
   }
 
@@ -425,7 +425,7 @@ class _PageViewState extends ConsumerState<_PageView> {
     if (photo != null) {
       final src = previews.sizeOf(photo.imageId);
       final s = zinePageSize(c.zine);
-      final slot = pageBoxes(pageRole(c.zine, widget.page), s.widthMm, s.heightMm).photo;
+      final slot = pageBoxes(pageRole(c.zine, widget.page), s.widthMm, s.heightMm, fullBleed: c.zine.isFullBleed).photo;
       if (src != null && slot != null) dpi = resolvePhoto(slot, photo, src.w, src.h).dpi;
     }
     final st = dpi == null ? DpiStatus.ok : dpiStatus(dpi);
@@ -566,8 +566,13 @@ class _Panel extends ConsumerWidget {
             TourTarget(id: 'cover-title', child: _GuardedText(controller: c, field: TextField.title, label: 'Cover title', hint: 'Your zine’s title')),
             const SizedBox(height: 14),
             _PhotoControls(controller: c, onPick: onPick, part: _PhotoPart.adjust),
-          ] else if (role == PageRole.photo)
-            _PhotoControls(controller: c, onPick: onPick)
+            const SizedBox(height: 14),
+            _BleedControls(controller: c, isCover: true),
+          ] else if (role == PageRole.photo) ...[
+            _PhotoControls(controller: c, onPick: onPick),
+            const SizedBox(height: 14),
+            _BleedControls(controller: c, isCover: false),
+          ]
           else if (role == PageRole.text)
             _TextControls(controller: c)
           else
@@ -677,17 +682,19 @@ class _PhotoControls extends StatelessWidget {
         child: IgnorePointer(
           ignoring: !has,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Segmented<PhotoMode>(
-              label: 'Photo sizing',
-              options: const [SegOption(PhotoMode.fill, 'Fill'), SegOption(PhotoMode.fit, 'Fit')],
-              value: ph.mode,
-              onChanged: c.setPhotoMode,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              ph.mode == PhotoMode.fill ? 'Covers the slot; drag to choose the crop.' : 'Shows the whole photo with a paper border.',
-              style: zmNoteInk,
-            ),
+            if (!c.zine.isFullBleed) ...[
+              Segmented<PhotoMode>(
+                label: 'Photo sizing',
+                options: const [SegOption(PhotoMode.fill, 'Fill'), SegOption(PhotoMode.fit, 'Fit')],
+                value: ph.mode,
+                onChanged: c.setPhotoMode,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                ph.mode == PhotoMode.fill ? 'Covers the slot; drag to choose the crop.' : 'Shows the whole photo with a paper border.',
+                style: zmNoteInk,
+              ),
+            ],
             LabeledSlider(
               label: 'Zoom',
               value: ph.zoom,
@@ -777,6 +784,63 @@ class _PositionControlsState extends State<_PositionControls> {
   }
 }
 
+/// Full-bleed: photos run edge to edge with no margin, on every photo page and the cover.
+class _BleedControls extends StatelessWidget {
+  const _BleedControls({required this.controller, required this.isCover});
+
+  final EditorController controller;
+  final bool isCover;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final on = c.zine.isFullBleed;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Segmented<bool>(
+        label: 'Photo frame',
+        options: const [SegOption(false, 'With margins'), SegOption(true, 'Full page')],
+        value: on,
+        onChanged: c.setFullBleed,
+      ),
+      if (on) ...[
+        const SizedBox(height: 6),
+        const Text(
+          'Photos cover the whole page, edge to edge, on every photo page and the cover. For a clean print, use borderless printing or a print shop: most home printers leave a thin white edge.',
+          style: zmNoteInk,
+        ),
+        const SizedBox(height: 6),
+        Builder(builder: (_) {
+          final s = zinePageSize(c.zine);
+          final good = pixelsFor(s.widthMm, s.heightMm, printSettings.goodDpi);
+          final low = pixelsFor(s.widthMm, s.heightMm, printSettings.lowDpi);
+          return Text(
+            'Photo size for sharp prints: at least ${good.w} × ${good.h} pixels (${printSettings.goodDpi.round()} DPI on this page). Below ${low.w} × ${low.h} pixels they will look noticeably soft.',
+            key: const Key('bleed-resolution'),
+            style: zmNoteInk,
+          );
+        }),
+        if (isCover) ...[
+          const SizedBox(height: 10),
+          const Text('Title over the photo', style: zmLabel),
+          const SizedBox(height: 6),
+          Segmented<TitleStyle>(
+            label: 'Title over the photo',
+            options: const [
+              SegOption(TitleStyle.outline, 'Outline'),
+              SegOption(TitleStyle.white, 'White'),
+              SegOption(TitleStyle.none, 'None'),
+            ],
+            value: c.zine.titleStyleOrDefault,
+            onChanged: c.setTitleStyle,
+          ),
+          const SizedBox(height: 6),
+          const Text('Outline is white lettering you see the photo through. White is solid. None hides the title.', style: zmNoteInk),
+        ],
+      ],
+    ]);
+  }
+}
+
 class _DpiLine extends ConsumerWidget {
   const _DpiLine({required this.controller});
   final EditorController controller;
@@ -788,7 +852,7 @@ class _DpiLine extends ConsumerWidget {
     if (photo == null) return const SizedBox.shrink();
     final src = ref.read(appServicesProvider).previews.sizeOf(photo.imageId);
     final s = zinePageSize(c.zine);
-    final slot = pageBoxes(c.role, s.widthMm, s.heightMm).photo;
+    final slot = pageBoxes(c.role, s.widthMm, s.heightMm, fullBleed: c.zine.isFullBleed).photo;
     if (src == null || slot == null) return const SizedBox.shrink();
     final dpi = resolvePhoto(slot, photo, src.w, src.h).dpi;
     final d = dpi.round();

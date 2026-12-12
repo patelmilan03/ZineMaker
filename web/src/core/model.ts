@@ -19,6 +19,7 @@ import type { TextStyle } from './richtext.ts';
 export type ZineLayout = 'photo-left' | 'text-left';
 export type TextMode = 'caption' | 'full' | 'blank';
 export type BackMode = 'blank' | 'text';
+export type TitleStyle = 'outline' | 'white' | 'none';
 export type PageBackground = 'inherit' | PatternKey;
 
 export interface Photo extends PhotoTransform {
@@ -52,6 +53,8 @@ export interface Zine {
   paper: PaperKey;
   layout: ZineLayout;
   background?: Partial<BackgroundSettings>; // missing on zines made before backgrounds existed
+  fullBleed?: boolean; // photos run edge to edge, no margins; missing = false
+  titleStyle?: TitleStyle; // cover title over a full-bleed photo; missing = outline
   pages: Page[];
   createdAt: number;
   updatedAt: number;
@@ -131,6 +134,24 @@ export function pageRole(zine: Pick<Zine, 'pageCount' | 'layout'>, pageNumber: n
   const isLeft = pageNumber % 2 === 0;
   const photoLeft = zine.layout !== 'text-left';
   return isLeft === photoLeft ? 'photo' : 'text';
+}
+
+/** True when the zine's photos run edge to edge. */
+export const isFullBleed = (zine: Pick<Zine, 'fullBleed'>): boolean => zine.fullBleed === true;
+
+export const titleStyleOf = (zine: Pick<Zine, 'titleStyle'>): TitleStyle => zine.titleStyle ?? 'outline';
+
+/** Turn full-bleed on or off. Full-bleed photos always fill the page, so Fit goes back to Fill. */
+export function withFullBleed(zine: Zine, on: boolean): Zine {
+  const next: Zine = { ...zine, pages: zine.pages.map((p) => ({ ...p })) };
+  if (on) {
+    next.fullBleed = true;
+    for (const p of next.pages) if (p.photo?.mode === 'fit') p.photo = { ...p.photo, mode: 'fill', panX: 0, panY: 0 };
+  } else {
+    delete next.fullBleed;
+    delete next.titleStyle;
+  }
+  return next;
 }
 
 export function zinePageSize(zine: Pick<Zine, 'format' | 'paper'>): Size {
