@@ -114,7 +114,7 @@ PageTextLayout? pageTextLayout(Zine zine, int pageNumber, [Page? page]) {
   final role = pageRole(zine, pageNumber);
   final size = zinePageSize(zine);
   final W = size.widthMm, H = size.heightMm;
-  final boxes = pageBoxes(role, W, H);
+  final boxes = pageBoxes(role, W, H, fullBleed: zine.isFullBleed);
   final lh = typeSettings.lineHeight;
   switch (role) {
     case PageRole.cover:
@@ -160,11 +160,13 @@ void _fillText(
   List<String> fallback = _fallbackFamilies,
   TextAlign align = TextAlign.left,
   String baseline = 'alphabetic',
+  double outlinePx = 0,
 }) {
   if (text.isEmpty || sizePx <= 0) return;
   final builder = ui.ParagraphBuilder(ui.ParagraphStyle(textDirection: ui.TextDirection.ltr, maxLines: 1))
     ..pushStyle(ui.TextStyle(
-      color: color,
+      color: outlinePx > 0 ? null : color,
+      foreground: outlinePx > 0 ? _outlinePaint(color, outlinePx) : null,
       fontFamily: family,
       fontFamilyFallback: fallback,
       fontSize: sizePx,
@@ -184,6 +186,15 @@ void _fillText(
   p.dispose();
 }
 
+/// Hollow lettering: only the outline is drawn, so the photo shows through.
+const _outlineEm = 0.045;
+
+ui.Paint _outlinePaint(ui.Color color, double widthPx) => ui.Paint()
+  ..color = color
+  ..style = ui.PaintingStyle.stroke
+  ..strokeJoin = ui.StrokeJoin.round
+  ..strokeWidth = widthPx;
+
 ui.FontWeight _weight(int w) => switch (w) {
       900 => ui.FontWeight.w900,
       700 => ui.FontWeight.w700,
@@ -193,11 +204,12 @@ ui.FontWeight _weight(int w) => switch (w) {
 /// Draws one run at a left x and alphabetic baseline y, glyph advances only
 /// (no kerning or ligatures), so it covers exactly the measured width.
 void _fillRun(ui.Canvas canvas, String text, double x, double y,
-    {required double sizePx, required FontId font, required bool bold, required ui.Color color}) {
+    {required double sizePx, required FontId font, required bool bold, required ui.Color color, double outlinePx = 0}) {
   if (text.trim().isEmpty || sizePx <= 0) return;
   final builder = ui.ParagraphBuilder(ui.ParagraphStyle(textDirection: ui.TextDirection.ltr, maxLines: 1))
     ..pushStyle(ui.TextStyle(
-      color: color,
+      color: outlinePx > 0 ? null : color,
+      foreground: outlinePx > 0 ? _outlinePaint(color, outlinePx) : null,
       fontFamily: font.family,
       fontFamilyFallback: _fallbackFamilies,
       fontSize: sizePx,
@@ -210,8 +222,9 @@ void _fillRun(ui.Canvas canvas, String text, double x, double y,
   p.dispose();
 }
 
-void _drawTextLayout(ui.Canvas canvas, PageTextLayout t, double k, ui.Color color) {
+void _drawTextLayout(ui.Canvas canvas, PageTextLayout t, double k, ui.Color color, {bool outline = false}) {
   final box = t.box;
+  final outlinePx = outline ? math.max(t.sizeMm * k * _outlineEm, 1.0) : 0.0;
   var top = box.y;
   if (t.valign == TextVAlign.bottom) top = box.y + box.h - t.heightMm;
   if (t.valign == TextVAlign.middle) top = box.y + (box.h - t.heightMm) / 2;
@@ -224,7 +237,7 @@ void _drawTextLayout(ui.Canvas canvas, PageTextLayout t, double k, ui.Color colo
     for (var i = 0; i < t.lines.length; i++) {
       final baseline = top + i * t.lineMm + t.lineMm / 2 + t.sizeMm * 0.3;
       _fillText(canvas, t.lines[i], x * k, baseline * k,
-          sizePx: t.sizeMm * k, bold: t.bold, color: color, align: center ? TextAlign.center : TextAlign.left);
+          sizePx: t.sizeMm * k, bold: t.bold, color: color, align: center ? TextAlign.center : TextAlign.left, outlinePx: outlinePx);
     }
     canvas.restore();
     return;
@@ -241,14 +254,19 @@ void _drawTextLayout(ui.Canvas canvas, PageTextLayout t, double k, ui.Color colo
         canvas.save();
         canvas.translate(x, y);
         canvas.transform(Float64List.fromList([1, 0, 0, 0, -italicSkew, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
-        _fillRun(canvas, run.text, 0, 0, sizePx: t.sizeMm * k, font: t.font, bold: run.bold, color: color);
+        _fillRun(canvas, run.text, 0, 0, sizePx: t.sizeMm * k, font: t.font, bold: run.bold, color: color, outlinePx: outlinePx);
         canvas.restore();
       } else {
-        _fillRun(canvas, run.text, x, y, sizePx: t.sizeMm * k, font: t.font, bold: run.bold, color: color);
+        _fillRun(canvas, run.text, x, y, sizePx: t.sizeMm * k, font: t.font, bold: run.bold, color: color, outlinePx: outlinePx);
       }
       if (run.underline) {
         final th = math.max(underlineThicknessEm * t.sizeMm * k, 0.5);
-        canvas.drawRect(ui.Rect.fromLTWH(x, (baseline + underlineOffsetEm * t.sizeMm) * k, run.w * k, th), paint);
+        final r = ui.Rect.fromLTWH(x, (baseline + underlineOffsetEm * t.sizeMm) * k, run.w * k, th);
+        if (outline) {
+          canvas.drawRect(r, _outlinePaint(color, math.max(th * 0.4, 1.0)));
+        } else {
+          canvas.drawRect(r, paint);
+        }
       }
     }
   }
@@ -467,7 +485,7 @@ DrawInfo drawPage(
   final W = size.widthMm, H = size.heightMm;
   final page = zine.pages[pageNumber - 1];
   final role = pageRole(zine, pageNumber);
-  final boxes = pageBoxes(role, W, H);
+  final boxes = pageBoxes(role, W, H, fullBleed: zine.isFullBleed);
   final info = DrawInfo(role);
   final paper = hexColor(target == RenderTarget.print ? paperColor.print : paperColor.screen);
 
@@ -502,7 +520,10 @@ DrawInfo drawPage(
 
   final t = pageTextLayout(zine, pageNumber);
   info.text = t;
-  if (t != null) {
+  if (t != null && role == PageRole.cover && zine.isFullBleed) {
+    final style = zine.titleStyleOrDefault;
+    if (style != TitleStyle.none) _drawTextLayout(canvas, t, k, hexColor('#ffffff'), outline: style == TitleStyle.outline);
+  } else if (t != null) {
     _drawTextLayout(canvas, t, k, hexColor(inkColor));
   } else if (target == RenderTarget.screen) {
     if (role == PageRole.cover) _drawHint(canvas, 'Title', boxes.title!, k, valign: TextVAlign.middle);

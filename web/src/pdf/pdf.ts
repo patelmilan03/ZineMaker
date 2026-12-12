@@ -50,7 +50,7 @@ async function printSourceFor(zine: Zine, pageNumber: number, k: number): Promis
   const page = zine.pages[pageNumber - 1]!;
   if (!page.photo) return null;
   const { widthMm: W, heightMm: H } = zinePageSize(zine);
-  const slot = pageBoxes(pageRole(zine, pageNumber), W, H).photo;
+  const slot = pageBoxes(pageRole(zine, pageNumber), W, H, zine.fullBleed === true).photo;
   if (!slot) return null;
   const info = await imageInfo(page.photo.imageId);
   if (!info) return null;
