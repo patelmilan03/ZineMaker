@@ -30,6 +30,7 @@ import {
   type PageRole,
   type ResolvedPhoto,
 } from '../core/layout.ts';
+import { contentBox, itemBox, type PageItem } from '../core/items.ts';
 import { fitRichText, layoutRichAt, lineRuns, type RichTextLayout } from '../core/textfit.ts';
 import { normalizeMarks, styledCharEm, fontOf, type Mark, type TextField } from '../core/richtext.ts';
 import { pageRole, zinePageSize, pageBackground, type Page, type Photo, type Zine } from '../core/model.ts';
@@ -338,6 +339,36 @@ function drawHint(
   ctx.restore();
 }
 
+// ---------------------------------------------------------------- added items
+/** Text layout for an added text item, in the item's own (unrotated) frame. */
+function itemTextLayout(item: PageItem, box: Box, pageW: number): PageTextLayout | null {
+  const text = item.text ?? '';
+  if (!text) return null;
+  const range = fullTextRangePt(pageW, item.size);
+  const align = item.align ?? 'center';
+  const t = fitRichText(text, box, range.min, range.max, TYPE.lineHeight, styledCharEm(DEFAULT_FONT, false, []));
+  return { ...t, box, bold: false, align, valign: 'middle', text, font: DEFAULT_FONT, marks: [], plain: align === 'left' || align === 'center' };
+}
+
+function drawItem(ctx: CanvasRenderingContext2D, item: PageItem, W: number, H: number, k: number, opts: DrawOptions): void {
+  const target = opts.target ?? 'screen';
+  const b = itemBox(item, W, H);
+  const box = contentBox(item, W, H);
+  ctx.save();
+  ctx.translate((b.x + b.w / 2) * k, (b.y + b.h / 2) * k);
+  ctx.rotate((item.rotation * Math.PI) / 180);
+  if (item.kind === 'photo') {
+    const src = item.photo ? opts.getImage?.(item.photo.imageId) : null;
+    if (item.photo && src) drawPhoto(ctx, box, item.photo, src, k);
+    else if (target !== 'print') drawEmptySlot(ctx, box, k, target);
+  } else {
+    const t = itemTextLayout(item, box, W);
+    if (t) drawTextLayout(ctx, t, k, INK_COLOR);
+    else if (target === 'screen') drawHint(ctx, 'Your text…', box, k, 'center', 'middle');
+  }
+  ctx.restore();
+}
+
 // ---------------------------------------------------------------- test page
 function drawTestPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: number, W: number, H: number, k: number): void {
   const role = pageRole(zine, pageNumber);
@@ -419,8 +450,10 @@ export function drawPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: 
     if (role === 'cover') drawHint(ctx, 'Title', boxes.title!, k, 'left', 'middle');
     if (role === 'text' && page.textMode === 'caption') drawHint(ctx, 'Caption…', boxes.caption!, k, 'left', 'bottom');
     if (role === 'text' && page.textMode === 'full') drawHint(ctx, 'Your text…', boxes.full!, k, 'left', 'top');
-    if (role === 'text' && page.textMode === 'blank') drawHint(ctx, 'Blank page', { x: 0, y: 0, w: W, h: H }, k, 'center', 'middle');
+    if (role === 'text' && page.textMode === 'blank' && !page.items?.length) drawHint(ctx, 'Blank page', { x: 0, y: 0, w: W, h: H }, k, 'center', 'middle');
   }
+
+  for (const item of page.items ?? []) drawItem(ctx, item, W, H, k, opts);
 
   ctx.restore();
   return info;

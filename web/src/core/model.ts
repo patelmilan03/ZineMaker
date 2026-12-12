@@ -15,6 +15,7 @@ import {
 } from './config.ts';
 import type { PageRole, PhotoTransform } from './layout.ts';
 import type { TextStyle } from './richtext.ts';
+import type { PageItem } from './items.ts';
 
 export type ZineLayout = 'photo-left' | 'text-left';
 export type TextMode = 'caption' | 'full' | 'blank';
@@ -41,6 +42,7 @@ export interface Page {
   background: PageBackground; // page override
   textSize?: TextSize; // full-page text size; missing = medium
   textStyle?: TextStyle; // alignment, font, bold/italic/underline; missing = plain
+  items?: PageItem[]; // extra text and photos on top of the page (#93)
 }
 
 export interface Zine {
@@ -149,14 +151,24 @@ export function formatLabel(zine: Pick<Zine, 'format' | 'paper'>): string {
 
 export function imageIdsOf(zine: Zine): string[] {
   const ids = new Set<string>();
-  for (const p of zine.pages) if (p.photo?.imageId) ids.add(p.photo.imageId);
+  for (const p of zine.pages) for (const id of pageImageIds(p)) ids.add(id);
   return [...ids];
+}
+
+/** Every photo a page uses: its own and those of added items. */
+export function pageImageIds(p: Page | undefined): string[] {
+  if (!p) return [];
+  const ids: string[] = [];
+  if (p.photo?.imageId) ids.push(p.photo.imageId);
+  for (const it of p.items ?? []) if (it.photo?.imageId) ids.push(it.photo.imageId);
+  return ids;
 }
 
 /** True if page [pageNumber] (1-based) holds something that would print. */
 export function pageHasContent(zine: Zine, pageNumber: number): boolean {
   const p = zine.pages[pageNumber - 1];
   if (!p) return false;
+  if (p.items?.some((it) => (it.kind === 'text' ? Boolean(it.text) : Boolean(it.photo)))) return true;
   const role = pageRole(zine, pageNumber);
   if (role === 'cover') return Boolean(p.photo || p.title);
   if (role === 'photo') return Boolean(p.photo);
@@ -217,7 +229,9 @@ export function duplicateZine(zine: Zine, imageIdMap: Readonly<Record<string, st
   copy.createdAt = nowOf(deps);
   copy.updatedAt = copy.createdAt;
   for (const p of copy.pages) {
-    if (p.photo?.imageId && imageIdMap[p.photo.imageId]) p.photo.imageId = imageIdMap[p.photo.imageId]!;
+    for (const ph of [p.photo, ...(p.items ?? []).map((it) => it.photo)]) {
+      if (ph?.imageId && imageIdMap[ph.imageId]) ph.imageId = imageIdMap[ph.imageId]!;
+    }
   }
   return copy;
 }

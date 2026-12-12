@@ -8,7 +8,8 @@ import { impose } from '../core/imposition.ts';
 import { renderPageToCanvas, type ImageSource } from '../render/render.ts';
 import { ensureFonts } from '../render/fonts.ts';
 import { loadPrintSource, imageInfo } from '../images/images.ts';
-import { resolvePhoto, pageBoxes, PT_PER_MM } from '../core/layout.ts';
+import { resolvePhoto, pageBoxes, PT_PER_MM, type Box, type PhotoTransform } from '../core/layout.ts';
+import { contentBox } from '../core/items.ts';
 import { pageRole, zinePageSize, type Zine } from '../core/model.ts';
 import { PRINT, APP } from '../core/config.ts';
 import { checkLine } from './testsheet.ts';
@@ -45,17 +46,30 @@ function canvasToBytes(canvas: HTMLCanvasElement, type: string, quality?: number
   });
 }
 
-/** Decode the original photo for one page at the size it prints. */
-async function printSourceFor(zine: Zine, pageNumber: number, k: number): Promise<ImageSource | null> {
+/** Decode the original photos for one page at the size they print. */
+async function printSourcesFor(zine: Zine, pageNumber: number, k: number): Promise<Map<string, ImageSource>> {
   const page = zine.pages[pageNumber - 1]!;
-  if (!page.photo) return null;
   const { widthMm: W, heightMm: H } = zinePageSize(zine);
-  const slot = pageBoxes(pageRole(zine, pageNumber), W, H).photo;
-  if (!slot) return null;
-  const info = await imageInfo(page.photo.imageId);
-  if (!info) return null;
-  const r = resolvePhoto(slot, page.photo, info.w, info.h);
-  return loadPrintSource(page.photo.imageId, info.w * r.scale * k, info.h * r.scale * k);
+  const wanted: Array<{ slot: Box; photo: PhotoTransform & { imageId: string } }> = [];
+  const main = pageBoxes(pageRole(zine, pageNumber), W, H).photo;
+  if (main && page.photo) wanted.push({ slot: main, photo: page.photo });
+  for (const it of page.items ?? []) if (it.kind === 'photo' && it.photo) wanted.push({ slot: contentBox(it, W, H), photo: it.photo });
+  // One decode per image, at the largest size any use of it prints.
+  const sizes = new Map<string, { w: number; h: number }>();
+  for (const { slot, photo } of wanted) {
+    const info = await imageInfo(photo.imageId);
+    if (!info) continue;
+    const r = resolvePhoto(slot, photo, info.w, info.h);
+    const prev = sizes.get(photo.imageId);
+    const w = info.w * r.scale * k;
+    if (!prev || w > prev.w) sizes.set(photo.imageId, { w, h: info.h * r.scale * k });
+  }
+  const out = new Map<string, ImageSource>();
+  for (const [id, s] of sizes) {
+    const src = await loadPrintSource(id, s.w, s.h);
+    if (src) out.set(id, src);
+  }
+  return out;
 }
 
 export async function buildPdf(zine: Zine, { test = false, onProgress, isCancelled }: BuildPdfOptions = {}): Promise<BuiltPdf> {
@@ -81,24 +95,25 @@ export async function buildPdf(zine: Zine, { test = false, onProgress, isCancell
     if (isCancelled?.()) throw new ExportCancelled();
     onProgress?.(done / total, `Rendering page ${p} of ${zine.pageCount}`);
     await tick();
-    const src = test ? null : await printSourceFor(zine, p, k);
-    const imageId = zine.pages[p - 1]!.photo?.imageId;
-    const getImage = (id: string) => (src && id === imageId ? src : null);
+    const sources = test ? new Map<string, ImageSource>() : await printSourcesFor(zine, p, k);
+    const getImage = (id: string) => sources.get(id) ?? null;
     const { canvas } = renderPageToCanvas(zine, p, plan.pageWidthMm * k, {
       target: 'print',
       getImage,
       test,
       rotate180: rotation.get(p) === 180,
     });
-    const photo = Boolean(src);
+    const photo = sources.size > 0;
     const bytes = await canvasToBytes(canvas, photo ? 'image/jpeg' : 'image/png', PRINT.jpegQuality);
     embedded.set(p, photo ? await doc.embedJpg(bytes) : await doc.embedPng(bytes));
     canvas.width = 0;
     canvas.height = 0;
-    try {
-      (src?.img as ImageBitmap | undefined)?.close?.();
-    } catch {
-      // ignore
+    for (const src of sources.values()) {
+      try {
+        (src.img as ImageBitmap | undefined)?.close?.();
+      } catch {
+        // ignore
+      }
     }
     done++;
   }
