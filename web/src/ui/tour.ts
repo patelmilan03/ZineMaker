@@ -1,4 +1,4 @@
-// The first-run tour (D19): a spotlight over the real screens, 16 steps from
+// The first-run tour (D19): a spotlight over the real screens, 17 steps from
 // the library to the exported PDF. Tapping the highlighted spot or "Next" does
 // the same thing. The Android twin is app/lib/ui/tour/tour.dart: keep the
 // steps the same. Targets are elements marked data-tour="<id>".
@@ -26,6 +26,7 @@ export const TOUR_STEPS: readonly Step[] = [
   { screen: 'new', target: 'create', title: 'Create it', text: 'Press Create. It opens Field Notes, already filled in.' },
   { screen: 'editor', target: 'photo', title: 'The cover photo', text: 'Replace the photo here. This is optional.' },
   { screen: 'editor', target: 'cover-title', title: 'The cover title', text: 'Type here to change the words on the cover.' },
+  { screen: 'editor', target: 'spread', title: 'Tap to edit', text: 'Tap the photo, the title or a box on the page and its tools show up in the settings. Done brings you back.' },
   { screen: 'editor', target: 'strip', title: 'Other pages', text: 'Pick a page in this strip to add photos and words to it.', page: 5 },
   { screen: 'editor', target: 'page-kind', title: 'Photo or text', text: 'Any inside page can hold a photo or words. The back cover can take a photo too.', page: 5 },
   { screen: 'editor', target: 'full-bleed', title: 'Margins or full page', text: 'Choose for each page, or use one choice on every page.', page: 4 },

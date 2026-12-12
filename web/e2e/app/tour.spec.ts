@@ -1,12 +1,12 @@
 // The first-run tour and the free zine limit (D19).
 import { expect, test, type Page } from '@playwright/test';
 
-const count = (page: Page, n: number) => expect(page.locator('.tour-count')).toHaveText(`${n}/16`);
+const count = (page: Page, n: number) => expect(page.locator('.tour-count')).toHaveText(`${n}/17`);
 const next = (page: Page) => page.getByTestId('tour-next').click();
 /** The screen we left has finished fading out. */
 const settled = (page: Page) => expect(page.locator('.screen-host')).toHaveCount(1);
 
-test('a first visit runs all 16 steps without using an export or the zine slot', async ({ page }, info) => {
+test('a first visit runs all 17 steps without using an export or the zine slot', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
@@ -46,25 +46,27 @@ test('a first visit runs all 16 steps without using an export or the zine slot',
   }
   await next(page);
   await count(page, 8);
-  // Strip, page type, margins, added boxes: each has its control on screen.
-  for (const [n, target] of [[9, 'page-kind'], [10, 'full-bleed'], [11, 'add-box']] as const) {
+  await next(page);
+  await count(page, 9);
+  // Page type, margins, added boxes: each has its control on screen.
+  for (const [n, target] of [[10, 'page-kind'], [11, 'full-bleed'], [12, 'add-box']] as const) {
     await next(page);
     await count(page, n);
     await expect(page.locator(`[data-tour="${target}"]`)).toBeVisible();
   }
   await next(page);
-  await count(page, 12);
-  await page.locator('[data-tour="editor-preview"]').click();
   await count(page, 13);
+  await page.locator('[data-tour="editor-preview"]').click();
+  await count(page, 14);
   await page.locator('[data-tour="fold"]').click();
   await expect(page.locator('.fold3d')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('tour-card')).toBeHidden();
   await page.keyboard.press('Escape');
-  await count(page, 14);
-  await next(page);
   await count(page, 15);
   await next(page);
   await count(page, 16);
+  await next(page);
+  await count(page, 17);
   const download = page.waitForEvent('download');
   await page.locator('[data-tour="export-pdf"]').click();
   await download;
