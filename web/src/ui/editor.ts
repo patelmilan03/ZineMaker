@@ -3,7 +3,7 @@
 // printable-characters rule for text (D13f).
 import { h, icon, fab, toast, segmented, slider, promptDialog, closestOf, reducedMotion, type Slider } from './dom.ts';
 import { renderPageToCanvas, pageTextLayout, type DrawInfo, type PageTextLayout } from '../render/render.ts';
-import { pageBoxes, fitInnerBox, resolvePhoto, panLimitFractions, pixelsFor, dpiStatus, fullTextRangePt, type Box } from '../core/layout.ts';
+import { pageBoxes, fitInnerBox, resolvePhoto, panLimitFractions, pixelsFor, dpiStatus, fullTextRangePt, type Box, type PageRole } from '../core/layout.ts';
 import {
   pageRole,
   zinePageSize,
@@ -17,7 +17,8 @@ import {
   type PageKind,
   partnerPage,
   withFullBleed,
-  isFullBleed,
+  pageFullBleed,
+  setPageBleed,
   titleStyleOf,
   type TitleStyle,
   changeFormat,
@@ -47,7 +48,11 @@ import {
   itemAt,
   moveFrac,
   resizeFrac,
+  fitInside,
   nextRotation,
+  ITEM_COLOR_IDS,
+  ITEM_COLORS,
+  type ItemColor,
   type PageItem,
   type ItemSlot,
 } from '../core/items.ts';
@@ -270,7 +275,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function pageLabel(p: number): string {
     const r = pageRole(zine, p);
     if (r === 'cover') return 'Front cover';
-    if (r === 'back') return 'Back cover';
+    if (r === 'back' || p === zine.pageCount) return 'Back cover';
     return `Page ${p}`;
   }
 
@@ -370,7 +375,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ gestures
   function slotFor(p: number): Box {
     const { widthMm: W, heightMm: H } = size();
-    return pageBoxes(pageRole(zine, p), W, H, zine.fullBleed === true).photo!;
+    return pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p)).photo!;
   }
 
   function clampPhoto(p: number, photo: Photo): void {
@@ -405,6 +410,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         const onHandle = (e.target as HTMLElement).classList.contains('item-handle');
         const hit = onHandle ? selectedItem(v.p) : itemAt(pageAt(v.p).items, (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
         if (hit) {
+          e.preventDefault(); // dragging an item must not start selecting text on the page
           swipe.blocked = true;
           g = { type: onHandle ? 'resize' : 'item', id: hit.id, x: e.clientX, y: e.clientY, from: { x: hit.x, y: hit.y, w: hit.w, h: hit.h }, moved: false };
           return;
@@ -435,7 +441,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         if (v.p !== selected) select(v.p, false);
         selItem = gi.id;
         const rect = v.wrap.getBoundingClientRect();
-        Object.assign(item, (gi.type === 'item' ? moveFrac : resizeFrac)(gi.from, dx / rect.width, dy / rect.height));
+        Object.assign(item, (gi.type === 'item' ? moveFrac : resizeFrac)(gi.from, dx / rect.width, dy / rect.height, !item.unbound));
         delete item.slot; // moved by hand: it sits freely now
         redraw(v.p);
         syncFrame(v);
@@ -516,7 +522,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         const d = e.key === 'ArrowLeft' ? [-step, 0] : e.key === 'ArrowRight' ? [step, 0] : e.key === 'ArrowUp' ? [0, -step] : e.key === 'ArrowDown' ? [0, step] : null;
         if (d) {
           e.preventDefault();
-          Object.assign(item, moveFrac(item, d[0]!, d[1]!));
+          Object.assign(item, moveFrac(item, d[0]!, d[1]!, !item.unbound));
           delete item.slot;
           redraw(v.p);
           syncFrame(v);
@@ -743,7 +749,28 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         place(val as ItemSlot | 'free');
       },
     });
-    group.append(position, h('p', { class: 'note', text: 'Drag it on the page to place it freely, or drag its corner to resize.' }));
+    const bound = segmented({
+      label: 'Keep inside the page',
+      small: true,
+      options: [
+        { value: 'inside', label: 'Inside the page' },
+        { value: 'past', label: 'Can go past the edge' },
+      ],
+      value: item.unbound ? 'past' : 'inside',
+      onChange: (val) => {
+        bound.setValue(val);
+        if (val === 'past') item.unbound = true;
+        else {
+          delete item.unbound;
+          Object.assign(item, fitInside(item));
+          delete item.slot;
+          clampItemPhoto(item);
+        }
+        changed();
+        commit();
+      },
+    });
+    group.append(position, bound, h('p', { class: 'note', text: 'Drag it on the page to place it freely, or drag its corner to resize.' }));
 
     if (item.kind === 'text') {
       const area = h('textarea', { id: 'ctl-item-text', rows: 3, maxlength: TEXT_LIMITS.full, placeholder: 'Your text…', 'aria-label': 'Added text' });
@@ -788,7 +815,44 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           commit();
         },
       });
-      group.append(area, sizes, align);
+      const fontSel = h('select', { class: 'field style-font', 'aria-label': 'Font', 'data-testid': 'item-font' }) as HTMLSelectElement;
+      for (const id of FONT_IDS) {
+        const f = FONTS[id];
+        const locked = !app.isAllowed(f.feature) && id !== (item.font ?? DEFAULT_FONT);
+        fontSel.appendChild(h('option', { value: id, text: locked ? `${f.label} (Pro)` : f.label }));
+      }
+      fontSel.value = item.font ?? DEFAULT_FONT;
+      fontSel.addEventListener('change', () => {
+        const id = fontSel.value as FontId;
+        if (!app.isAllowed(FONTS[id].feature) && id !== (item.font ?? DEFAULT_FONT)) {
+          fontSel.value = item.font ?? DEFAULT_FONT;
+          app.openUpgrade();
+          return;
+        }
+        if (id === DEFAULT_FONT) delete item.font;
+        else item.font = id;
+        changed();
+        commit();
+      });
+      const swatches = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Text colour' });
+      const paint = () =>
+        swatches.querySelectorAll<HTMLButtonElement>('.swatch').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === (item.color ?? 'ink'))));
+      for (const id of ITEM_COLOR_IDS) {
+        const b = h('button', { class: 'swatch', type: 'button', role: 'radio', 'data-v': id, title: ITEM_COLORS[id].label, 'aria-label': ITEM_COLORS[id].label });
+        b.style.background = ITEM_COLORS[id].hex;
+        b.addEventListener('click', () => {
+          if (id === 'ink') delete item.color;
+          else item.color = id as ItemColor;
+          paint();
+          changed();
+          commit();
+        });
+        swatches.appendChild(b);
+      }
+      paint();
+      const styleGroup = (title: string, ...kids: HTMLElement[]) =>
+        h('div', { class: 'style-group' }, h('span', { class: 'style-title', text: title }), h('div', { class: 'row' }, ...kids));
+      group.append(area, sizes, align, h('div', { class: 'style-bar' }, styleGroup('Font', fontSel), styleGroup('Colour', swatches)));
     } else {
       const has = Boolean(item.photo);
       group.appendChild(h('div', { class: 'row' }, h('button', { class: 'btn secondary sm', type: 'button', onClick: () => openPicker(selected, item.id) }, icon('imagePlus', 18), h('span', { text: has ? 'Replace photo' : 'Choose photo' }))));
@@ -943,9 +1007,10 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       text: [`Page ${p}`, 'Text page'],
       back: ['Back cover', `Page ${p} · blank or a short line`],
     } as const;
-    panel.appendChild(h('div', { class: 'panel-head' }, h('h2', { text: titles[role][0] }), h('span', { class: 'panel-sub', text: titles[role][1] })));
+    const [headTitle, headSub] = p === zine.pageCount && role === 'photo' ? ['Back cover', `Page ${p} · photo page`] : titles[role];
+    panel.appendChild(h('div', { class: 'panel-head' }, h('h2', { text: headTitle }), h('span', { class: 'panel-sub', text: headSub })));
     const extras = extrasControls(page);
-    if (role === 'photo' || role === 'text') panel.appendChild(kindControls(role));
+    if (role === 'photo' || role === 'text' || role === 'back') panel.appendChild(kindControls(role));
     if (selItem) panel.appendChild(extras);
     if (role === 'cover') {
       // The Add/Replace photo row goes first, above the title settings; the rest of the photo controls stay below.
@@ -970,18 +1035,19 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   }
 
   /** Any inner page can be a photo page or a text page, whatever the layout. */
-  function kindControls(role: PageKind): HTMLDivElement {
+  function kindControls(role: PageRole): HTMLDivElement {
+    const last = selected === zine.pageCount;
     const seg = segmented({
       label: 'This page holds',
       options: [
-        { value: 'photo', label: 'Photo page' },
-        { value: 'text', label: 'Text page' },
+        { value: 'photo', label: last ? 'Photo' : 'Photo page' },
+        last ? { value: 'back', label: 'Back cover' } : { value: 'text', label: 'Text page' },
       ],
-      value: role,
+      value: last && role !== 'photo' ? 'back' : role,
       onChange: (val) => {
-        if (val === role) return;
+        if (val === role || (last && val === 'back' && role === 'back')) return;
         if (!app.sampleLayoutOrUpgrade(zine)) return;
-        zine = setPageKind(zine, selected, val as PageKind);
+        zine = setPageKind(zine, selected, val === 'photo' ? 'photo' : 'text');
         buildSpread();
         buildPanel();
         markThumb(selected);
@@ -1134,13 +1200,13 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     );
     const dpi = h('p', { class: 'dpi-line' });
     refs.dpi = dpi;
-    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }), ...(isFullBleed(zine) ? [] : [mode, modeNote]), zoom, rotRow, fine, advanced);
+    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }), ...(pageFullBleed(zine, selected) ? [] : [mode, modeNote]), zoom, rotRow, fine, advanced);
     return h('div', { class: 'group' }, topRow, fs, dpi);
   }
 
   /** Full-bleed: photos run edge to edge with no margin. Applies to every photo page and the cover. */
   function bleedControls(isCover: boolean): HTMLDivElement {
-    const on = isFullBleed(zine);
+    const on = pageFullBleed(zine, selected);
     const wrap = h('div', { class: 'group', 'data-tour': 'full-bleed' });
     const seg = segmented({
       label: 'Photo frame',
@@ -1150,20 +1216,37 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       ],
       value: on ? 'bleed' : 'margin',
       onChange: (val) => {
-        zine = withFullBleed(zine, val === 'bleed');
+        zine = setPageBleed(zine, selected, val === 'bleed');
         buildSpread();
         buildPanel();
-        zine.pages.forEach((_, i) => markThumb(i + 1));
+        markThumb(selected);
         commit();
         panel.querySelector<HTMLElement>(`.seg-opt[data-v="${val}"]`)?.focus();
       },
     });
     wrap.appendChild(seg);
+    const all = h(
+      'button',
+      {
+        class: 'link-btn',
+        type: 'button',
+        'data-testid': 'bleed-all',
+        onClick: () => {
+          zine = withFullBleed(zine, on);
+          buildSpread();
+          buildPanel();
+          zine.pages.forEach((_, i) => markThumb(i + 1));
+          commit();
+        },
+      },
+      on ? 'Use full page on every page' : 'Use margins on every page',
+    );
+    wrap.appendChild(h('div', { class: 'row' }, all));
     if (on) {
       wrap.appendChild(
         h('p', {
           class: 'note',
-          text: 'Photos cover the whole page, edge to edge, on every photo page and the cover. For a clean print, use borderless printing or a print shop: most home printers leave a thin white edge.',
+          text: 'The photo covers this whole page, edge to edge. For a clean print, use borderless printing or a print shop: most home printers leave a thin white edge.',
         }),
       );
       const { widthMm: W, heightMm: H } = size();
@@ -1186,6 +1269,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           ],
           value: titleStyleOf(zine),
           onChange: (val) => {
+            style.setValue(val);
             if (val === 'outline') delete zine.titleStyle;
             else zine.titleStyle = val as TitleStyle;
             redraw(selected);
@@ -1338,7 +1422,11 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const sync = () => {
       const a = el.selectionStart ?? 0;
       const z = el.selectionEnd ?? a;
-      markBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(hasMark(el.value, page.textStyle?.marks?.[field], a, z, MARK_FLAGS[i]!))));
+      // Cover titles start bold, so a bold mark there means "not bold".
+      markBtns.forEach((b, i) => {
+        const marked = hasMark(el.value, page.textStyle?.marks?.[field], a, z, MARK_FLAGS[i]!);
+        b.setAttribute('aria-pressed', String(MARK_FLAGS[i] === 'bold' && field === 'title' ? !marked : marked));
+      });
     };
     el.addEventListener('select', sync);
     el.addEventListener('keyup', sync);
