@@ -48,35 +48,46 @@ void main() {
     await settle(tester, rounds: 20);
   }
 
-  testWidgets('a first install runs all 12 steps and ends on the card', (
+  testWidgets('a first install runs all 16 steps and ends on the card', (
     tester,
   ) async {
     await tester.runAsync(
       () async => env = await TestEnv.create(seeded: false),
     );
     await start(tester);
-    expect(find.text('1/12'), findsOneWidget);
+    expect(find.text('1/16'), findsOneWidget);
     expect(find.text('Soft Geometry'), findsOneWidget);
     expect(find.text('Field Notes'), findsNothing);
 
     await next(tester);
     expect(find.byType(PreviewScreen), findsOneWidget);
     await next(tester);
-    expect(find.text('3/12'), findsOneWidget);
+    expect(find.text('3/16'), findsOneWidget);
     // Tapping the highlighted button does what Next does.
     await tester.tap(find.byTooltip('New'));
     await settle(tester, rounds: 20);
     expect(find.byType(NewZineScreen), findsOneWidget);
-    expect(find.text('4/12'), findsOneWidget);
+    expect(find.text('4/16'), findsOneWidget);
     await next(tester);
     await tester.tap(find.byKey(const Key('create')));
     await settle(tester, rounds: 20);
     expect(find.byType(EditorScreen), findsOneWidget);
-    expect(find.text('6/12'), findsOneWidget);
+    expect(find.text('6/16'), findsOneWidget);
     for (var i = 0; i < 3; i++) {
       await next(tester);
     }
-    expect(find.text('9/12'), findsOneWidget);
+    expect(find.text('9/16'), findsOneWidget);
+    // Page type, margins and added boxes: each has its control on screen.
+    Finder target(String id) => find.byWidgetPredicate((w) => w is TourTarget && w.id == id);
+    expect(target('page-kind'), findsOneWidget);
+    await next(tester);
+    expect(find.text('10/16'), findsOneWidget);
+    expect(target('full-bleed'), findsOneWidget);
+    await next(tester);
+    expect(find.text('11/16'), findsOneWidget);
+    expect(target('add-box'), findsOneWidget);
+    await next(tester);
+    expect(find.text('12/16'), findsOneWidget);
     await next(tester);
     expect(find.byType(PreviewScreen), findsOneWidget);
     // How to fold: no 3D view on the test host, so the picture steps open.
@@ -85,13 +96,15 @@ void main() {
     expect(find.byKey(const Key('tour-card')), findsNothing);
     Tour.instance.navigator.currentState!.pop();
     await settle(tester, rounds: 20);
-    expect(find.text('11/12'), findsOneWidget);
+    expect(find.text('14/16'), findsOneWidget);
     await tester.tap(find.byKey(const Key('tour-back')));
     await settle(tester, rounds: 20);
-    expect(find.text('10/12'), findsOneWidget);
-    Tour.instance.goTo(11);
+    expect(find.text('13/16'), findsOneWidget);
+    Tour.instance.goTo(14);
     await settle(tester, rounds: 20);
     expect(find.byType(ExportScreen), findsOneWidget);
+    expect(target('file-type'), findsOneWidget);
+    await next(tester);
     await next(tester);
     expect(find.text('That’s a zine'), findsOneWidget);
 

@@ -27,14 +27,13 @@ import '../../tour/tour.dart';
 String fmtSize(int bytes) => bytes > 1e6 ? '${(bytes / 1e6).toStringAsFixed(1)} MB' : '${math.max(1, (bytes / 1e3).round())} KB';
 
 enum _Format {
-  pdf('PDF to print', 'Export PDF', 'Print-ready PDF'),
-  jpeg('JPEG', 'Export JPEG pictures', 'JPEG pictures (zip)'),
-  png('PNG', 'Export PNG pictures', 'PNG pictures (zip)');
+  pdf('PDF to print', 'Export PDF'),
+  jpeg('JPEG', 'Export JPEG'),
+  png('PNG', 'Export PNG');
 
-  const _Format(this.option, this.action, this.result);
+  const _Format(this.option, this.action);
   final String option;
   final String action;
-  final String result;
 }
 
 class _Result {
@@ -124,11 +123,12 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
 
       final format = test ? _Format.pdf : _format;
       final builder = ref.read(appServicesProvider).pdfBuilder();
-      final bytes = format == _Format.pdf
-          ? (await builder.build(zine, test: test, isCancelled: () => _cancelled, onProgress: progress)).bytes
+      final images = format == _Format.pdf
+          ? null
           : await builder.buildImages(zine, format == _Format.jpeg ? ImageFormat.jpeg : ImageFormat.png,
               isCancelled: () => _cancelled, onProgress: progress);
-      final name = format == _Format.pdf ? zinePdfFilename(zine, test: test) : imagesFilename(zine.name, format.name);
+      final bytes = images?.bytes ?? (await builder.build(zine, test: test, isCancelled: () => _cancelled, onProgress: progress)).bytes;
+      final name = images == null ? zinePdfFilename(zine, test: test) : imagesFilename(zine.name, zine.paper, format.name, zipped: images.zipped);
       if (!test && !pro) await proService.countExport();
       if (!mounted) return;
       setState(() {
@@ -161,7 +161,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       r.message = res.message;
     });
     if (res.ok) {
-      toast(context, r.test ? 'Test sheet saved' : (r.format == _Format.pdf ? 'PDF saved' : 'Pictures saved'));
+      toast(context, r.test ? 'Test sheet saved' : (r.format == _Format.pdf ? 'PDF saved' : (r.name.endsWith('.zip') ? 'Pictures saved' : 'Picture saved')));
     } else if (res.message != null && res.outcome.name == 'failed') {
       toast(context, res.message!, error: true);
     }
@@ -263,7 +263,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                     _QuotaBox(key: ValueKey('quota-$_exportsDone')),
                     const SizedBox(height: 10),
                   ],
-                  Segmented<_Format>(
+                  TourTarget(id: 'file-type', child: Segmented<_Format>(
                     key: const Key('export-format'),
                     label: 'File type',
                     options: [for (final f in _Format.values) SegOption(f, f.option)],
@@ -271,12 +271,14 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                     onChanged: (v) {
                       if (!_running) setState(() => _format = v);
                     },
-                  ),
+                  )),
                   const SizedBox(height: 8),
                   Text(
                     _format == _Format.pdf
                         ? 'Print-ready sheets, folded and cut as shown above.'
-                        : 'One ${_format.option} picture per page, in reading order and upright, saved together in a zip. Good for sharing on screen; print from the PDF.',
+                        : plan.sides.length == 1
+                            ? 'The same printable sheet as the PDF, saved as one ${_format.option} picture.'
+                            : 'The same sheets as the PDF, one ${_format.option} picture per side, saved together in a zip.',
                     style: zmNote,
                   ),
                   const SizedBox(height: 10),
@@ -326,11 +328,11 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${r.test ? 'Fold test sheet' : r.format.result} · ${fmtSize(r.bytes.length)}', style: zmItemTitle),
+              Text('${r.test ? 'Fold test sheet' : r.format == _Format.pdf ? 'Print-ready PDF' : '${r.format.option} ${r.name.endsWith('.zip') ? 'sheets (zip)' : 'sheet'}'} · ${fmtSize(r.bytes.length)}', style: zmItemTitle),
               Text(r.saved ? r.name : (r.message ?? 'Not saved yet.'), style: zmItemSub),
             ]),
           ),
-          ZmButton(label: r.saved ? 'Save again' : (r.format == _Format.pdf ? 'Save PDF' : 'Save zip'), icon: 'download', kind: ZmButtonKind.secondary, small: true, onPressed: _save),
+          ZmButton(label: r.saved ? 'Save again' : (r.format == _Format.pdf ? 'Save PDF' : (r.name.endsWith('.zip') ? 'Save zip' : 'Save picture')), icon: 'download', kind: ZmButtonKind.secondary, small: true, onPressed: _save),
         ]),
       );
 

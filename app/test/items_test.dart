@@ -5,6 +5,16 @@ import 'package:zinemaker/domain/core/layout.dart';
 import 'package:zinemaker/domain/core/model.dart';
 
 void main() {
+  test('a dragged box snaps to the centre only when close, one axis at a time', () {
+    const box = (x: 0.152, y: 0.1, w: 0.7, h: 0.2);
+    final near = snapToCentre(box, 0.02, 0.02);
+    expect([near.vertical, near.horizontal], [true, false]);
+    expect(near.frac.x, closeTo(0.15, 1e-9));
+    expect(near.frac.y, 0.1);
+    final far = snapToCentre((x: 0.2, y: 0.1, w: 0.7, h: 0.2), 0.02, 0.02);
+    expect([far.vertical, far.horizontal], [false, false]);
+  });
+
   const photo = Photo(imageId: 'i1', mode: PhotoMode.fill, zoom: 1, quarter: 0, fine: 0, panX: 0, panY: 0);
   const item = PageItem(id: 'a', kind: ItemKind.photo, x: 0.1, y: 0.2, w: 0.5, h: 0.3, rotation: 90, photo: photo);
 

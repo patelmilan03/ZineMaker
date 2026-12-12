@@ -8,6 +8,8 @@ import 'package:zinemaker/ui/new_zine/widgets/new_zine_screen.dart' show sizeNot
 
 import 'package:zinemaker/ui/core/zm_widgets.dart' show promptDialog;
 
+import 'package:zinemaker/ui/core/page_canvas.dart';
+
 import 'support/test_app.dart';
 
 Zine _zine(String name, {ZineFormat format = ZineFormat.mini, int at = 1000}) => createZine(
@@ -323,6 +325,22 @@ void main() {
     var item = (await stored()).pages.first.items.single;
     expect([item.color.name, item.unbound], ['red', true]);
 
+    // Dragging the box near the page's centre line snaps it there, with a guide.
+    final canvas = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is PagePainter).first;
+    final page1 = tester.getRect(canvas);
+    final from = page1.topLeft + Offset((item.x + item.w / 2) * page1.width, (item.y + item.h / 2) * page1.height);
+    final drag = await tester.startGesture(from);
+    // The first move only wins the gesture (the drag starts from there).
+    await drag.moveBy(const Offset(0, 24));
+    await drag.moveBy(const Offset(4, 3));
+    await tester.pump();
+    expect(find.byKey(const Key('snap-guides')), findsOneWidget);
+    await drag.up();
+    await settle(tester);
+    expect(find.byKey(const Key('snap-guides')), findsNothing);
+    final dropped = (await stored()).pages.first.items.single;
+    expect(dropped.x + dropped.w / 2, closeTo(0.5, 1e-9));
+
     // To the last spread, then turn the back cover into a photo page.
     for (var i = 0; i < 4; i++) {
       await tester.tap(find.byKey(const Key('next-spread')));
@@ -351,7 +369,8 @@ void main() {
     await tester.tap(find.byKey(const Key('export-pdf')));
     await settle(tester, rounds: 200);
     final (name, bytes) = env.saver.saved.single;
-    expect(name, 'parity-jpeg.zip');
-    expect(String.fromCharCodes(bytes.take(2)), 'PK');
+    // A mini-zine's JPEG is the one printable sheet, not a zip of pages.
+    expect(name, 'parity-a4.jpg');
+    expect(bytes.take(2), [0xFF, 0xD8]);
   });
 }

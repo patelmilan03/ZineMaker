@@ -1,4 +1,4 @@
-// The first-run tour (D19): a spotlight over the real screens, 12 steps from
+// The first-run tour (D19): a spotlight over the real screens, 16 steps from
 // the library to the exported PDF. Tapping the highlighted spot or "Next" does
 // the same thing. The Android twin is app/lib/ui/tour/tour.dart: keep the
 // steps the same. Targets are elements marked data-tour="<id>".
@@ -27,14 +27,19 @@ export const TOUR_STEPS: readonly Step[] = [
   { screen: 'editor', target: 'photo', title: 'The cover photo', text: 'Replace the photo here. This is optional.' },
   { screen: 'editor', target: 'cover-title', title: 'The cover title', text: 'Type here to change the words on the cover.' },
   { screen: 'editor', target: 'strip', title: 'Other pages', text: 'Pick a page in this strip to add photos and words to it.', page: 5 },
-  { screen: 'editor', target: 'editor-preview', title: 'Preview it', text: 'Press the book to flip through your zine.', page: 5 },
+  { screen: 'editor', target: 'page-kind', title: 'Photo or text', text: 'Any inside page can hold a photo or words. The back cover can take a photo too.', page: 5 },
+  { screen: 'editor', target: 'full-bleed', title: 'Margins or full page', text: 'Choose for each page, or use one choice on every page.', page: 4 },
+  { screen: 'editor', target: 'add-box', title: 'Add your own boxes', text: 'Put extra text or photo boxes on any page, and give text its own font and colour. While you drag a box, guide lines show the page centre.', page: 4 },
+  { screen: 'editor', target: 'editor-preview', title: 'Preview it', text: 'Press the book to flip through your zine.', page: 4 },
   { screen: 'preview', target: 'fold', title: 'How to fold', text: 'Press How to fold to watch it. Close it to come back to the tour.' },
   { screen: 'preview', target: 'to-export', title: 'Export', text: 'Happy with it? Press Export PDF.' },
-  { screen: 'export', target: 'export-pdf', title: 'Make the PDF', text: 'Press Export PDF to save it. The tour’s PDF doesn’t use a free export. Next finishes without one.' },
+  { screen: 'export', target: 'file-type', title: 'Pick a file type', text: 'PDF is best for printing. JPEG or PNG saves the same printable sheet as a picture.' },
+  { screen: 'export', target: 'export-pdf', title: 'Save it', text: 'Press Export to save it. The tour’s export doesn’t use a free one. Next finishes without one.' },
 ];
 
-const CREATE_STEP = 4;
-const FOLD_STEP = 9;
+const stepOf = (target: string): number => TOUR_STEPS.findIndex((s) => s.target === target);
+const CREATE_STEP = stepOf('create');
+const FOLD_STEP = stepOf('fold');
 /** What covers the screen: sheets, dialogs and the fold tutorial. */
 const COVERS = '.backdrop, .fold3d';
 
@@ -127,7 +132,13 @@ async function showFold(): Promise<void> {
 export function tourWentTo(name: ScreenName, fromPop: boolean): void {
   if (!tourActive() || moving) return;
   if (fromPop) return void goTo(Math.max(0, step - 1), true); // browser Back
-  const expected: Record<number, ScreenName> = { 0: 'preview', 2: 'new', [CREATE_STEP]: 'editor', 8: 'preview', 10: 'export' };
+  const expected: Record<number, ScreenName> = {
+    [stepOf('library')]: 'preview',
+    [stepOf('new')]: 'new',
+    [CREATE_STEP]: 'editor',
+    [stepOf('editor-preview')]: 'preview',
+    [stepOf('to-export')]: 'export',
+  };
   if (expected[step] === name) {
     step += 1;
     draw();

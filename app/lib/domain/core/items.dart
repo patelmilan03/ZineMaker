@@ -195,6 +195,19 @@ Frac moveFrac(Frac f, double dx, double dy, {bool inside = false}) => (
       h: f.h,
     );
 
+/// Snap a dragged box to the page centre when its own centre is within the
+/// tolerance (fractions of the page). `vertical` / `horizontal` say which guide
+/// line to show.
+({Frac frac, bool vertical, bool horizontal}) snapToCentre(Frac f, double tolX, double tolY) {
+  final vertical = (f.x + f.w / 2 - 0.5).abs() <= tolX;
+  final horizontal = (f.y + f.h / 2 - 0.5).abs() <= tolY;
+  return (
+    frac: (x: vertical ? (1 - f.w) / 2 : f.x, y: horizontal ? (1 - f.h) / 2 : f.y, w: f.w, h: f.h),
+    vertical: vertical,
+    horizontal: horizontal,
+  );
+}
+
 /// Resize from the bottom-right corner; [inside] stops at the page edge.
 Frac resizeFrac(Frac f, double dw, double dh, {bool inside = false}) {
   final maxW = inside ? math.max(itemMin, 1 - f.x) : 1.0;

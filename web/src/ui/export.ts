@@ -25,7 +25,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     return { destroy() {} };
   }
   let zine: Zine = found;
-  let lastResult: { blob: Blob; name: string; test: boolean; kind: 'pdf' | 'jpeg' | 'png' } | null = null;
+  let lastResult: { blob: Blob; name: string; test: boolean; kind: 'pdf' | 'jpeg' | 'png'; zipped?: boolean } | null = null;
   let fmt: 'pdf' | 'jpeg' | 'png' = 'pdf';
   let cancelled = false;
   let running = false;
@@ -76,8 +76,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     label: 'File type',
     options: [
       { value: 'pdf', label: 'PDF to print' },
-      { value: 'jpeg', label: 'JPEG pictures' },
-      { value: 'png', label: 'PNG pictures' },
+      { value: 'jpeg', label: 'JPEG picture' },
+      { value: 'png', label: 'PNG picture' },
     ],
     value: 'pdf',
     onChange: (val) => {
@@ -89,13 +89,15 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   });
   const fmtNote = h('p', { class: 'note', 'data-testid': 'format-note' });
   function syncFormat(): void {
-    exportLabel.textContent = fmt === 'pdf' ? 'Export PDF' : fmt === 'jpeg' ? 'Export JPEG pictures' : 'Export PNG pictures';
+    exportLabel.textContent = fmt === 'pdf' ? 'Export PDF' : fmt === 'jpeg' ? 'Export JPEG' : 'Export PNG';
     testBtn.hidden = fmt !== 'pdf';
     testNote.hidden = fmt !== 'pdf';
     fmtNote.textContent =
       fmt === 'pdf'
         ? 'Print-ready sheets, folded and cut as shown above.'
-        : `One ${fmt === 'jpeg' ? 'JPEG' : 'PNG'} picture per page, in reading order and upright, saved together in a zip. Good for sharing on screen; print from the PDF.`;
+        : impose(zine.format, zine.pageCount, zine.paper).sides.length === 1
+          ? `The same printable sheet as the PDF, saved as one ${fmt.toUpperCase()} picture.`
+          : `The same sheets as the PDF, one ${fmt.toUpperCase()} picture per side, saved together in a zip.`;
   }
 
   const testBtn = h('button', { class: 'btn secondary wide', type: 'button' }, icon('fold', 18), h('span', { text: 'Print test sheet' }));
@@ -115,6 +117,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   }
   testBtn.addEventListener('click', () => run(true));
   exportBtn.dataset.tour = 'export-pdf';
+  fmtSeg.dataset.tour = 'file-type';
   const result = h('div', { class: 'result', hidden: true, 'aria-live': 'polite' });
 
   // progress overlay
@@ -293,12 +296,14 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         },
       };
       const kind = test ? 'pdf' : fmt;
-      const out = kind === 'pdf' ? await pdf.buildPdf(zine, { test, ...hooks }) : await pdf.buildImages(zine, kind, hooks);
+      const images = kind === 'pdf' ? null : await pdf.buildImages(zine, kind, hooks);
+      const out = images ?? (await pdf.buildPdf(zine, { test, ...hooks }));
       if (!test && !app.state.pro && !free) {
         await countExport();
         void syncQuota();
       }
-      lastResult = { blob: out.blob, name: kind === 'pdf' ? pdfFilename(zine, test) : imagesFilename(zine, kind), test, kind };
+      const name = kind === 'pdf' ? pdfFilename(zine, test) : imagesFilename(zine, kind, images!.zipped);
+      lastResult = { blob: out.blob, name, test, kind, zipped: images?.zipped };
       overlay.hidden = true;
       running = false;
       save(pdf.saveFile);
@@ -320,7 +325,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     if (!lastResult || !saveFile) return;
     saveFile(lastResult.blob, lastResult.name);
     renderResult();
-    toast(lastResult.test ? 'Test sheet saved' : lastResult.kind === 'pdf' ? 'PDF saved' : 'Pictures saved');
+    toast(lastResult.test ? 'Test sheet saved' : lastResult.kind === 'pdf' ? 'PDF saved' : lastResult.zipped ? 'Pictures saved' : 'Picture saved');
   }
 
   function renderResult(): void {
@@ -330,7 +335,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       return;
     }
     result.hidden = false;
-    const what = lastResult.test ? 'Fold test sheet' : lastResult.kind === 'pdf' ? 'Print-ready PDF' : lastResult.kind === 'jpeg' ? 'JPEG pictures (zip)' : 'PNG pictures (zip)';
+    const pictures = `${lastResult.kind.toUpperCase()} ${lastResult.zipped ? 'sheets (zip)' : 'sheet'}`;
+    const what = lastResult.test ? 'Fold test sheet' : lastResult.kind === 'pdf' ? 'Print-ready PDF' : pictures;
     const again = h('button', { class: 'btn secondary sm', type: 'button' }, icon('download', 16), h('span', { text: 'Save again' }));
     again.addEventListener('click', () => save());
     result.append(

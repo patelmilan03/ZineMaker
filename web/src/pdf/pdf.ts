@@ -185,13 +185,17 @@ export type ImageFormat = 'jpeg' | 'png';
 
 export interface BuiltImages {
   blob: Blob;
-  pages: number;
+  /** Sheet sides drawn; more than one are bundled in a zip. */
+  sides: number;
+  zipped: boolean;
 }
 
+/** iOS Safari refuses canvases over this many pixels; only A3 gets near it. */
+const MAX_CANVAS_PIXELS = 16_700_000;
+
 /**
- * One picture per zine page, in reading order (page 1 is the cover), upright
- * and at print resolution, bundled in a zip. For sharing on screen rather than
- * printing; the print sheets stay a PDF.
+ * The printed sheets as pictures: the same imposed layout as the PDF, cut line
+ * included, one picture per sheet side. A mini-zine is a single picture.
  */
 export async function buildImages(
   zine: Zine,
@@ -200,34 +204,64 @@ export async function buildImages(
 ): Promise<BuiltImages> {
   onProgress?.(0, 'Preparing…');
   await ensureFonts();
-  const k = PRINT.dpi / 25.4;
-  const { widthMm } = zinePageSize(zine);
+  const plan = impose(zine.format, zine.pageCount, zine.paper);
+  const k = Math.min(PRINT.dpi / 25.4, Math.sqrt(MAX_CANVAS_PIXELS / (plan.sheetWidthMm * plan.sheetHeightMm)));
   const ext = format === 'jpeg' ? 'jpg' : 'png';
-  const digits = String(zine.pageCount).length;
+  const type = format === 'jpeg' ? 'image/jpeg' : 'image/png';
   const entries: Array<{ name: string; bytes: Uint8Array }> = [];
-  for (let p = 1; p <= zine.pageCount; p++) {
-    if (isCancelled?.()) throw new ExportCancelled();
-    onProgress?.((p - 1) / zine.pageCount, `Rendering page ${p} of ${zine.pageCount}`);
-    await tick();
-    const sources = await printSourcesFor(zine, p, k);
-    const { canvas } = renderPageToCanvas(zine, p, widthMm * k, { target: 'print', getImage: (id) => sources.get(id) ?? null });
-    const bytes = await canvasToBytes(canvas, format === 'jpeg' ? 'image/jpeg' : 'image/png', PRINT.jpegQuality);
-    entries.push({ name: `page-${String(p).padStart(digits, '0')}.${ext}`, bytes });
-    canvas.width = 0;
-    canvas.height = 0;
-    for (const src of sources.values()) {
-      try {
-        (src.img as ImageBitmap | undefined)?.close?.();
-      } catch {
-        // ignore
+  let done = 0;
+  for (const side of plan.sides) {
+    const sheet = document.createElement('canvas');
+    sheet.width = Math.floor(plan.sheetWidthMm * k);
+    sheet.height = Math.floor(plan.sheetHeightMm * k);
+    const ctx = sheet.getContext('2d');
+    if (!ctx) throw new Error('Couldn’t draw the sheet (it may be too large for this device).');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, sheet.width, sheet.height);
+    for (const cell of side.cells) {
+      if (isCancelled?.()) throw new ExportCancelled();
+      onProgress?.(done / zine.pageCount, `Rendering page ${cell.page}`);
+      await tick();
+      const sources = await printSourcesFor(zine, cell.page, k);
+      const { canvas } = renderPageToCanvas(zine, cell.page, cell.widthMm * k, {
+        target: 'print',
+        getImage: (id) => sources.get(id) ?? null,
+        rotate180: cell.rotation === 180,
+      });
+      ctx.drawImage(canvas, cell.xMm * k, cell.yMm * k, cell.widthMm * k, cell.heightMm * k);
+      canvas.width = 0;
+      canvas.height = 0;
+      for (const src of sources.values()) {
+        try {
+          (src.img as ImageBitmap | undefined)?.close?.();
+        } catch {
+          // ignore
+        }
       }
+      done++;
     }
+    const pxPerPt = k / PT_PER_MM;
+    for (const m of side.marks) {
+      if (m.kind !== 'cut') continue;
+      const g = Math.round(PRINT.cutLine.gray * 255);
+      ctx.strokeStyle = `rgb(${g}, ${g}, ${g})`;
+      ctx.lineWidth = PRINT.cutLine.width * pxPerPt;
+      ctx.setLineDash(PRINT.cutLine.dash.map((d) => d * pxPerPt));
+      ctx.beginPath();
+      ctx.moveTo(m.x1Mm * k, m.y1Mm * k);
+      ctx.lineTo(m.x2Mm * k, m.y2Mm * k);
+      ctx.stroke();
+    }
+    entries.push({ name: `sheet-${side.sheetIndex + 1}-${side.side}.${ext}`, bytes: await canvasToBytes(sheet, type, PRINT.jpegQuality) });
+    sheet.width = 0;
+    sheet.height = 0;
   }
-  onProgress?.(0.98, 'Bundling pages…');
+  onProgress?.(0.98, 'Saving…');
   await tick();
-  const zip = zipStore(entries);
+  const zipped = entries.length > 1;
+  const blob = zipped ? new Blob([zipStore(entries) as BlobPart], { type: 'application/zip' }) : new Blob([entries[0]!.bytes as BlobPart], { type });
   onProgress?.(1, 'Done');
-  return { blob: new Blob([zip as BlobPart], { type: 'application/zip' }), pages: entries.length };
+  return { blob, sides: entries.length, zipped };
 }
 
 /** Save a file with a normal download link (the demo's Claude-only path is gone, HANDOFF §3). */

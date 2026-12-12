@@ -1,4 +1,4 @@
-// The first-run tour (D19): a spotlight over the real screens, 12 steps from
+// The first-run tour (D19): a spotlight over the real screens, 16 steps from
 // the library to the exported PDF. Tapping the highlighted spot or "Next" does
 // the same thing. It starts by itself on a first install and from the menu.
 // The web app's twin is web/src/ui/tour.ts: keep the steps the same.
@@ -98,10 +98,31 @@ const tourSteps = [
   ),
   TourStep(
     TourScreen.editor,
+    'page-kind',
+    'Photo or text',
+    'Any inside page can hold a photo or words. The back cover can take a photo too.',
+    page: 5,
+  ),
+  TourStep(
+    TourScreen.editor,
+    'full-bleed',
+    'Margins or full page',
+    'Choose for each page, or use one choice on every page.',
+    page: 4,
+  ),
+  TourStep(
+    TourScreen.editor,
+    'add-box',
+    'Add your own boxes',
+    'Put extra text or photo boxes on any page, and give text its own font and colour. While you drag a box, guide lines show the page centre.',
+    page: 4,
+  ),
+  TourStep(
+    TourScreen.editor,
     'editor-preview',
     'Preview it',
     'Tap the book to flip through your zine.',
-    page: 5,
+    page: 4,
   ),
   TourStep(
     TourScreen.preview,
@@ -117,13 +138,20 @@ const tourSteps = [
   ),
   TourStep(
     TourScreen.export,
+    'file-type',
+    'Pick a file type',
+    'PDF is best for printing. JPEG or PNG saves the same printable sheet as a picture.',
+  ),
+  TourStep(
+    TourScreen.export,
     'export-pdf',
-    'Make the PDF',
-    'Tap Export PDF to save it. The tour’s PDF doesn’t use a free export. Next finishes without one.',
+    'Save it',
+    'Tap Export to save it. The tour’s export doesn’t use a free one. Next finishes without one.',
   ),
 ];
 
-const _createStep = 4, _foldStep = 9;
+int _stepOf(String target) => tourSteps.indexWhere((s) => s.target == target);
+final _createStep = _stepOf('create'), _foldStep = _stepOf('fold');
 
 /// The tour's state. One per app; the screens report to it through
 /// [observer] and a few direct calls.
@@ -321,14 +349,15 @@ class Tour extends ChangeNotifier {
       _inFold = true;
       return _later(notifyListeners);
     }
-    final expected = switch (i) {
-      0 => name == '/preview',
-      2 => name == '/new',
-      _createStep => name == '/editor',
-      8 => name == '/preview',
-      10 => name == '/export',
-      _ => false,
-    };
+    // The steps whose highlighted button opens the next screen.
+    final expected = name ==
+        switch (tourSteps[i].target) {
+          'library' || 'editor-preview' => '/preview',
+          'new' => '/new',
+          'create' => '/editor',
+          'to-export' => '/export',
+          _ => '',
+        };
     if (expected) {
       step = i + 1;
       _screen = tourSteps[i + 1].screen;
