@@ -30,7 +30,7 @@ import {
   type PageRole,
   type ResolvedPhoto,
 } from '../core/layout.ts';
-import { contentBox, itemBox, type PageItem } from '../core/items.ts';
+import { contentBox, itemBox, itemColorHex, type PageItem } from '../core/items.ts';
 import { fitRichText, layoutRichAt, lineRuns, type RichTextLayout } from '../core/textfit.ts';
 import { normalizeMarks, styledCharEm, fontOf, type Mark, type TextField } from '../core/richtext.ts';
 import { pageRole, zinePageSize, pageBackground, isFullBleed, titleStyleOf, type Page, type Photo, type Zine } from '../core/model.ts';
@@ -363,8 +363,9 @@ function itemTextLayout(item: PageItem, box: Box, pageW: number): PageTextLayout
   if (!text) return null;
   const range = fullTextRangePt(pageW, item.size);
   const align = item.align ?? 'center';
-  const t = fitRichText(text, box, range.min, range.max, TYPE.lineHeight, styledCharEm(DEFAULT_FONT, false, []));
-  return { ...t, box, bold: false, align, valign: 'middle', text, font: DEFAULT_FONT, marks: [], plain: align === 'left' || align === 'center' };
+  const font = item.font ?? DEFAULT_FONT;
+  const t = fitRichText(text, box, range.min, range.max, TYPE.lineHeight, styledCharEm(font, false, []));
+  return { ...t, box, bold: false, align, valign: 'middle', text, font, marks: [], plain: font === DEFAULT_FONT && (align === 'left' || align === 'center') };
 }
 
 function drawItem(ctx: CanvasRenderingContext2D, item: PageItem, W: number, H: number, k: number, opts: DrawOptions): void {
@@ -380,7 +381,7 @@ function drawItem(ctx: CanvasRenderingContext2D, item: PageItem, W: number, H: n
     else if (target !== 'print') drawEmptySlot(ctx, box, k, target);
   } else {
     const t = itemTextLayout(item, box, W);
-    if (t) drawTextLayout(ctx, t, k, INK_COLOR);
+    if (t) drawTextLayout(ctx, t, k, itemColorHex(item.color));
     else if (target === 'screen') drawHint(ctx, 'Your text…', box, k, 'center', 'middle');
   }
   ctx.restore();

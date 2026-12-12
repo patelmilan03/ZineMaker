@@ -200,9 +200,9 @@ export function fontCharEm(font: FontId, bold: boolean, codePoint: number): numb
 /** Measures a code point at a UTF-16 offset of the block's text (em). */
 export type CharEm = (codePoint: number, index: number) => number;
 
-/** Measure for a block: its font, its base weight (titles are bold) and its marks. */
+/** Measure for a block: its font, its base weight (titles are bold) and its marks. A bold mark flips the base weight, so it can lighten a title. */
 export function styledCharEm(font: FontId, baseBold: boolean, marks: readonly Mark[] | undefined): CharEm {
   const f = marks && marks.length > 0 ? null : baseBold;
   if (f !== null) return (cp) => fontCharEm(font, f, cp);
-  return (cp, i) => fontCharEm(font, baseBold || styleAt(marks, i).bold, cp);
+  return (cp, i) => fontCharEm(font, baseBold !== styleAt(marks, i).bold, cp);
 }

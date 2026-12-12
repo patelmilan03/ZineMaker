@@ -137,8 +137,9 @@ export function createZine(
 /** Role of a 1-based page number: 'cover' | 'photo' | 'text' | 'back'. */
 export function pageRole(zine: Pick<Zine, 'pageCount' | 'layout' | 'swappedSpreads'> & { pages?: readonly Page[] }, pageNumber: number): PageRole {
   if (pageNumber === 1) return 'cover';
-  if (pageNumber === zine.pageCount) return 'back';
   const own = zine.pages?.[pageNumber - 1]?.kind;
+  // The last page is the back cover unless it was made a photo page.
+  if (pageNumber === zine.pageCount) return own === 'photo' ? 'photo' : 'back';
   if (own) return own;
   const isLeft = pageNumber % 2 === 0;
   const photoLeft = zine.layout !== 'text-left';
@@ -151,7 +152,16 @@ export function pageRole(zine: Pick<Zine, 'pageCount' | 'layout' | 'swappedSprea
  * the page is thrown away, so switching back brings it all back.
  */
 export function setPageKind(zine: Zine, pageNumber: number, kind: PageKind): Zine {
-  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return zine;
+  if (pageNumber <= 1 || pageNumber > zine.pageCount) return zine;
+  if (pageNumber === zine.pageCount) {
+    // The back cover can only become a photo page; anything else puts it back.
+    const pages = zine.pages.slice();
+    const page: Page = { ...pages[pageNumber - 1]! };
+    if (kind === 'photo') page.kind = 'photo';
+    else delete page.kind;
+    pages[pageNumber - 1] = page;
+    return { ...zine, pages };
+  }
   const usual = pageRole({ ...zine, pages: undefined }, pageNumber);
   const pages = zine.pages.slice();
   const page: Page = { ...pages[pageNumber - 1]!, kind };
