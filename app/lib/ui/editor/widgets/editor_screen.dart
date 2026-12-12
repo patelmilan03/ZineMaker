@@ -551,7 +551,9 @@ class _Panel extends ConsumerWidget {
       ),
       margin: const EdgeInsets.only(top: 8),
       child: ListView(
-        key: ValueKey('panel-$p-${role.name}'),
+        // Keyed by spread, not page: swapping sides moves the selection to the
+        // partner page and the panel must keep its scroll position (#41).
+        key: ValueKey('panel-${role == PageRole.cover || role == PageRole.back ? p : p ~/ 2}-${role.name}'),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
         children: [
           Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 10, children: [
@@ -598,14 +600,8 @@ class _Panel extends ConsumerWidget {
           const SizedBox(height: 8),
           Row(children: [
             Expanded(child: Text('Same as zine follows the zine background (${zineBackgroundSummary(c.zine)}). Plain shows no pattern on this page.', style: zmNoteInk)),
-            ZmButton(
-              label: 'Zine background',
-              icon: 'paper',
-              kind: ZmButtonKind.secondary,
-              small: true,
-              onPressed: () => openBackgroundSheet(context, ref, c),
-            ),
           ]),
+          ZineBackgroundSection(controller: c),
           if (role == PageRole.photo || role == PageRole.text) ...[
             const SizedBox(height: 16),
             const Text('Layout', style: zmLabel),
@@ -614,6 +610,7 @@ class _Panel extends ConsumerWidget {
               for (final (feature, icon, label) in const [
                 ('layout.change', 'layout', 'Change layout'),
                 ('layout.swap', 'swap', 'Swap photo/text sides'),
+                ('layout.swap', 'swap', 'Swap just this spread'),
                 ('layout.custom', 'custom', 'Custom layout'),
               ])
                 ZmChip(
@@ -627,8 +624,9 @@ class _Panel extends ConsumerWidget {
                     if (!allowOrUpgrade(context, ref, feature)) return;
                     if (!sampleLayoutOrUpgrade(context, ref, c.zine)) return;
                     if (feature == 'layout.swap') {
-                      c.swapLayout();
-                      toast(context, 'Photo and text sides swapped');
+                      final spreadOnly = label == 'Swap just this spread';
+                      c.swapLayout(spreadOnly: spreadOnly);
+                      toast(context, spreadOnly ? 'This spread’s sides swapped' : 'Photo and text sides swapped');
                     } else {
                       toast(context, 'Coming soon');
                     }

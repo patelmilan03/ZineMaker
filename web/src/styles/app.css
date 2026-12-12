@@ -526,11 +526,9 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
 .bg-chip { padding-left: 10px; }
 .bg-row { justify-content: space-between; }
 .bg-note { flex: 1 1 160px; }
-.bg-sheet .sheet-body { gap: 18px; }
 .bg-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
-.bg-preview { border-radius: 4px; box-shadow: 0 6px 16px rgba(28, 25, 50, 0.22); background: #fbfaf6; }
-.bg-sheet .chip { background: var(--surface-2); color: var(--ink); border-color: transparent; }
-.bg-sheet .chip[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); box-shadow: none; }
+.bg-fine .chip { background: var(--surface-2); color: var(--ink); border-color: transparent; }
+.bg-fine .chip[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); box-shadow: none; }
 .fine { position: relative; display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: var(--surface-2); }
 .fine .chip { background: #fff; }
 .fine-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -549,7 +547,6 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
 }
 .sheet .note { color: var(--ink-2); margin: 0; }
 .bg-top { justify-items: stretch; }
-.bg-preview { justify-self: start; }
 
 /* ---------------------------------------------------------------- 3D fold tutorial */
 .fold3d { max-width: 940px; }
@@ -597,7 +594,7 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
 .tour-layer { position: fixed; inset: 0; z-index: 900; pointer-events: none; }
 .tour-layer[hidden] { display: none; }
 .tour-block { position: fixed; pointer-events: auto; background: rgba(35, 34, 43, 0.55); }
-.tour-ring { position: fixed; border: 2px solid #fff; border-radius: 12px; box-sizing: border-box; }
+.tour-ring { position: fixed; border: 3px solid #3d3791; box-shadow: 0 0 0 2px #fff; border-radius: 12px; box-sizing: border-box; }
 .tour-card {
   position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
   margin: 0 auto; max-width: 420px; pointer-events: auto;
@@ -616,4 +613,6 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
 .tour-soon { margin-left: 8px; font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 10px; background: #eeedf4; }
 
 .advanced { margin-top: 6px; }
+.bg-fine > * { margin-top: 12px; }
+.bg-fine > summary { margin-top: 0; }
 .advanced summary { cursor: pointer; font-weight: 800; font-size: 14px; padding: 6px 0; }

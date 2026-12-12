@@ -12,7 +12,7 @@ import '../../../data/repositories/zine_repository.dart';
 import '../../../domain/core/config.dart';
 import '../../../domain/core/layout.dart';
 import '../../../domain/core/model.dart';
-import '../../../domain/core/model.dart' as core show swapLayout, changeFormat;
+import '../../../domain/core/model.dart' as core show swapLayout, swapSpread, changeFormat;
 import '../../../domain/editing/history.dart';
 import '../../../domain/editing/text_rules.dart';
 import '../../../domain/core/rich_text.dart';
@@ -315,7 +315,13 @@ class EditorController extends ChangeNotifier {
   void resetPageBackgrounds() =>
       _commit(zine.copyWith(pages: [for (final p in zine.pages) p.copyWith(background: PageBackground.inherit)]));
 
-  void swapLayout() => _commit(core.swapLayout(zine));
+  /// Swap sides (all spreads, or just the selected one). The selection follows
+  /// the content to its new page, so only the preview changes (#41).
+  void swapLayout({bool spreadOnly = false}) {
+    final next = spreadOnly ? core.swapSpread(zine, _selected) : core.swapLayout(zine);
+    _selected = partnerPage(zine, _selected);
+    _commit(next);
+  }
 
   /// Photos edge to edge with no margins (cover and photo pages).
   void setFullBleed(bool on) {
