@@ -3,7 +3,7 @@
 // printable-characters rule for text (D13f).
 import { h, icon, fab, toast, segmented, slider, promptDialog, closestOf, reducedMotion, type Slider } from './dom.ts';
 import { renderPageToCanvas, pageTextLayout, type DrawInfo, type PageTextLayout } from '../render/render.ts';
-import { pageBoxes, fitInnerBox, resolvePhoto, pixelsFor, dpiStatus, fullTextRangePt, type Box } from '../core/layout.ts';
+import { pageBoxes, fitInnerBox, resolvePhoto, panLimitFractions, pixelsFor, dpiStatus, fullTextRangePt, type Box } from '../core/layout.ts';
 import {
   pageRole,
   zinePageSize,
@@ -66,7 +66,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   let spreadIdx = spreads.findIndex((s) => s.includes(selected));
   let views: View[] = [];
   const thumbs = new Map<number, HTMLCanvasElement>();
-  let refs: { zoom?: Slider; dpi?: HTMLParagraphElement } = {};
+  let refs: { zoom?: Slider; dpi?: HTMLParagraphElement; pos?: () => void } = {};
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let thumbTimer: ReturnType<typeof setTimeout> | undefined;
   let dirty = false;
@@ -102,7 +102,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       undoBtn,
       redoBtn,
       previewBtn,
-      h('button', { class: 'btn light sm', type: 'button', onClick: () => leave('export') }, icon('share', 18), h('span', { class: 'hide-xs', text: 'Export' })),
+      h('button', { class: 'btn light sm', type: 'button', 'aria-label': 'Export', onClick: () => leave('export') }, icon('share', 18), h('span', { class: 'hide-xs', text: 'Export' })),
     ),
   );
 
@@ -382,6 +382,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           photo.zoom = clamp((g.z0 * dist()) / g.d0, PHOTO.zoomMin, PHOTO.zoomMax);
           clampPhoto(v.p, photo);
           refs.zoom?.setValue(photo.zoom);
+          refs.pos?.();
           if (v.p !== selected) select(v.p, false);
           redraw(v.p);
         }
@@ -399,6 +400,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         photo.panY = g.panY + (dy * mmPerPx) / box.h;
         clampPhoto(v.p, photo);
         if (v.p !== selected) select(v.p, false);
+        refs.pos?.();
         redraw(v.p);
       }
     });
@@ -427,6 +429,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         clampPhoto(v.p, photo);
         if (v.p !== selected) select(v.p, false);
         refs.zoom?.setValue(photo.zoom);
+        refs.pos?.();
         redraw(v.p);
         clearTimeout(v.wheelT);
         v.wheelT = setTimeout(() => commit(), 250);
@@ -455,6 +458,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       e.preventDefault();
       clampPhoto(v.p, photo);
       refs.zoom?.setValue(photo.zoom);
+      refs.pos?.();
       redraw(v.p);
       commit(`nudge:${v.p}`);
     });
@@ -620,8 +624,11 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     } as const;
     panel.appendChild(h('div', { class: 'panel-head' }, h('h2', { text: titles[role][0] }), h('span', { class: 'panel-sub', text: titles[role][1] })));
     if (role === 'cover') {
+      // The Add/Replace photo row goes first, above the title settings; the rest of the photo controls stay below.
+      const photoGroup = photoControls(page);
+      panel.appendChild(h('div', { class: 'group' }, photoGroup.firstElementChild!));
       panel.appendChild(titleControls(page));
-      panel.appendChild(photoControls(page));
+      panel.appendChild(photoGroup);
       panel.appendChild(bleedControls(true));
     } else if (role === 'photo') {
       panel.appendChild(photoControls(page));
@@ -677,6 +684,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         if (!page.photo) return;
         page.photo.zoom = x;
         clampPhoto(selected, page.photo);
+        refs.pos?.();
         redraw(selected);
       },
       onChange: () => commit(),
@@ -695,6 +703,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         if (!page.photo) return;
         page.photo.fine = x;
         clampPhoto(selected, page.photo);
+        refs.pos?.();
         redraw(selected);
       },
       onChange: () => commit(),
@@ -703,6 +712,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       if (!page.photo) return;
       page.photo.quarter = (page.photo.quarter + dir + 4) % 4;
       clampPhoto(selected, page.photo);
+      refs.pos?.();
       redraw(selected);
       commit();
     };
@@ -712,6 +722,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       Object.assign(page.photo, { zoom: 1, quarter: 0, fine: 0, panX: 0, panY: 0 });
       zoom.setValue(1);
       fine.setValue(0);
+      refs.pos?.();
       redraw(selected);
       commit();
     });
@@ -723,9 +734,53 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       fab('rotR', 'Rotate right 90°', () => quarter(1), 'icon-btn ink'),
       reset,
     );
+    // Advanced: exact position on a 0 to 100 scale (50 is centred). Only for people who want it.
+    const limits = () => {
+      const src = page.photo ? peekPreview(page.photo.imageId) : null;
+      return src && page.photo ? panLimitFractions(slotFor(selected), page.photo, src.w, src.h) : null;
+    };
+    const scaleOf = (pan: number, lim: number) => (lim > 1e-6 ? Math.round(clamp(50 + (pan / lim) * 50, 0, 100)) : 50);
+    const posSlider = (id: string, label: string, axis: 'x' | 'y') =>
+      slider({
+        id,
+        label,
+        min: 0,
+        max: 100,
+        step: 1,
+        value: 50,
+        format: (v) => String(v),
+        onInput: (v) => {
+          const L = limits();
+          if (!L || !page.photo) return;
+          const pan = ((v - 50) / 50) * (axis === 'x' ? L.x : L.y);
+          if (axis === 'x') page.photo.panX = pan;
+          else page.photo.panY = pan;
+          clampPhoto(selected, page.photo);
+          redraw(selected);
+        },
+        onChange: () => commit(),
+      });
+    const posX = posSlider('ctl-posx', 'Left to right', 'x');
+    const posY = posSlider('ctl-posy', 'Top to bottom', 'y');
+    refs.pos = () => {
+      const L = limits();
+      const cur = page.photo;
+      if (!L || !cur) return;
+      posX.setValue(scaleOf(cur.panX, L.x));
+      posY.setValue(scaleOf(cur.panY, L.y));
+    };
+    refs.pos();
+    const advanced = h(
+      'details',
+      { class: 'advanced' },
+      h('summary', { text: 'Exact position (advanced)' }),
+      h('p', { class: 'note', text: 'Move the photo on a scale of 0 to 100. 50 is centred; 0 and 100 are the edges of how far it can move at this zoom.' }),
+      posX,
+      posY,
+    );
     const dpi = h('p', { class: 'dpi-line' });
     refs.dpi = dpi;
-    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }), ...(isFullBleed(zine) ? [] : [mode, modeNote]), zoom, rotRow, fine);
+    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }), ...(isFullBleed(zine) ? [] : [mode, modeNote]), zoom, rotRow, fine, advanced);
     return h('div', { class: 'group' }, topRow, fs, dpi);
   }
 

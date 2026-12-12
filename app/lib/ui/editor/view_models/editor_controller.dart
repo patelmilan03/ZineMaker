@@ -235,6 +235,35 @@ class EditorController extends ChangeNotifier {
     return photo.copyWith(panX: r.panX, panY: r.panY);
   }
 
+  /// The photo's position on a 0 to 100 scale per axis (50 is centred), or
+  /// null when there is no photo to place. An axis with no room to move reads 50.
+  ({double x, double y})? photoPosition() {
+    final photo = page.photo;
+    final src = photo == null ? null : imageSize(photo.imageId);
+    if (photo == null || src == null) return null;
+    final size = zinePageSize(zine);
+    final slot = pageBoxes(pageRole(zine, _selected), size.widthMm, size.heightMm, fullBleed: zine.isFullBleed).photo;
+    if (slot == null) return null;
+    final lim = panLimitFractions(slot, photo, src.w, src.h);
+    double scale(double pan, double l) => l > 1e-6 ? (50 + (pan / l) * 50).clamp(0.0, 100.0) : 50.0;
+    return (x: scale(photo.panX, lim.x), y: scale(photo.panY, lim.y));
+  }
+
+  /// Moves the photo to [x] and/or [y] on the 0 to 100 scale (live, like the other sliders).
+  void setPhotoPosition({double? x, double? y}) {
+    final photo = page.photo;
+    final src = photo == null ? null : imageSize(photo.imageId);
+    if (photo == null || src == null) return;
+    final size = zinePageSize(zine);
+    final slot = pageBoxes(pageRole(zine, _selected), size.widthMm, size.heightMm, fullBleed: zine.isFullBleed).photo;
+    if (slot == null) return;
+    final lim = panLimitFractions(slot, photo, src.w, src.h);
+    livePhoto((p) => p.copyWith(
+          panX: x == null ? null : ((x - 50) / 50) * lim.x,
+          panY: y == null ? null : ((y - 50) / 50) * lim.y,
+        ));
+  }
+
   void _photoEdit(Photo Function(Photo) f, {bool live = false, int? pageNumber}) {
     final p = pageNumber ?? _selected;
     final pg = zine.pages[p - 1];

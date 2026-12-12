@@ -172,7 +172,7 @@ test('change format: a booklet becomes a mini-zine, and back in the editor with 
   await page.getByTestId('apply-format').click();
   await expect(page.locator('.home-meta')).toContainText('8 pages · Mini-zine · A4');
   // Editor: back to a booklet from the format line, then undo.
-  await page.getByRole('button', { name: 'Edit Soft Geometry copy' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved');
   await page.getByTestId('format-label').click();
   await page.locator('.sheet [data-format="booklet"]').click();

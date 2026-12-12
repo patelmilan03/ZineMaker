@@ -68,9 +68,11 @@ test('a first visit runs all 12 steps without using an export or the zine slot',
   await page.reload();
   await expect(page.locator('#home-title')).toBeVisible();
   await expect(page.getByTestId('tour-card')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(page.locator('.quota-box')).toHaveText('5 exports left this month');
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.goto('/');
+  await expect(page.locator('#home-title')).toBeVisible();
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(page).toHaveURL(/\/new$/);
   expect(errors).toEqual([]);

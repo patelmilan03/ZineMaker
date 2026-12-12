@@ -7,7 +7,7 @@ test.beforeEach(({ context }) => context.addInitScript(() => localStorage.setIte
 async function openEditor(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 30_000 });
-  await page.locator('.zine3d.is-center .z-edit').click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved');
 }
 
