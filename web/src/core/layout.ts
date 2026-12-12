@@ -224,6 +224,11 @@ export function resolvePhoto(slot: Box, photo: PhotoTransform, imgW: number, img
   };
 }
 
+/** Pixels a photo needs to fill a box of this size (mm) at a given print resolution. */
+export function pixelsFor(wMm: number, hMm: number, dpi: number): { w: number; h: number } {
+  return { w: Math.ceil((wMm / 25.4) * dpi), h: Math.ceil((hMm / 25.4) * dpi) };
+}
+
 /** 'ok' | 'warn' | 'low' for a photo's effective print resolution. */
 export function dpiStatus(dpi: number): DpiStatus {
   if (dpi >= PRINT.goodDpi * 0.98) return 'ok'; // tolerate rounding

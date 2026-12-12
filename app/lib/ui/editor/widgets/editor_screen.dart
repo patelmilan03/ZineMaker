@@ -745,6 +745,17 @@ class _BleedControls extends StatelessWidget {
           'Photos cover the whole page, edge to edge, on every photo page and the cover. For a clean print, use borderless printing or a print shop: most home printers leave a thin white edge.',
           style: zmNoteInk,
         ),
+        const SizedBox(height: 6),
+        Builder(builder: (_) {
+          final s = zinePageSize(c.zine);
+          final good = pixelsFor(s.widthMm, s.heightMm, printSettings.goodDpi);
+          final low = pixelsFor(s.widthMm, s.heightMm, printSettings.lowDpi);
+          return Text(
+            'Photo size for sharp prints: at least ${good.w} × ${good.h} pixels (${printSettings.goodDpi.round()} DPI on this page). Below ${low.w} × ${low.h} pixels they will look noticeably soft.',
+            key: const Key('bleed-resolution'),
+            style: zmNoteInk,
+          );
+        }),
         if (isCover) ...[
           const SizedBox(height: 10),
           const Text('Title over the photo', style: zmLabel),

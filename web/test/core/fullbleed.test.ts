@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { pageBoxes, pageMargin } from '../../src/core/layout.ts';
+import { pageBoxes, pageMargin, pixelsFor } from '../../src/core/layout.ts';
 import * as M from '../../src/core/model.ts';
 
 describe('full-bleed photos', () => {
+  it('pixels needed for an A5 page at 300 and 200 DPI', () => {
+    expect(pixelsFor(148.5, 210, 300)).toEqual({ w: 1754, h: 2481 });
+    expect(pixelsFor(25.4, 50.8, 200)).toEqual({ w: 200, h: 400 });
+  });
+
   it('photo and cover boxes cover the whole page, text pages keep their margins', () => {
     const W = 105;
     const H = 148;

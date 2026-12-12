@@ -314,6 +314,9 @@ enum DpiStatus {
   String toJson() => key;
 }
 
+/// Pixels a photo needs to fill a box of this size (mm) at a given print resolution.
+({int w, int h}) pixelsFor(double wMm, double hMm, double dpi) => (w: (wMm / 25.4 * dpi).ceil(), h: (hMm / 25.4 * dpi).ceil());
+
 /// ok | warn | low for a photo's effective print resolution.
 DpiStatus dpiStatus(double dpi) {
   if (dpi >= printSettings.goodDpi * 0.98) return DpiStatus.ok; // tolerate rounding

@@ -3,7 +3,7 @@
 // printable-characters rule for text (D13f).
 import { h, icon, fab, toast, segmented, slider, promptDialog, closestOf, reducedMotion, type Slider } from './dom.ts';
 import { renderPageToCanvas, pageTextLayout, type DrawInfo, type PageTextLayout } from '../render/render.ts';
-import { pageBoxes, fitInnerBox, resolvePhoto, dpiStatus, fullTextRangePt, type Box } from '../core/layout.ts';
+import { pageBoxes, fitInnerBox, resolvePhoto, pixelsFor, dpiStatus, fullTextRangePt, type Box } from '../core/layout.ts';
 import {
   pageRole,
   zinePageSize,
@@ -28,7 +28,7 @@ import {
 } from '../core/model.ts';
 import { openBackgroundSheet, patternOptions, canUsePattern } from './background.ts';
 import { importImageFile, peekPreview, preloadPreviews, onPreviewLoaded } from '../images/images.ts';
-import { TEXT_LIMITS, PHOTO, AUTOSAVE_MS, IMAGES, FONTS, FONT_IDS, DEFAULT_FONT, type TextSize, type BlockAlign, type FontId } from '../core/config.ts';
+import { TEXT_LIMITS, PRINT, PHOTO, AUTOSAVE_MS, IMAGES, FONTS, FONT_IDS, DEFAULT_FONT, type TextSize, type BlockAlign, type FontId } from '../core/config.ts';
 import { rebaseMarks, toggleMark, hasMark, withMarks, cleanTextStyle, fontOf, MARK_FLAGS, type MarkFlag } from '../core/richtext.ts';
 import { printableOnly } from '../core/charset.ts';
 import { storageMode } from '../app/storage.ts';
@@ -755,6 +755,16 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         h('p', {
           class: 'note',
           text: 'Photos cover the whole page, edge to edge, on every photo page and the cover. For a clean print, use borderless printing or a print shop: most home printers leave a thin white edge.',
+        }),
+      );
+      const { widthMm: W, heightMm: H } = size();
+      const good = pixelsFor(W, H, PRINT.goodDpi);
+      const low = pixelsFor(W, H, PRINT.lowDpi);
+      wrap.appendChild(
+        h('p', {
+          class: 'note',
+          'data-testid': 'bleed-resolution',
+          text: `Photo size for sharp prints: at least ${good.w} × ${good.h} pixels (${PRINT.goodDpi} DPI on this page). Below ${low.w} × ${low.h} pixels they will look noticeably soft.`,
         }),
       );
       if (isCover) {
