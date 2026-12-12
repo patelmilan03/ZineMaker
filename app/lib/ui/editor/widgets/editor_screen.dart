@@ -560,9 +560,12 @@ class _Panel extends ConsumerWidget {
           ]),
           const SizedBox(height: 14),
           if (role == PageRole.cover) ...[
+            // Add/Replace photo first, above the title settings; the other photo controls stay below.
+            TourTarget(id: 'photo', child: _PhotoControls(controller: c, onPick: onPick, part: _PhotoPart.picker)),
+            const SizedBox(height: 14),
             TourTarget(id: 'cover-title', child: _GuardedText(controller: c, field: TextField.title, label: 'Cover title', hint: 'Your zine’s title')),
             const SizedBox(height: 14),
-            TourTarget(id: 'photo', child: _PhotoControls(controller: c, onPick: onPick)),
+            _PhotoControls(controller: c, onPick: onPick, part: _PhotoPart.adjust),
           ] else if (role == PageRole.photo)
             _PhotoControls(controller: c, onPick: onPick)
           else if (role == PageRole.text)
@@ -635,8 +638,12 @@ class _Panel extends ConsumerWidget {
   }
 }
 
+enum _PhotoPart { all, picker, adjust }
+
 class _PhotoControls extends StatelessWidget {
-  const _PhotoControls({required this.controller, required this.onPick});
+  const _PhotoControls({required this.controller, required this.onPick, this.part = _PhotoPart.all});
+
+  final _PhotoPart part;
 
   final EditorController controller;
   final Future<void> Function(int page) onPick;
@@ -647,8 +654,10 @@ class _PhotoControls extends StatelessWidget {
     final photo = c.page.photo;
     final has = photo != null;
     final ph = photo ?? newPhoto('');
+    final picker = part != _PhotoPart.adjust;
+    final adjust = part != _PhotoPart.picker;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
+      if (picker) Row(children: [
         ZmButton(
           key: const Key('add-photo'),
           label: has ? 'Replace photo' : 'Add photo',
@@ -662,8 +671,8 @@ class _PhotoControls extends StatelessWidget {
           ZmIconButton(icon: 'trash', label: 'Remove photo', ink: true, onPressed: c.removePhoto),
         ],
       ]),
-      const SizedBox(height: 10),
-      Opacity(
+      if (picker && adjust) const SizedBox(height: 10),
+      if (adjust) Opacity(
         opacity: has ? 1 : 0.45,
         child: IgnorePointer(
           ignoring: !has,
@@ -696,6 +705,7 @@ class _PhotoControls extends StatelessWidget {
               const SizedBox(width: 4),
               LinkButton(label: 'Reset', onPressed: c.resetPhoto),
             ]),
+            _PositionControls(controller: c),
             LabeledSlider(
               label: 'Straighten',
               value: ph.fine,
@@ -709,7 +719,60 @@ class _PhotoControls extends StatelessWidget {
           ]),
         ),
       ),
-      _DpiLine(controller: c),
+      if (adjust) _DpiLine(controller: c),
+    ]);
+  }
+}
+
+/// Advanced: exact position on a 0 to 100 scale (50 is centred), closed until opened.
+class _PositionControls extends StatefulWidget {
+  const _PositionControls({required this.controller});
+
+  final EditorController controller;
+
+  @override
+  State<_PositionControls> createState() => _PositionControlsState();
+}
+
+class _PositionControlsState extends State<_PositionControls> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final pos = c.photoPosition();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Align(
+        alignment: Alignment.centerLeft,
+        child: LinkButton(
+          key: const Key('position-toggle'),
+          label: _open ? 'Hide exact position' : 'Exact position (advanced)',
+          onPressed: () => setState(() => _open = !_open),
+        ),
+      ),
+      if (_open && pos != null) ...[
+        const Text('Move the photo on a scale of 0 to 100. 50 is centred; 0 and 100 are the edges of how far it can move at this zoom.', style: zmNoteInk),
+        LabeledSlider(
+          label: 'Left–right',
+          value: pos.x,
+          min: 0,
+          max: 100,
+          step: 1,
+          format: (v) => v.round().toString(),
+          onChanged: (v) => c.setPhotoPosition(x: v),
+          onChangeEnd: (_) => c.endLive(),
+        ),
+        LabeledSlider(
+          label: 'Top–bottom',
+          value: pos.y,
+          min: 0,
+          max: 100,
+          step: 1,
+          format: (v) => v.round().toString(),
+          onChanged: (v) => c.setPhotoPosition(y: v),
+          onChangeEnd: (_) => c.endLive(),
+        ),
+      ],
     ]);
   }
 }

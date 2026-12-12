@@ -136,7 +136,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _actions(current),
       Padding(
         padding: EdgeInsets.fromLTRB(16, 6, 16, _short ? 8 : 14),
-        child: const PrivacyLine('Your photos stay on this device. Nothing is uploaded.'),
+        child: const PrivacyLine('Your photos stay on your device. Nothing is uploaded.'),
       ),
     ]);
   }
@@ -296,7 +296,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
       }
       final controller = _pages!;
-      return Stack(children: [
+      // Not clipped: the zines' drop shadows run on past the bottom, behind the buttons (#91).
+      return Stack(clipBehavior: Clip.none, children: [
         // The scroller takes the swipes and taps; the covers draw over it
         // but let touches through.
         PageView.builder(
@@ -322,25 +323,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   : _center.toDouble();
               final order = [for (var i = 0; i < items.length; i++) i]
                 ..sort((a, b) => (b - pos).abs().compareTo((a - pos).abs()));
-              return Stack(children: [
+              return Stack(clipBehavior: Clip.none, children: [
                 for (final i in order)
                   if ((i - pos).abs() <= 3.6) _positioned(items[i], i.toDouble() - pos, cardH, box, previews),
               ]);
             },
           ),
-        ),
-        // An edit button on each zine card, moving with it (#79).
-        AnimatedBuilder(
-          animation: controller,
-          builder: (context, _) {
-            final double pos = controller.hasClients && controller.position.haveDimensions
-                ? controller.page ?? _center.toDouble()
-                : _center.toDouble();
-            return Stack(children: [
-              for (var i = 0; i < items.length; i++)
-                if ((i - pos).abs() <= 1.6) _editButton(items[i], i, i.toDouble() - pos, cardH, box),
-            ]);
-          },
         ),
       ]);
     });
@@ -356,46 +344,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ..translateByDouble(_offsetX(d), 0, 0, 1)
       ..rotateY(ry)
       ..scaleByDouble(scale, scale, 1, 1);
-  }
-
-  Widget _editButton(Zine zine, int i, double d, double cardH, BoxConstraints box) {
-    final size = zinePageSize(zine);
-    final w = (cardH * (size.widthMm / size.heightMm)).roundToDouble();
-    final centre = i == _center;
-    return Positioned(
-      left: box.maxWidth / 2 - w / 2,
-      bottom: box.maxHeight * 0.09,
-      width: w,
-      height: cardH,
-      child: Transform(
-        alignment: Alignment.bottomCenter,
-        transform: _cardMatrix(d),
-        child: Align(
-          alignment: Alignment.topRight,
-          child: Opacity(
-            opacity: (1 - d.abs() * 0.5).clamp(0.0, 1.0),
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Semantics(
-                button: true,
-                label: 'Edit ${zine.name}',
-                excludeSemantics: true,
-                child: GestureDetector(
-                  key: centre ? const Key('edit-centre') : Key('edit-${zine.id}'),
-                  onTap: () => openEditor(context, zine.id),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: const BoxDecoration(color: Color(0x8C23222B), shape: BoxShape.circle),
-                    child: const Center(child: ZmIcon('sliders', size: 20, color: Colors.white)),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _positioned(Zine zine, double d, double cardH, BoxConstraints box, PreviewCache previewCache) {
@@ -439,7 +387,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       padding: const EdgeInsets.only(top: 8),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         action('more', 'More', z == null ? null : () => openMore(context, ref, z, onFocus: focus)),
-        action('share', 'Export', z == null ? null : () => openExport(context, z.id)),
+        KeyedSubtree(key: const Key('edit-centre'), child: action('edit', 'Edit', z == null ? null : () => openEditor(context, z.id))),
         action('trash', 'Delete', z == null ? null : () => deleteZineFlow(context, ref, z)),
         TourTarget(id: 'new', child: action('plus', 'New', () => openNewZine(context, ref))),
       ]),

@@ -217,6 +217,16 @@ export function resolvePhoto(slot: Box, photo: PhotoTransform, imgW: number, img
   };
 }
 
+/**
+ * How far a photo can move each way, as a fraction of its visible box
+ * (0 when it has no room to move). Used by the advanced position sliders.
+ */
+export function panLimitFractions(slot: Box, photo: PhotoTransform, imgW: number, imgH: number): { x: number; y: number } {
+  const x = resolvePhoto(slot, { ...photo, panX: 1e6, panY: 0 }, imgW, imgH).panX;
+  const y = resolvePhoto(slot, { ...photo, panX: 0, panY: 1e6 }, imgW, imgH).panY;
+  return { x: Math.abs(x), y: Math.abs(y) };
+}
+
 /** 'ok' | 'warn' | 'low' for a photo's effective print resolution. */
 export function dpiStatus(dpi: number): DpiStatus {
   if (dpi >= PRINT.goodDpi * 0.98) return 'ok'; // tolerate rounding

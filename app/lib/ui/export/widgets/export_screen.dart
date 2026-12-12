@@ -11,7 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../domain/core/quota.dart';
 
 import '../../../domain/core/config.dart';
-import '../../../domain/core/imposition.dart' show Imposition, impose, printInstructions;
+import '../../../domain/core/imposition.dart' show Imposition, impose, printInstructions, suppliesFor;
 import '../../../domain/core/model.dart';
 import '../../../domain/print/print_units.dart';
 import '../../../platform/images/preview_cache.dart';
@@ -240,6 +240,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                       child: Text('${i + 1}. ${steps[i]}',
                           style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 15, color: Zm.onBg, height: 1.4)),
                     ),
+                  _Supplies(items: suppliesFor(zine.format)),
                   LinkButton(label: 'How to fold', color: Zm.onBg, onPressed: () => openFoldHelp(context, zine)),
                   const SizedBox(height: 18),
                   if (!(lib?.pro ?? false)) ...[
@@ -417,4 +418,39 @@ class SheetPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(SheetPainter old) => !identical(old.zine, zine) || old.sideIndex != sideIndex;
+}
+
+
+/// Optional "what you'll need" list, closed until the user opens it.
+class _Supplies extends StatefulWidget {
+  const _Supplies({required this.items});
+
+  final List<String> items;
+
+  @override
+  State<_Supplies> createState() => _SuppliesState();
+}
+
+class _SuppliesState extends State<_Supplies> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 15, color: Zm.onBg, height: 1.4);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      LinkButton(
+        key: const Key('supplies-toggle'),
+        label: _open ? 'Hide what you’ll need' : 'What you’ll need (optional)',
+        color: Zm.onBg,
+        onPressed: () => setState(() => _open = !_open),
+      ),
+      if (_open)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final item in widget.items) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('• $item', style: style)),
+          ]),
+        ),
+    ]);
+  }
 }

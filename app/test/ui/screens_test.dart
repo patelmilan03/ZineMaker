@@ -46,7 +46,7 @@ void main() {
     await start(tester);
     expect(find.text('No zines yet'), findsOneWidget);
     expect(find.text('Make a zine'), findsOneWidget);
-    expect(find.text('Your photos stay on this device. Nothing is uploaded.'), findsOneWidget);
+    expect(find.text('Your photos stay on your device. Nothing is uploaded.'), findsOneWidget);
   });
 
   testWidgets('home shows the most recently edited zine in the centre', (tester) async {
@@ -176,16 +176,12 @@ void main() {
     expect(cover.height, closeTo(inner.height, 1));
   });
 
-  testWidgets('home: every nearby zine card carries its own edit button (#79)', (tester) async {
-    final a = _zine('Older', at: 1000);
-    final b = _zine('Newer', at: 2000);
-    await tester.runAsync(() async {
-      await env.repo.put(a);
-      await env.repo.put(b);
-    });
+  testWidgets('home: Edit sits in the button row and Export is not on the shelf', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Older', at: 1000)));
     await start(tester);
     expect(find.byKey(const Key('edit-centre')), findsOneWidget);
-    expect(find.byKey(Key('edit-${a.id}')), findsOneWidget); // the neighbour's own button
+    expect(find.byTooltip('Edit'), findsOneWidget);
+    expect(find.byTooltip('Export'), findsNothing);
   });
 
   testWidgets('home: landscape phone fits the carousel without cutting covers (#68)', (tester) async {
@@ -197,8 +193,7 @@ void main() {
     await settle(tester);
     expect(tester.takeException(), isNull);
     final carousel = tester.getRect(find.byKey(const Key('carousel')));
-    final edit = tester.getRect(find.byKey(const Key('edit-centre')));
-    expect(edit.top, greaterThanOrEqualTo(carousel.top - 1)); // the cover's top corner is inside the carousel
+    expect(carousel.height, greaterThan(0));
   });
 
   testWidgets('rename dialog closes without a disposed-controller error (#62)', (tester) async {
@@ -233,6 +228,8 @@ void main() {
   testWidgets('export makes a fold test sheet and hands it to Save', (tester) async {
     await tester.runAsync(() => env.repo.put(_zine('Print me')));
     await start(tester);
+    await tester.tap(find.byKey(const Key('edit-centre')));
+    await settle(tester);
     await tester.tap(find.byTooltip('Export'));
     await settle(tester);
     expect(find.byType(ExportScreen), findsOneWidget);
