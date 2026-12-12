@@ -269,6 +269,11 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                     style: zmNote,
                   ),
                   if (_last != null) ...[const SizedBox(height: 14), _resultCard(_last!)],
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Your zine is saved only in this app, and uninstalling or clearing its data deletes it. Keep the PDF as your copy.',
+                    style: zmNote,
+                  ),
                   const SizedBox(height: 14),
                   const PrivacyLine('The PDF is made on this device. Your photos are never uploaded.'),
                 ]),

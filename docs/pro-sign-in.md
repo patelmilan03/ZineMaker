@@ -20,6 +20,18 @@ Google, on Supabase; the email code is built but switched off. Design: `pro-acco
 | Supabase | `web/src/app/supabase.ts` | `app/lib/platform/auth/supabase_gateway.dart` |
 | Screens | `web/src/ui/account.ts` | `app/lib/ui/account/widgets/account_sheets.dart` |
 
+## Turning email sign-in on (issue #99)
+
+The code and the email body (`supabase/templates/email-code.html`) are ready. Owner steps:
+
+1. Buy a domain (any registrar).
+2. Create a Resend account, add the domain, and copy the DNS records Resend shows into the registrar. Wait for "Verified".
+3. In Resend, create an API key with sending access. Do not paste it into chat or commit it.
+4. Supabase → Authentication → Emails → SMTP Settings: host `smtp.resend.com`, port `465`, username `resend`, password = the API key, sender `signin@<domain>`, name `ZineMaker`.
+5. Supabase → Authentication → Emails → Templates: paste `supabase/templates/email-code.html` into **Confirm signup** and **Magic Link**, subject `Your ZineMaker code`.
+
+Then in code: set `EMAIL_SIGN_IN` and `emailSignInEnabled` to `true`, update the sign-in wording in `web/public/privacy.html`, and release a new APK.
+
 ## Dashboard settings it depends on
 
 - Before turning email on, set up custom SMTP (Resend plus a verified domain). Supabase won't let the templates be edited without it.

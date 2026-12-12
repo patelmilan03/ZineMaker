@@ -76,7 +76,8 @@ const steps: Step[] = [
       // Ours shows free users an "exports left" box (2026-12-02) that the demo
       // doesn't have; it makes the page taller, so scrolling to the link lands
       // 40 px apart. Take it out of the flow so the screen behind the sheet lines up.
-      await page.locator('.quota-box').evaluateAll((els) => els.forEach((e) => ((e as HTMLElement).hidden = true)));
+      // Ours also warns there that zines live only in this browser (issue #98).
+      await page.locator('.quota-box, .storage-note').evaluateAll((els) => els.forEach((e) => ((e as HTMLElement).hidden = true)));
       await page.getByRole('button', { name: 'How to fold' }).click();
       await expect(page.locator('.f3-chip')).toBeVisible({ timeout: 20_000 });
       await settle(page, 2500);
