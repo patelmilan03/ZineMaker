@@ -131,6 +131,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         testBtn,
         h('p', { class: 'note', text: 'The test sheet has big page numbers instead of your content, so you can check the fold order on scrap paper first.' }),
         result,
+        h('p', { class: 'note storage-note', text: 'Your zine is saved only in this browser, and clearing its data deletes it. Keep the PDF as your copy.' }),
         h('p', { class: 'privacy dark' }, icon('shield', 16), h('span', { text: 'The PDF is made on this device. Your photos are never uploaded.' })),
       ),
     ),

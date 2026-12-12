@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/services/pro_service.dart';
 import '../../domain/core/config.dart';
@@ -86,6 +87,9 @@ bool allowOrUpgrade(BuildContext context, WidgetRef ref, String feature) {
   return ok;
 }
 
+Future<void> _openSite(String page) =>
+    launchUrl(Uri.parse('https://zinemaker-3q0.pages.dev/$page'), mode: LaunchMode.externalApplication);
+
 void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId)? onSamplesAdded}) {
   showZmSheet<void>(
     context,
@@ -153,10 +157,19 @@ void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId
                   'Your zines and photos are stored on this device only. Nothing is uploaded, and PDFs are made on this device.',
                   style: zmItemSub,
                 ),
+                Text(
+                  'Uninstalling or clearing app data deletes your zines. Export a PDF of anything you want to keep.',
+                  style: zmItemSub,
+                ),
               ]),
             ),
           ]),
         ),
+        const SizedBox(height: 8),
+        Wrap(alignment: WrapAlignment.center, spacing: 16, children: [
+          LinkButton(label: 'Privacy policy', color: Zm.ink, onPressed: () => _openSite('privacy')),
+          LinkButton(label: 'Terms of use', color: Zm.ink, onPressed: () => _openSite('terms')),
+        ]),
         const SizedBox(height: 12),
         Text('${app.name} · ${app.version}', textAlign: TextAlign.center, style: zmNoteInk),
       ]);
