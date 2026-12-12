@@ -19,16 +19,16 @@ test('back cover has no swap, boxes snap to the centre, JPEG is one printable sh
   // The back cover can hold a photo, but there is nothing to swap it with.
   const swap = page.getByRole('button', { name: /Swap/ });
   await page.getByRole('button', { name: 'Pages 2–3', exact: true }).click();
-  await page.locator('.pg[data-page="2"]').click();
+  await page.getByTestId('open-zine').click();
   await expect(swap).toHaveCount(2);
   await page.getByRole('button', { name: 'Back cover', exact: true }).click();
   await page.locator('.panel').getByRole('radio', { name: 'Photo', exact: true }).click();
   await expect(page.locator('.panel-sub')).toHaveText('Page 8 · photo page');
+  await page.getByTestId('open-zine').click();
   await expect(swap).toHaveCount(0);
 
   // Drag a text box off centre, then near it: it snaps and shows the guide.
   await page.getByRole('button', { name: 'Pages 2–3', exact: true }).click();
-  await page.locator('.pg[data-page="2"]').click();
   await page.getByTestId('add-item-text').click();
   const frame = page.locator('.pg[data-page="2"] .item-frame');
   await frame.scrollIntoViewIfNeeded();
@@ -66,4 +66,34 @@ test('back cover has no swap, boxes snap to the centre, JPEG is one printable sh
   if (shots) fs.copyFileSync(saved, path.join(shots, `${info.project.name}-sheet.jpg`));
   const bytes = fs.readFileSync(saved);
   expect(bytes.subarray(0, 2).toString('hex')).toBe('ffd8');
+});
+
+test('tap to edit: the panel shows what was tapped on the page (#122)', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  const head = page.locator('.panel h2');
+  await expect(head).toHaveText('Front cover');
+  const tap = async (p: number, fx: number, fy: number) => {
+    const box = (await page.locator(`.pg[data-page="${p}"]`).boundingBox())!;
+    await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
+  };
+  await tap(1, 0.5, 0.88); // the title
+  await expect(head).toHaveText('Cover title');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await tap(1, 0.5, 0.3); // the photo
+  await expect(head).toHaveText('Photo');
+  await page.locator('[data-tool="straighten"]').click();
+  await expect(page.locator('#ctl-rot')).toBeVisible();
+  await expect(page.locator('#ctl-zoom')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(head).toHaveText('Front cover');
+  // A new box brings its own tools; deleting it returns to the page.
+  await page.getByTestId('add-item-text').click();
+  await expect(head).toHaveText('Text box');
+  await page.locator('[data-tool="colour"]').click();
+  await expect(page.getByRole('radiogroup', { name: 'Text colour' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete this item' }).click();
+  await expect(head).toHaveText('Front cover');
 });

@@ -80,6 +80,10 @@ type Gesture =
   | { type: 'pinch'; d0: number; z0: number }
   | { type: 'item' | 'resize'; id: string; x: number; y: number; from: { x: number; y: number; w: number; h: number }; moved: boolean };
 
+type PanelView = 'page' | 'photo' | 'text' | 'background' | 'zine';
+type TextField = 'title' | 'caption' | 'body' | 'backText';
+type Tool = { id: string; label: string; icon: string; open?: PanelView };
+
 export async function mount(host: HTMLElement, params: Params, app: App): Promise<ScreenApi> {
   const source = app.zine(params.id);
   if (!source) {
@@ -92,8 +96,10 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   let spreadIdx = spreads.findIndex((s) => s.includes(selected));
   let views: View[] = [];
   let selItem: string | null = null; // the added text/photo being edited
+  /** What the panel is about (#122). A selected box (`selItem`) takes over from `view`. */
+  let view: PanelView = 'page';
+  let tool = ''; // the open tool in the view's bottom row
   const thumbs = new Map<number, HTMLCanvasElement>();
-  let bgOpen = false; // the zine background dropdown stays open across panel rebuilds
   let refs: { zoom?: Slider; dpi?: HTMLParagraphElement; pos?: () => void } = {};
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let thumbTimer: ReturnType<typeof setTimeout> | undefined;
@@ -135,7 +141,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   );
 
   // ------------------------------------------------------------ layout
-  const spreadEl = h('div', { class: 'spread' });
+  const spreadEl = h('div', { class: 'spread', 'data-tour': 'spread' });
   const stageHint = h('p', { class: 'stage-hint' });
   const stage = h('section', { class: 'stage', 'aria-label': 'Current spread' }, spreadEl, stageHint);
   const panel = h('aside', { class: 'panel', 'aria-label': 'Page settings' });
@@ -234,8 +240,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const redo = () => restore(history.redo());
 
   const onUndoKey = (e: KeyboardEvent) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     if (document.querySelector('.backdrop')) return; // a sheet is open
+    if (e.key === 'Escape' && view !== 'page' && !selItem) return setView('page');
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'z' && !e.shiftKey) {
       e.preventDefault();
@@ -505,8 +512,14 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         if (moved) commit();
         return;
       }
-      if (g.type === 'tap' && pointers.size === 0) tapPage(v.p);
-      if ((g.type === 'pan' || g.type === 'pinch') && pointers.size === 0) commit();
+      if (g.type === 'tap' && pointers.size === 0) {
+        const r = v.wrap.getBoundingClientRect();
+        tapPage(v.p, e.type === 'pointerup' ? { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height } : undefined);
+      }
+      if ((g.type === 'pan' || g.type === 'pinch') && pointers.size === 0) {
+        commit();
+        showPhotoView();
+      }
       if (pointers.size === 0) g = null;
       else if (g.type === 'pinch') {
         commit();
@@ -600,10 +613,29 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     });
   }
 
-  function tapPage(p: number): void {
+  /** A tap opens the view of what is there: the photo, the words, or the page. */
+  function tapPage(p: number, at?: { x: number; y: number }): void {
     const empty = photoCapable(p) && !pageAt(p).photo;
     if (p !== selected) select(p);
-    if (empty) openPicker(p);
+    const hit = at ? regionAt(p, at.x, at.y) : 'page';
+    const next: PanelView = hit === 'photo' && empty ? 'page' : hit;
+    if (at && next !== view) setView(next);
+    if (empty && (!at || hit === 'photo')) openPicker(p);
+  }
+
+  /** What sits at a point of the page (given as fractions of its size). */
+  function regionAt(p: number, fx: number, fy: number): 'page' | 'photo' | 'text' {
+    const { widthMm: W, heightMm: H } = size();
+    const boxes = pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p));
+    const inside = (b?: Box) => Boolean(b && fx * W >= b.x && fx * W <= b.x + b.w && fy * H >= b.y && fy * H <= b.y + b.h);
+    const field = wordsField(p);
+    const words = field && { title: boxes.title, caption: boxes.caption, body: boxes.full, backText: boxes.back }[field];
+    if (words && inside(words)) return 'text';
+    return inside(boxes.photo) ? 'photo' : 'page';
+  }
+
+  function showPhotoView(): void {
+    if (view !== 'photo' || selItem) setView('photo', 'crop');
   }
 
   // ------------------------------------------------------------ photos
@@ -656,6 +688,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   function deselectItem(): void {
     selItem = null;
+    view = 'page';
+    tool = '';
     buildPanel();
     views.forEach((v) => syncFrame(v));
   }
@@ -663,6 +697,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function tapItem(p: number, id: string, pick: boolean): void {
     const wasSelected = selected === p && selItem === id;
     if (p !== selected) select(p, false);
+    if (selItem !== id) tool = '';
     selItem = id;
     buildPanel();
     views.forEach((v) => syncFrame(v));
@@ -683,6 +718,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     };
     page.items = [...(page.items ?? []), item];
     selItem = item.id;
+    tool = '';
     redraw(selected);
     buildPanel();
     commit();
@@ -695,6 +731,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     page.items = (page.items ?? []).filter((it) => it.id !== selItem);
     if (!page.items.length) delete page.items;
     selItem = null;
+    view = 'page';
+    tool = '';
     buildPanel();
     redraw(selected);
     views.forEach((v) => syncFrame(v));
@@ -729,70 +767,46 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     }
   }
 
-  function extrasControls(page: Page): HTMLDivElement {
-    const item = selectedItem(selected);
-    const addRow = h(
+  function addControls(page: Page): HTMLDivElement {
+    const group = h(
       'div',
-      { class: 'row' },
-      h('button', { class: 'btn secondary sm', type: 'button', 'data-testid': 'add-item-text', onClick: () => addItem('text') }, icon('plus', 18), h('span', { text: 'New text box' })),
-      h('button', { class: 'btn secondary sm', type: 'button', 'data-testid': 'add-item-photo', onClick: () => addItem('photo') }, icon('imagePlus', 18), h('span', { text: 'New photo box' })),
+      { class: 'group', 'data-tour': 'add-box' },
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { class: 'btn secondary sm', type: 'button', 'data-testid': 'add-item-text', onClick: () => addItem('text') }, icon('plus', 18), h('span', { text: 'New text box' })),
+        h('button', { class: 'btn secondary sm', type: 'button', 'data-testid': 'add-item-photo', onClick: () => addItem('photo') }, icon('imagePlus', 18), h('span', { text: 'New photo box' })),
+      ),
     );
-    const group = h('div', { class: 'group extras', 'data-tour': 'add-box' }, h('h3', { text: 'Add to this page' }), addRow);
-    if (!item) {
-      if (page.items?.length) group.appendChild(h('p', { class: 'note', text: 'Tap an added item on the page to move or change it.' }));
-      return group;
-    }
+    if (page.items?.length) group.appendChild(h('p', { class: 'note', text: 'Tap an added item on the page to move or change it.' }));
+    return group;
+  }
+
+  /** The panel for one added box: its words or photo, and one tool row (#122). */
+  function itemView(item: PageItem): void {
+    const isText = item.kind === 'text';
+    viewHead(isText ? 'Text box' : 'Photo box', pageTitle(selected), deselectItem);
     const changed = () => {
       redraw(selected);
       views.forEach((v) => syncFrame(v));
     };
-    const place = (slot: ItemSlot | 'free') => {
-      const { widthMm: W, heightMm: H } = size();
-      if (slot === 'free') delete item.slot;
-      else {
-        Object.assign(item, slotFrac(slot, W, H));
-        item.slot = slot;
-      }
-      clampItemPhoto(item);
-      changed();
-      commit();
-    };
-    const names: Record<ItemSlot, string> = { full: 'Full', top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' };
-    const position = segmented({
-      label: 'Position',
-      small: true,
-      options: [{ value: 'free', label: 'Free' }, ...ITEM_SLOTS.map((v) => ({ value: v, label: names[v] }))],
-      value: item.slot ?? 'free',
-      onChange: (val) => {
-        position.setValue(val);
-        place(val as ItemSlot | 'free');
-      },
-    });
-    const bound = segmented({
-      label: 'Keep inside the page',
-      small: true,
-      options: [
-        { value: 'inside', label: 'Inside the page' },
-        { value: 'past', label: 'Can go past the edge' },
-      ],
-      value: item.unbound ? 'past' : 'inside',
-      onChange: (val) => {
-        bound.setValue(val);
-        if (val === 'past') item.unbound = true;
-        else {
-          delete item.unbound;
-          Object.assign(item, fitInside(item));
-          delete item.slot;
-          clampItemPhoto(item);
-        }
-        changed();
-        commit();
-      },
-    });
-    group.append(position, bound, h('p', { class: 'note', text: 'Drag it on the page to place it freely, or drag its corner to resize.' }));
+    const tools: Tool[] = isText
+      ? [
+          { id: 'type', label: 'Type', icon: 'text' },
+          { id: 'font', label: 'Font', icon: 'font' },
+          { id: 'colour', label: 'Colour', icon: 'palette' },
+          { id: 'position', label: 'Position', icon: 'move' },
+        ]
+      : [
+          { id: 'photo', label: 'Photo', icon: 'image' },
+          { id: 'position', label: 'Position', icon: 'move' },
+        ];
+    const on = tools.some((t) => t.id === tool) ? tool : tools[0]!.id;
+    const body = h('div', { class: 'group' });
+    panel.appendChild(body);
 
-    if (item.kind === 'text') {
-      const area = h('textarea', { id: 'ctl-item-text', rows: 3, maxlength: TEXT_LIMITS.full, placeholder: 'Your text…', 'aria-label': 'Added text' });
+    if (isText) {
+      const area = h('textarea', { class: 'field', id: 'ctl-item-text', rows: 2, maxlength: TEXT_LIMITS.full, placeholder: 'Your text…', 'aria-label': 'Added text' });
       area.value = item.text ?? '';
       area.addEventListener('input', () => {
         const clean = printableOnly(area.value);
@@ -804,6 +818,10 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         redraw(selected);
         commit(`item-text:${item.id}`);
       });
+      body.appendChild(area);
+    }
+
+    if (on === 'type') {
       const sizes = segmented({
         label: 'Text size',
         options: [
@@ -834,6 +852,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           commit();
         },
       });
+      body.append(sizes, align);
+    } else if (on === 'font') {
       const fontSel = h('select', { class: 'field style-font', 'aria-label': 'Font', 'data-testid': 'item-font' }) as HTMLSelectElement;
       for (const id of FONT_IDS) {
         const f = FONTS[id];
@@ -853,6 +873,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         changed();
         commit();
       });
+      body.appendChild(fontSel);
+    } else if (on === 'colour') {
       const swatches = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Text colour' });
       const paint = () =>
         swatches.querySelectorAll<HTMLButtonElement>('.swatch').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === (item.color ?? 'ink'))));
@@ -869,12 +891,10 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         swatches.appendChild(b);
       }
       paint();
-      const styleGroup = (title: string, ...kids: HTMLElement[]) =>
-        h('div', { class: 'style-group' }, h('span', { class: 'style-title', text: title }), h('div', { class: 'row' }, ...kids));
-      group.append(area, sizes, align, h('div', { class: 'style-bar' }, styleGroup('Font', fontSel), styleGroup('Colour', swatches)));
-    } else {
+      body.appendChild(swatches);
+    } else if (on === 'photo') {
       const has = Boolean(item.photo);
-      group.appendChild(h('div', { class: 'row' }, h('button', { class: 'btn secondary sm', type: 'button', onClick: () => openPicker(selected, item.id) }, icon('imagePlus', 18), h('span', { text: has ? 'Replace photo' : 'Choose photo' }))));
+      body.appendChild(h('div', { class: 'row' }, h('button', { class: 'btn secondary sm', type: 'button', onClick: () => openPicker(selected, item.id) }, icon('imagePlus', 18), h('span', { text: has ? 'Replace photo' : 'Choose photo' }))));
       if (item.photo) {
         const photo = item.photo;
         const mode = segmented({
@@ -908,31 +928,75 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           },
           onChange: () => commit(),
         });
-        group.append(mode, zoom);
+        body.append(mode, zoom);
       }
+    } else {
+      const { widthMm: W, heightMm: H } = size();
+      const names: Record<ItemSlot, string> = { full: 'Full', top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' };
+      const position = segmented({
+        label: 'Position',
+        small: true,
+        options: [{ value: 'free', label: 'Free' }, ...ITEM_SLOTS.map((v) => ({ value: v, label: names[v] }))],
+        value: item.slot ?? 'free',
+        onChange: (val) => {
+          position.setValue(val);
+          if (val === 'free') delete item.slot;
+          else {
+            const slot = val as ItemSlot;
+            Object.assign(item, slotFrac(slot, W, H));
+            item.slot = slot;
+          }
+          clampItemPhoto(item);
+          changed();
+          commit();
+        },
+      });
+      position.classList.add('wrap');
+      const bound = segmented({
+        label: 'Keep inside the page',
+        small: true,
+        options: [
+          { value: 'inside', label: 'Inside the page' },
+          { value: 'past', label: 'Can go past the edge' },
+        ],
+        value: item.unbound ? 'past' : 'inside',
+        onChange: (val) => {
+          bound.setValue(val);
+          if (val === 'past') item.unbound = true;
+          else {
+            delete item.unbound;
+            Object.assign(item, fitInside(item));
+            delete item.slot;
+            clampItemPhoto(item);
+          }
+          changed();
+          commit();
+        },
+      });
+      const rotate = h(
+        'div',
+        { class: 'row rot-row' },
+        h('span', { class: 'slider-label', text: 'Rotate' }),
+        fab('rotR', 'Rotate 90°', () => {
+          item.rotation = nextRotation(item.rotation);
+          clampItemPhoto(item);
+          changed();
+          commit();
+        }, 'icon-btn ink'),
+      );
+      body.append(position, bound, rotate, h('p', { class: 'note', text: 'Drag it on the page to place it freely, or drag its corner to resize.' }));
     }
-
-    const rotate = h(
-      'div',
-      { class: 'row rot-row' },
-      h('span', { class: 'slider-label', text: 'Rotate' }),
-      fab('rotR', 'Rotate 90°', () => {
-        item.rotation = nextRotation(item.rotation);
-        clampItemPhoto(item);
-        changed();
-        commit();
-      }, 'icon-btn ink'),
-      fab('trash', 'Delete this item', removeItem, 'icon-btn ink'),
-      h('button', { class: 'link-btn', type: 'button', onClick: deselectItem }, 'Done'),
-    );
-    group.appendChild(rotate);
-    return group;
+    toolRow(tools, on, { label: 'Delete', icon: 'trash', aria: 'Delete this item', onClick: removeItem });
   }
 
   // ------------------------------------------------------------ selection
   function select(p: number, rebuild = true): void {
     const prev = selected;
-    if (p !== prev) selItem = null;
+    if (p !== prev) {
+      selItem = null;
+      view = 'page';
+      tool = '';
+    }
     selected = p;
     history.breakMerge();
     const si = spreads.findIndex((s) => s.includes(p));
@@ -1004,6 +1068,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   function goSpread(i: number): void {
     selItem = null;
+    view = 'page';
+    tool = '';
     spreadIdx = i;
     const pages = spreads[i]!;
     selected = pages.find((p) => photoCapable(p)) || pages[0]!;
@@ -1014,11 +1080,98 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   }
 
   // ------------------------------------------------------------ panel
+  // One view at a time (#122): the page, or the thing tapped on it (its photo,
+  // its words or a box), or the background and whole-zine settings.
+  function pageTitle(p: number): string {
+    return p === zine.pageCount ? 'Back cover' : pageLabel(p);
+  }
+
+  /** The words this page holds, if any. */
+  function wordsField(p: number): TextField | null {
+    const role = pageRole(zine, p);
+    const page = pageAt(p);
+    if (role === 'cover') return 'title';
+    if (role === 'text') return page.textMode === 'caption' ? 'caption' : page.textMode === 'full' ? 'body' : null;
+    if (role === 'back') return page.backMode === 'text' ? 'backText' : null;
+    return null;
+  }
+
+  const WORDS: Record<TextField, string> = { title: 'Cover title', caption: 'Caption', body: 'Page text', backText: 'Back cover line' };
+
+  function setView(next: PanelView, nextTool = ''): void {
+    view = next;
+    tool = nextTool;
+    selItem = null;
+    buildPanel();
+    views.forEach((v) => syncFrame(v));
+    panel.scrollTop = 0;
+  }
+
+  /** The heading of a view that sits below the page view, with the way back. */
+  function viewHead(title: string, sub: string, onBack: () => void): void {
+    panel.appendChild(
+      h(
+        'div',
+        { class: 'panel-head sub-head' },
+        h('button', { class: 'panel-back', type: 'button', 'aria-label': 'Back to page settings', 'data-testid': 'panel-back', onClick: onBack }, icon('back', 18)),
+        h('h2', { text: title }),
+        h('span', { class: 'panel-sub', text: sub }),
+        h('button', { class: 'link-btn panel-done', type: 'button', text: 'Done', onClick: onBack }),
+      ),
+    );
+  }
+
+  /**
+   * The bottom row. In a view it switches between groups of controls (plus an
+   * optional action); on the page view each button opens another view.
+   */
+  function toolRow(tools: Tool[], current: string, action?: { label: string; icon: string; aria: string; onClick: () => void }): void {
+    const row = h('div', { class: 'tool-row', role: 'toolbar', 'aria-label': 'Tools' });
+    for (const t of tools) {
+      const b = h('button', { class: 'tool', type: 'button', 'data-tool': t.id }, icon(t.icon, 20), h('span', { text: t.label }));
+      if (t.open) b.dataset.testid = `open-${t.open}`;
+      else b.setAttribute('aria-pressed', String(t.id === current));
+      b.addEventListener('click', () => {
+        if (t.open) {
+          setView(t.open);
+          panel.querySelector<HTMLElement>('.panel-back')?.focus({ preventScroll: true });
+        } else {
+          tool = t.id;
+          buildPanel();
+          panel.querySelector<HTMLElement>(`[data-tool="${t.id}"]`)?.focus({ preventScroll: true });
+        }
+      });
+      row.appendChild(b);
+    }
+    if (action) row.appendChild(h('button', { class: 'tool', type: 'button', 'aria-label': action.aria, onClick: action.onClick }, icon(action.icon, 20), h('span', { text: action.label })));
+    panel.appendChild(row);
+  }
+
+  /** A row that opens another view, showing what is set there now. */
+  function navRow(label: string, value: string, testid: string, onClick: () => void): HTMLButtonElement {
+    return h('button', { class: 'nav-row', type: 'button', 'data-testid': testid, onClick }, h('span', { class: 'nav-label', text: label }), h('span', { class: 'nav-value', text: value }), icon('next', 16));
+  }
+
   function buildPanel(): void {
     panel.textContent = '';
     refs = {};
     const p = selected;
     const role = pageRole(zine, p);
+    const item = selectedItem(p);
+    if (view === 'photo' && !photoCapable(p)) view = 'page';
+    if (view === 'text' && !wordsField(p)) view = 'page';
+    if (item) itemView(item);
+    else if (view === 'photo') photoView(pageAt(p));
+    else if (view === 'text') textView(pageAt(p));
+    else if (view === 'background') backgroundView(pageAt(p));
+    else if (view === 'zine') zineView(role);
+    else pageView(role);
+    const v = views.find((x) => x.p === p);
+    if (v) draw(v);
+  }
+
+  function pageView(role: PageRole): void {
+    const p = selected;
     const page = pageAt(p);
     const titles = {
       cover: ['Front cover', 'Page 1 · photo and title'],
@@ -1028,30 +1181,29 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     } as const;
     const [headTitle, headSub] = p === zine.pageCount && role === 'photo' ? ['Back cover', `Page ${p} · photo page`] : titles[role];
     panel.appendChild(h('div', { class: 'panel-head' }, h('h2', { text: headTitle }), h('span', { class: 'panel-sub', text: headSub })));
-    const extras = extrasControls(page);
-    if (role === 'photo' || role === 'text' || role === 'back') panel.appendChild(kindControls(role));
-    if (selItem) panel.appendChild(extras);
-    if (role === 'cover') {
-      // The Add/Replace photo row goes first, above the title settings; the rest of the photo controls stay below.
-      const photoGroup = photoControls(page);
-      panel.appendChild(h('div', { class: 'group' }, photoGroup.firstElementChild!));
-      panel.appendChild(titleControls(page));
-      panel.appendChild(photoGroup);
-      panel.appendChild(bleedControls(true));
-    } else if (role === 'photo') {
-      panel.appendChild(photoControls(page));
-      panel.appendChild(bleedControls(false));
-    } else if (role === 'text') {
-      panel.appendChild(textControls(page));
-    } else {
-      panel.appendChild(backControls(page));
-    }
-    if (!selItem) panel.appendChild(extras);
-    panel.appendChild(backgroundControls(page));
-    // The back cover has no facing page, so there is nothing to swap there.
-    if ((role === 'photo' || role === 'text') && p !== zine.pageCount) panel.appendChild(proControls());
-    const v = views.find((x) => x.p === p);
-    if (v) draw(v);
+    if (role !== 'cover') panel.appendChild(kindControls(role));
+    if (role === 'cover') panel.appendChild(wordsGroup(page, false));
+    if (photoCapable(p)) panel.append(photoRow(page), bleedControls(role === 'cover'));
+    else if (role === 'text') panel.appendChild(textControls(page));
+    else panel.appendChild(backControls(page));
+    panel.appendChild(addControls(page));
+    const open: Tool[] = [];
+    if (photoCapable(p) && page.photo) open.push({ id: 'photo', label: 'Photo', icon: 'crop', open: 'photo' });
+    const field = wordsField(p);
+    if (field) open.push({ id: 'text', label: field === 'title' ? 'Title style' : 'Text style', icon: 'font', open: 'text' });
+    open.push({ id: 'background', label: 'Background', icon: 'grid', open: 'background' });
+    open.push({ id: 'zine', label: 'Whole zine', icon: 'book', open: 'zine' });
+    toolRow(open, '');
+  }
+
+  /** The back cover has no facing page, so there is nothing to swap there. */
+  const hasSides = (role: PageRole): boolean => (role === 'photo' || role === 'text') && selected !== zine.pageCount;
+
+  function photoRow(page: Page): HTMLDivElement {
+    const add = h('button', { class: 'btn secondary sm', type: 'button', onClick: () => openPicker(selected) }, icon('imagePlus', 18), h('span', { text: page.photo ? 'Replace photo' : 'Add photo' }));
+    // The tour lights the button itself, not the whole row.
+    add.dataset.tour = 'photo';
+    return h('div', { class: 'row' }, add);
   }
 
   /** Any inner page can be a photo page or a text page, whatever the layout. */
@@ -1078,150 +1230,148 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     return h('div', { class: 'group', 'data-testid': 'page-kind', 'data-tour': 'page-kind' }, seg);
   }
 
-  function photoControls(page: Page): HTMLDivElement {
+  function photoView(page: Page): void {
+    viewHead('Photo', pageTitle(selected), () => setView('page'));
     const has = Boolean(page.photo);
+    const tools: Tool[] = [
+      { id: 'crop', label: 'Crop', icon: 'crop' },
+      { id: 'rotate', label: 'Rotate', icon: 'rotR' },
+      { id: 'straighten', label: 'Straighten', icon: 'straighten' },
+      { id: 'position', label: 'Position', icon: 'move' },
+    ];
+    const on = tools.some((t) => t.id === tool) ? tool : 'crop';
+
     const add = h('button', { class: 'btn secondary sm', type: 'button', onClick: () => openPicker(selected) }, icon('imagePlus', 18), h('span', { text: has ? 'Replace photo' : 'Add photo' }));
-    // The tour lights the buttons themselves, not the whole row.
-    add.dataset.tour = 'photo';
     const topRow = h('div', { class: 'row' }, add);
     if (has) {
-      const remove = fab('trash', 'Remove photo', removePhoto, 'icon-btn ink');
-      remove.dataset.tour = 'photo';
-      topRow.appendChild(remove);
+      const reset = h('button', { class: 'link-btn reset-photo', type: 'button' }, 'Reset');
+      reset.addEventListener('click', () => {
+        if (!page.photo) return;
+        Object.assign(page.photo, { zoom: 1, quarter: 0, fine: 0, panX: 0, panY: 0 });
+        buildPanel();
+        redraw(selected);
+        commit();
+      });
+      topRow.append(fab('trash', 'Remove photo', removePhoto, 'icon-btn ink'), reset);
     }
 
     const ph = page.photo || newPhoto('');
-    const modeText = (m: string) => (m === 'fill' ? 'Covers the slot; drag to choose the crop.' : 'Shows the whole photo with a paper border.');
-    const modeNote = h('p', { class: 'note', text: modeText(ph.mode) });
-    const mode = segmented({
-      label: 'Photo sizing',
-      options: [
-        { value: 'fill', label: 'Fill' },
-        { value: 'fit', label: 'Fit' },
-      ],
-      value: ph.mode,
-      onChange: (val) => {
-        if (!page.photo) return;
-        page.photo.mode = val as Photo['mode'];
-        page.photo.panX = 0;
-        page.photo.panY = 0;
-        mode.setValue(val);
-        modeNote.textContent = modeText(val);
-        redraw(selected);
-        commit();
-      },
-    });
-
-    const zoom = slider({
-      id: 'ctl-zoom',
-      label: 'Zoom',
-      min: PHOTO.zoomMin,
-      max: PHOTO.zoomMax,
-      step: 0.01,
-      value: ph.zoom,
-      format: (x) => `${x.toFixed(2)}×`,
-      onInput: (x) => {
-        if (!page.photo) return;
-        page.photo.zoom = x;
-        clampPhoto(selected, page.photo);
-        refs.pos?.();
-        redraw(selected);
-      },
-      onChange: () => commit(),
-    });
-    refs.zoom = zoom;
-
-    const fine = slider({
-      id: 'ctl-rot',
-      label: 'Straighten',
-      min: PHOTO.fineRotateMin,
-      max: PHOTO.fineRotateMax,
-      step: 0.5,
-      value: ph.fine,
-      format: (x) => `${x > 0 ? '+' : ''}${x}°`,
-      onInput: (x) => {
-        if (!page.photo) return;
-        page.photo.fine = x;
-        clampPhoto(selected, page.photo);
-        refs.pos?.();
-        redraw(selected);
-      },
-      onChange: () => commit(),
-    });
-    const quarter = (dir: number) => {
-      if (!page.photo) return;
-      page.photo.quarter = (page.photo.quarter + dir + 4) % 4;
-      clampPhoto(selected, page.photo);
-      refs.pos?.();
-      redraw(selected);
-      commit();
-    };
-    const reset = h('button', { class: 'link-btn', type: 'button' }, 'Reset');
-    reset.addEventListener('click', () => {
-      if (!page.photo) return;
-      Object.assign(page.photo, { zoom: 1, quarter: 0, fine: 0, panX: 0, panY: 0 });
-      zoom.setValue(1);
-      fine.setValue(0);
-      refs.pos?.();
-      redraw(selected);
-      commit();
-    });
-    const rotRow = h(
-      'div',
-      { class: 'row rot-row' },
-      h('span', { class: 'slider-label', text: 'Rotate' }),
-      fab('rotL', 'Rotate left 90°', () => quarter(-1), 'icon-btn ink'),
-      fab('rotR', 'Rotate right 90°', () => quarter(1), 'icon-btn ink'),
-      reset,
-    );
-    // Advanced: exact position on a 0 to 100 scale (50 is centred). Only for people who want it.
-    const limits = () => {
-      const src = page.photo ? peekPreview(page.photo.imageId) : null;
-      return src && page.photo ? panLimitFractions(slotFor(selected), page.photo, src.w, src.h) : null;
-    };
-    const scaleOf = (pan: number, lim: number) => (lim > 1e-6 ? Math.round(clamp(50 + (pan / lim) * 50, 0, 100)) : 50);
-    const posSlider = (id: string, label: string, axis: 'x' | 'y') =>
-      slider({
-        id,
-        label,
-        min: 0,
-        max: 100,
-        step: 1,
-        value: 50,
-        format: (v) => String(v),
-        onInput: (v) => {
-          const L = limits();
-          if (!L || !page.photo) return;
-          const pan = ((v - 50) / 50) * (axis === 'x' ? L.x : L.y);
-          if (axis === 'x') page.photo.panX = pan;
-          else page.photo.panY = pan;
+    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }));
+    if (on === 'crop') {
+      if (!pageFullBleed(zine, selected)) {
+        const modeText = (m: string) => (m === 'fill' ? 'Covers the slot; drag to choose the crop.' : 'Shows the whole photo with a paper border.');
+        const modeNote = h('p', { class: 'note', text: modeText(ph.mode) });
+        const mode = segmented({
+          label: 'Photo sizing',
+          options: [
+            { value: 'fill', label: 'Fill' },
+            { value: 'fit', label: 'Fit' },
+          ],
+          value: ph.mode,
+          onChange: (val) => {
+            if (!page.photo) return;
+            page.photo.mode = val as Photo['mode'];
+            page.photo.panX = 0;
+            page.photo.panY = 0;
+            mode.setValue(val);
+            modeNote.textContent = modeText(val);
+            redraw(selected);
+            commit();
+          },
+        });
+        fs.append(mode, modeNote);
+      }
+      const zoom = slider({
+        id: 'ctl-zoom',
+        label: 'Zoom',
+        min: PHOTO.zoomMin,
+        max: PHOTO.zoomMax,
+        step: 0.01,
+        value: ph.zoom,
+        format: (x) => `${x.toFixed(2)}×`,
+        onInput: (x) => {
+          if (!page.photo) return;
+          page.photo.zoom = x;
           clampPhoto(selected, page.photo);
           redraw(selected);
         },
         onChange: () => commit(),
       });
-    const posX = posSlider('ctl-posx', 'Left to right', 'x');
-    const posY = posSlider('ctl-posy', 'Top to bottom', 'y');
-    refs.pos = () => {
-      const L = limits();
-      const cur = page.photo;
-      if (!L || !cur) return;
-      posX.setValue(scaleOf(cur.panX, L.x));
-      posY.setValue(scaleOf(cur.panY, L.y));
-    };
-    refs.pos();
-    const advanced = h(
-      'details',
-      { class: 'advanced' },
-      h('summary', { text: 'Exact position (advanced)' }),
-      h('p', { class: 'note', text: 'Move the photo on a scale of 0 to 100. 50 is centred; 0 and 100 are the edges of how far it can move at this zoom.' }),
-      posX,
-      posY,
-    );
+      refs.zoom = zoom;
+      fs.appendChild(zoom);
+    } else if (on === 'rotate') {
+      const quarter = (dir: number) => {
+        if (!page.photo) return;
+        page.photo.quarter = (page.photo.quarter + dir + 4) % 4;
+        clampPhoto(selected, page.photo);
+        redraw(selected);
+        commit();
+      };
+      fs.appendChild(
+        h('div', { class: 'row rot-row' }, h('span', { class: 'slider-label', text: 'Rotate' }), fab('rotL', 'Rotate left 90°', () => quarter(-1), 'icon-btn ink'), fab('rotR', 'Rotate right 90°', () => quarter(1), 'icon-btn ink')),
+      );
+    } else if (on === 'straighten') {
+      fs.appendChild(
+        slider({
+          id: 'ctl-rot',
+          label: 'Straighten',
+          min: PHOTO.fineRotateMin,
+          max: PHOTO.fineRotateMax,
+          step: 0.5,
+          value: ph.fine,
+          format: (x) => `${x > 0 ? '+' : ''}${x}°`,
+          onInput: (x) => {
+            if (!page.photo) return;
+            page.photo.fine = x;
+            clampPhoto(selected, page.photo);
+            redraw(selected);
+          },
+          onChange: () => commit(),
+        }),
+      );
+    } else {
+      // Exact position on a 0 to 100 scale (50 is centred).
+      const limits = () => {
+        const src = page.photo ? peekPreview(page.photo.imageId) : null;
+        return src && page.photo ? panLimitFractions(slotFor(selected), page.photo, src.w, src.h) : null;
+      };
+      const scaleOf = (pan: number, lim: number) => (lim > 1e-6 ? Math.round(clamp(50 + (pan / lim) * 50, 0, 100)) : 50);
+      const posSlider = (id: string, label: string, axis: 'x' | 'y') =>
+        slider({
+          id,
+          label,
+          min: 0,
+          max: 100,
+          step: 1,
+          value: 50,
+          format: (v) => String(v),
+          onInput: (v) => {
+            const L = limits();
+            if (!L || !page.photo) return;
+            const pan = ((v - 50) / 50) * (axis === 'x' ? L.x : L.y);
+            if (axis === 'x') page.photo.panX = pan;
+            else page.photo.panY = pan;
+            clampPhoto(selected, page.photo);
+            redraw(selected);
+          },
+          onChange: () => commit(),
+        });
+      const posX = posSlider('ctl-posx', 'Left to right', 'x');
+      const posY = posSlider('ctl-posy', 'Top to bottom', 'y');
+      refs.pos = () => {
+        const L = limits();
+        const cur = page.photo;
+        if (!L || !cur) return;
+        posX.setValue(scaleOf(cur.panX, L.x));
+        posY.setValue(scaleOf(cur.panY, L.y));
+      };
+      refs.pos();
+      fs.append(posX, posY, h('p', { class: 'note', text: '50 is centred; 0 and 100 are the edges of how far the photo can move at this zoom.' }));
+    }
     const dpi = h('p', { class: 'dpi-line' });
     refs.dpi = dpi;
-    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }), ...(pageFullBleed(zine, selected) ? [] : [mode, modeNote]), zoom, rotRow, fine, advanced);
-    return h('div', { class: 'group' }, topRow, fs, dpi);
+    panel.append(topRow, fs, dpi);
+    toolRow(tools, on);
   }
 
   /** Full-bleed: photos run edge to edge with no margin. Applies to every photo page and the cover. */
@@ -1322,8 +1472,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           : `About ${d} DPI at this size: too low for a sharp print. Use a larger photo or zoom out.`;
   }
 
-  type TextField = 'title' | 'caption' | 'body' | 'backText';
-
   /**
    * A text input whose edits are refused once the page is full, and which
    * drops characters the print font doesn't have (D13f).
@@ -1337,6 +1485,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     rows = 3,
     placeholder,
     onAccepted,
+    bar = false,
   }: {
     id: string;
     multiline: boolean;
@@ -1346,6 +1495,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     rows?: number;
     placeholder: string;
     onAccepted?: (v: string, t: PageTextLayout | null) => void;
+    bar?: boolean;
   }): { el: HTMLInputElement | HTMLTextAreaElement; meta: HTMLDivElement } {
     const attrs = { class: 'field', id, maxlength: limit, placeholder, autocomplete: 'off', spellcheck: 'true' };
     const el: HTMLInputElement | HTMLTextAreaElement = multiline ? h('textarea', { ...attrs, rows }) : h('input', { ...attrs, type: 'text' });
@@ -1405,8 +1555,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       commit(`text:${field}:${selected}`);
     });
     el.addEventListener('blur', () => history.breakMerge());
-    const bar = styleBar(page, field, el, showNote);
-    return { el, meta: h('div', { class: 'field-meta-wrap' }, h('div', { class: 'field-meta' }, full, counter), bar) };
+    const style = bar ? styleBar(page, field, el, showNote) : null;
+    return { el, meta: h('div', { class: 'field-meta-wrap' }, h('div', { class: 'field-meta' }, full, counter), style) };
   }
 
   /** Bold / italic / underline for the selection, block alignment and font. */
@@ -1453,13 +1603,20 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     el.addEventListener('mouseup', sync);
     sync();
     const usual: BlockAlign = field === 'backText' ? 'center' : 'left';
-    const alignNames: Record<BlockAlign, string> = { left: 'Left', center: 'Centre', right: 'Right', justify: 'Justify (even edges)' };
-    const alignSel = h('select', { class: 'field style-align', 'aria-label': 'Alignment' }) as HTMLSelectElement;
-    for (const a of ['left', 'center', 'right', 'justify'] as BlockAlign[]) alignSel.appendChild(h('option', { value: a, text: alignNames[a] }));
-    alignSel.value = page.textStyle?.align ?? usual;
-    alignSel.addEventListener('change', () => {
-      const v = alignSel.value as BlockAlign;
-      if (!setStyle({ ...page.textStyle, align: v === usual ? undefined : v })) alignSel.value = page.textStyle?.align ?? usual;
+    const align = segmented({
+      label: 'Alignment',
+      small: true,
+      options: [
+        { value: 'left', label: 'Left' },
+        { value: 'center', label: 'Centre' },
+        { value: 'right', label: 'Right' },
+        { value: 'justify', label: 'Justify' },
+      ],
+      value: page.textStyle?.align ?? usual,
+      onChange: (val) => {
+        const v = val as BlockAlign;
+        if (setStyle({ ...page.textStyle, align: v === usual ? undefined : v })) align.setValue(v);
+      },
     });
     const fontSel = h('select', { class: 'field style-font', 'aria-label': 'Font' }) as HTMLSelectElement;
     for (const id of FONT_IDS) {
@@ -1479,25 +1636,69 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     });
     const group = (title: string, ...kids: HTMLElement[]) =>
       h('div', { class: 'style-group' }, h('span', { class: 'style-title', text: title }), h('div', { class: 'row' }, ...kids));
-    return h('div', { class: 'style-bar' }, group('Style', ...markBtns), group('Alignment', alignSel), group('Font', fontSel));
+    return h('div', { class: 'style-bar' }, group('Style', ...markBtns), group('Font', fontSel), h('div', { class: 'style-group wide' }, h('span', { class: 'style-title', text: 'Alignment' }), align));
   }
 
-  function titleControls(page: Page): HTMLDivElement {
+  /** The page's words. [styled] adds bold/italic/underline, alignment and font. */
+  function wordsGroup(page: Page, styled: boolean): HTMLDivElement {
+    const field = wordsField(selected)!;
+    const id = { title: 'ctl-title', caption: 'ctl-caption', body: 'ctl-body', backText: 'ctl-back' }[field];
+    const sizeNote = h('p', { class: 'note' });
+    const showSize = (t: PageTextLayout | null) => {
+      const r = fullTextRangePt(size().widthMm, page.textSize);
+      sizeNote.textContent = t
+        ? `Set at ${t.sizePt.toFixed(1)} pt. Text shrinks to fit, down to ${r.min.toFixed(1)} pt.`
+        : `Text starts at ${r.max.toFixed(1)} pt and shrinks to fit, down to ${r.min.toFixed(1)} pt.`;
+    };
     const g = guardedText({
-      id: 'ctl-title',
-      multiline: false,
-      field: 'title',
-      limit: TEXT_LIMITS.title,
+      id,
+      field,
       page,
-      placeholder: 'Your zine’s title',
-      onAccepted: (v) => {
-        if (zine.nameLinked) {
+      bar: styled,
+      multiline: field === 'caption' || field === 'body',
+      rows: field === 'body' ? (styled ? 3 : 6) : 2,
+      limit: { title: TEXT_LIMITS.title, caption: TEXT_LIMITS.caption, body: TEXT_LIMITS.full, backText: TEXT_LIMITS.back }[field],
+      placeholder: { title: 'Your zine’s title', caption: 'A short line at the bottom of the page', body: 'Write as much as the page holds', backText: 'A date, a credit, a thank-you' }[field],
+      onAccepted: (v, t) => {
+        if (field === 'title' && zine.nameLinked) {
           zine.name = v.trim() || 'Untitled zine';
           syncHeader();
         }
+        if (field === 'body') showSize(t);
       },
     });
-    return h('div', { class: 'group', 'data-tour': 'cover-title' }, h('label', { class: 'field-label', for: 'ctl-title', text: 'Cover title' }), g.el, g.meta);
+    const wrap = h('div', { class: 'group' }, h('label', { class: styled ? 'sr-only' : 'field-label', for: id, text: WORDS[field] }), g.el, g.meta);
+    if (field === 'title') wrap.dataset.tour = 'cover-title';
+    if (field === 'body') {
+      if (styled) {
+        const sizeSeg = segmented({
+          label: 'Text size',
+          options: [
+            { value: 'small', label: 'Small' },
+            { value: 'medium', label: 'Medium' },
+            { value: 'large', label: 'Large' },
+          ],
+          value: page.textSize ?? 'medium',
+          onChange: (val) => {
+            if (val === 'medium') delete page.textSize;
+            else page.textSize = val as TextSize;
+            sizeSeg.setValue(val);
+            redraw(selected);
+            commit();
+            showSize(pageTextLayout(zine, selected));
+          },
+        });
+        wrap.appendChild(sizeSeg);
+      }
+      showSize(pageTextLayout(zine, selected));
+      wrap.appendChild(sizeNote);
+    }
+    return wrap;
+  }
+
+  function textView(page: Page): void {
+    viewHead(WORDS[wordsField(selected)!], pageTitle(selected), () => setView('page'));
+    panel.appendChild(wordsGroup(page, true));
   }
 
   function textControls(page: Page): HTMLDivElement {
@@ -1519,48 +1720,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       },
     });
     wrap.appendChild(seg);
-    if (page.textMode === 'caption') {
-      const g = guardedText({ id: 'ctl-caption', multiline: true, rows: 3, field: 'caption', limit: TEXT_LIMITS.caption, page, placeholder: 'A short line at the bottom of the page' });
-      wrap.append(h('label', { class: 'field-label', for: 'ctl-caption', text: 'Caption' }), g.el, g.meta);
-    } else if (page.textMode === 'full') {
-      const sizeNote = h('p', { class: 'note' });
-      const showSize = (t: PageTextLayout | null) => {
-        const r = fullTextRangePt(size().widthMm, page.textSize);
-        sizeNote.textContent = t
-          ? `Set at ${t.sizePt.toFixed(1)} pt. Text shrinks to fit, down to ${r.min.toFixed(1)} pt.`
-          : `Text starts at ${r.max.toFixed(1)} pt and shrinks to fit, down to ${r.min.toFixed(1)} pt.`;
-      };
-      showSize(pageTextLayout(zine, selected));
-      const g = guardedText({
-        id: 'ctl-body',
-        multiline: true,
-        rows: 7,
-        field: 'body',
-        limit: TEXT_LIMITS.full,
-        page,
-        placeholder: 'Write as much as the page holds',
-        onAccepted: (_, t) => showSize(t),
-      });
-      const sizeSeg = segmented({
-        label: 'Text size',
-        options: [
-          { value: 'small', label: 'Small' },
-          { value: 'medium', label: 'Medium' },
-          { value: 'large', label: 'Large' },
-        ],
-        value: page.textSize ?? 'medium',
-        onChange: (val) => {
-          if (val === 'medium') delete page.textSize;
-          else page.textSize = val as TextSize;
-          redraw(selected);
-          commit();
-          showSize(pageTextLayout(zine, selected));
-        },
-      });
-      wrap.append(h('label', { class: 'field-label', for: 'ctl-body', text: 'Page text' }), g.el, g.meta, sizeSeg, sizeNote);
-    } else {
-      wrap.appendChild(h('p', { class: 'note', text: 'This page prints empty. Good for breathing room.' }));
-    }
+    if (page.textMode === 'blank') wrap.appendChild(h('p', { class: 'note', text: 'This page prints empty. Good for breathing room.' }));
+    else wrap.appendChild(wordsGroup(page, false));
     return wrap;
   }
 
@@ -1582,10 +1743,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       },
     });
     wrap.appendChild(seg);
-    if (page.backMode === 'text') {
-      const g = guardedText({ id: 'ctl-back', multiline: false, field: 'backText', limit: TEXT_LIMITS.back, page, placeholder: 'A date, a credit, a thank-you' });
-      wrap.append(h('label', { class: 'field-label', for: 'ctl-back', text: 'Back cover line' }), g.el, g.meta);
-    }
+    if (page.backMode === 'text') wrap.appendChild(wordsGroup(page, false));
     return wrap;
   }
 
@@ -1594,12 +1752,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     zine.pages.forEach((_, i) => markThumb(i + 1));
   }
 
-  function backgroundControls(page: Page): HTMLDivElement {
-    const note = h('p', { class: 'note bg-note' });
-    const showNote = () => {
-      note.textContent = `Same as zine follows the zine background (${backgroundSummary(zineBackground(zine))}). Plain shows no pattern on this page.`;
-    };
-    showNote();
+  function backgroundView(page: Page): void {
+    viewHead('Background', pageTitle(selected), () => setView('page'));
+    const summary = backgroundSummary(zineBackground(zine));
     const seg = segmented({
       label: 'Background for this page',
       small: true,
@@ -1613,26 +1768,32 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         commit();
       },
     });
+    panel.append(
+      seg,
+      h('p', { class: 'note bg-note', text: `Same as zine follows the zine background (${summary}). Plain shows no pattern on this page.` }),
+      h('div', { class: 'nav-rows' }, navRow('Zine background', summary, 'open-zine', () => setView('zine'))),
+    );
+  }
+
+  function zineView(role: PageRole): void {
+    viewHead('Whole zine', `${zine.pageCount} pages`, () => setView('page'));
     const controls = backgroundSettingsControls({
       app,
       zine,
       onChange: (bg, live) => {
         zine.background = bg;
-        showNote();
         redrawAll();
         if (!live) commit();
       },
       hasOverrides: () => hasPageOverrides(zine),
       onResetPages: () => {
         zine.pages.forEach((pg) => (pg.background = 'inherit'));
-        seg.setValue('inherit');
         redrawAll();
         commit();
       },
     });
-    const open = h('details', { class: 'advanced bg-fine', open: bgOpen }, h('summary', { text: 'Zine background and fine-tune' }), ...controls);
-    open.addEventListener('toggle', () => (bgOpen = open.open));
-    return h('div', { class: 'group' }, h('p', { class: 'field-label', text: 'Background' }), seg, h('div', { class: 'row bg-row' }, note, open));
+    if (hasSides(role)) panel.appendChild(proControls());
+    panel.appendChild(h('div', { class: 'group bg-fine' }, ...controls));
   }
 
   function proControls(): HTMLDivElement {
@@ -1668,9 +1829,11 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function swapSides(spreadOnly: boolean): void {
     if (!app.sampleLayoutOrUpgrade(zine)) return;
     const scroll = panel.scrollTop;
+    const keep = view;
     const chip = spreadOnly ? 'Swap just this spread' : 'Swap photo/text sides';
     zine = spreadOnly ? swapSpread(zine, selected) : swapLayout(zine);
     selected = partnerPage(zine, selected);
+    view = keep;
     buildSpread();
     buildPanel();
     panel.scrollTop = scroll;
@@ -1761,7 +1924,12 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   };
   panel.addEventListener('beforeinput', onBeforeInput);
 
-  setEditorPage((p) => select(p));
+  setEditorPage((p) => {
+    selItem = null;
+    view = 'page';
+    tool = '';
+    select(p);
+  });
 
   return {
     onProChange() {

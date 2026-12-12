@@ -25,6 +25,9 @@ enum TextEditResult { accepted, full, charsRemoved }
 
 enum SaveStatus { saved, saving, error }
 
+/// What the panel is about (#122). A selected box takes over from the view.
+enum PanelView { page, photo, text, background, zine }
+
 typedef ImageSizeOf = ({double w, double h})? Function(String imageId);
 
 class EditorController extends ChangeNotifier {
@@ -72,9 +75,61 @@ class EditorController extends ChangeNotifier {
 
   // ------------------------------------------------------------ selection
 
+  PanelView _view = PanelView.page;
+  String _tool = '';
+
+  /// The panel's view, falling back to the page view when the page no longer
+  /// has what the view was about.
+  PanelView get view => switch (_view) {
+        PanelView.photo when !photoCapable(_selected) => PanelView.page,
+        PanelView.text when wordsField(_selected) == null => PanelView.page,
+        _ => _view,
+      };
+
+  /// The open tool in the view's bottom row ('' is the first one).
+  String get tool => _tool;
+
+  /// The words page [p] holds, if any.
+  TextField? wordsField(int p) {
+    final pg = zine.pages[p - 1];
+    return switch (pageRole(zine, p)) {
+      PageRole.cover => TextField.title,
+      PageRole.text => switch (pg.textMode) { TextMode.caption => TextField.caption, TextMode.full => TextField.body, _ => null },
+      PageRole.back => pg.backMode == BackMode.text ? TextField.backText : null,
+      _ => null,
+    };
+  }
+
+  void setView(PanelView view, {String tool = ''}) {
+    if (view == _view && tool == _tool && _itemId == null) return;
+    _view = view;
+    _tool = tool;
+    _itemId = null;
+    _history.breakCoalescing();
+    notifyListeners();
+  }
+
+  void setTool(String tool) {
+    if (tool == _tool) return;
+    _tool = tool;
+    notifyListeners();
+  }
+
+  /// The tour starts each editor step from the page view.
+  void showPage(int p) {
+    select(p);
+    setView(PanelView.page);
+  }
+
+  void _toPageView() {
+    _view = PanelView.page;
+    _tool = '';
+  }
+
   void select(int p) {
     if (p == _selected) return;
     _itemId = null;
+    _toPageView();
     _selected = p.clamp(1, zine.pageCount);
     _history.breakCoalescing();
     notifyListeners();
@@ -321,6 +376,8 @@ class EditorController extends ChangeNotifier {
   void selectItem(int p, String? id) {
     if (p == _selected && id == _itemId) return;
     select(p);
+    if (id != _itemId) _tool = '';
+    if (id == null) _view = PanelView.page;
     _itemId = id;
     _history.breakCoalescing();
     notifyListeners();
@@ -330,6 +387,7 @@ class EditorController extends ChangeNotifier {
     final f = freeFrac(kind);
     final added = PageItem(id: uid('x'), kind: kind, x: f.x, y: f.y, w: f.w, h: f.h);
     _itemId = added.id;
+    _tool = '';
     _history.breakCoalescing();
     _commit(_withPage(zine, _selected, page.copyWith(items: [...page.items, added])));
     return added.id;
@@ -339,6 +397,7 @@ class EditorController extends ChangeNotifier {
     final id = _itemId;
     if (id == null) return;
     _itemId = null;
+    _toPageView();
     _commit(_withPage(zine, _selected, page.copyWith(items: [for (final it in page.items) if (it.id != id) it])));
   }
 
