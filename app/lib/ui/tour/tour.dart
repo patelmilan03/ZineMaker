@@ -81,7 +81,7 @@ const tourSteps = [
     TourScreen.editor,
     'photo',
     'The cover photo',
-    'Replace or adjust the photo here. This is optional.',
+    'Replace the photo here. This is optional.',
   ),
   TourStep(
     TourScreen.editor,
@@ -649,7 +649,7 @@ class _Spot extends CustomPainter {
   const _Spot(this.hole, this.ring, this.inArea);
   final Rect? hole;
 
-  /// Outlined instead of the hole when the hole is a scrolling area.
+  /// Lit and outlined instead of the hole when the hole is a scrolling area.
   final Rect? ring;
   final bool inArea;
 
@@ -661,15 +661,19 @@ class _Spot extends CustomPainter {
       canvas.drawPath(dim, Paint()..color = const Color(0x8C23222B));
       return;
     }
-    final spot = RRect.fromRectAndRadius(h, const Radius.circular(14));
+    // Inside a scrolling area only the target is lit; the area itself stays reachable to scroll (#103).
+    final lit = inArea ? ring : h;
+    if (lit == null) {
+      canvas.drawPath(dim, Paint()..color = const Color(0x8C23222B));
+      return;
+    }
+    final spot = RRect.fromRectAndRadius(lit, const Radius.circular(14));
     canvas.drawPath(
       Path.combine(PathOperation.difference, dim, Path()..addRRect(spot)),
       Paint()..color = const Color(0x8C23222B),
     );
-    final outline = inArea ? ring : h;
-    if (outline == null) return;
     // Dark ring with a white halo, so it shows on the white panel and on the dimmed page (#83).
-    final ringRect = RRect.fromRectAndRadius(outline, const Radius.circular(14));
+    final ringRect = RRect.fromRectAndRadius(lit, const Radius.circular(14));
     for (final (width, color) in const [(7.0, Colors.white), (3.0, Color(0xFF3D3791))]) {
       canvas.drawRRect(
         ringRect,

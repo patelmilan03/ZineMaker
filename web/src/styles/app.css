@@ -594,6 +594,7 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
 .tour-layer { position: fixed; inset: 0; z-index: 900; pointer-events: none; }
 .tour-layer[hidden] { display: none; }
 .tour-block { position: fixed; pointer-events: auto; background: rgba(35, 34, 43, 0.55); }
+.tour-shade { position: fixed; pointer-events: none; background: rgba(35, 34, 43, 0.55); }
 .tour-ring { position: fixed; border: 3px solid #3d3791; box-shadow: 0 0 0 2px #fff; border-radius: 12px; box-sizing: border-box; }
 .tour-card {
   position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));

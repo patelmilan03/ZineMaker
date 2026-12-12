@@ -650,8 +650,14 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function photoControls(page: Page): HTMLDivElement {
     const has = Boolean(page.photo);
     const add = h('button', { class: 'btn secondary sm', type: 'button', onClick: () => openPicker(selected) }, icon('imagePlus', 18), h('span', { text: has ? 'Replace photo' : 'Add photo' }));
-    const topRow = h('div', { class: 'row', 'data-tour': 'photo' }, add);
-    if (has) topRow.appendChild(fab('trash', 'Remove photo', removePhoto, 'icon-btn ink'));
+    // The tour lights the buttons themselves, not the whole row.
+    add.dataset.tour = 'photo';
+    const topRow = h('div', { class: 'row' }, add);
+    if (has) {
+      const remove = fab('trash', 'Remove photo', removePhoto, 'icon-btn ink');
+      remove.dataset.tour = 'photo';
+      topRow.appendChild(remove);
+    }
 
     const ph = page.photo || newPhoto('');
     const modeText = (m: string) => (m === 'fill' ? 'Covers the slot; drag to choose the crop.' : 'Shows the whole photo with a paper border.');

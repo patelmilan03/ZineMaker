@@ -24,7 +24,7 @@ export const TOUR_STEPS: readonly Step[] = [
   { screen: 'home', target: 'new', title: 'Start a zine', text: 'Press New. We’ll make a third one together.' },
   { screen: 'new', target: 'format', title: 'Format and paper', text: 'A mini-zine is one sheet, 8 pages and one cut. The form is filled in for you.' },
   { screen: 'new', target: 'create', title: 'Create it', text: 'Press Create. It opens Field Notes, already filled in.' },
-  { screen: 'editor', target: 'photo', title: 'The cover photo', text: 'Replace or adjust the photo here. This is optional.' },
+  { screen: 'editor', target: 'photo', title: 'The cover photo', text: 'Replace the photo here. This is optional.' },
   { screen: 'editor', target: 'cover-title', title: 'The cover title', text: 'Type here to change the words on the cover.' },
   { screen: 'editor', target: 'strip', title: 'Other pages', text: 'Pick a page in this strip to add photos and words to it.', page: 5 },
   { screen: 'editor', target: 'editor-preview', title: 'Preview it', text: 'Press the book to flip through your zine.', page: 5 },
@@ -164,6 +164,7 @@ function end(): void {
 
 // ---------------------------------------------------------------- overlay
 let blocks: HTMLElement[] = [];
+let shades: HTMLElement[] = [];
 let ring: HTMLElement;
 let card: HTMLElement;
 let titleEl: HTMLElement;
@@ -175,6 +176,8 @@ let nextLabel: HTMLElement;
 function build(): void {
   layer?.remove();
   blocks = [0, 1, 2, 3].map(() => h('div', { class: 'tour-block' }));
+  // Dim the rest of a scrolling panel around the target. They let touches through, so the panel still scrolls.
+  shades = [0, 1, 2, 3].map(() => h('div', { class: 'tour-shade' }));
   ring = h('div', { class: 'tour-ring' });
   titleEl = h('p', { class: 'li-title' });
   textEl = h('p', { class: 'li-sub' });
@@ -194,7 +197,7 @@ function build(): void {
       h('button', { class: 'btn primary sm', type: 'button', 'data-testid': 'tour-next', onClick: next }, nextLabel),
     ),
   );
-  layer = h('div', { class: 'tour-layer' }, ...blocks, ring, card);
+  layer = h('div', { class: 'tour-layer' }, ...blocks, ...shades, ring, card);
   document.body.appendChild(layer);
   draw();
   cancelAnimationFrame(raf);
@@ -243,7 +246,7 @@ function follow(): void {
   const H = window.innerHeight;
   if (!els.length) {
     px(blocks[0]!, 0, 0, W, H);
-    blocks.slice(1).forEach((b) => px(b, 0, 0, 0, 0));
+    [...blocks.slice(1), ...shades].forEach((b) => px(b, 0, 0, 0, 0));
     ring.hidden = true;
     return;
   }
@@ -253,7 +256,7 @@ function follow(): void {
   }
   let rect = union(els.map((el) => el.getBoundingClientRect()));
   // Inside a scrolling area (the editor's settings): the whole area stays reachable so it
-  // can be scrolled, and the ring only shows the part of the target that is in view.
+  // can be scrolled, but only the part of the target that is in view is lit (#103).
   const area = scrollArea(els[0]!);
   let ringRect: Rect | null = rect;
   if (area) {
@@ -270,6 +273,18 @@ function follow(): void {
   px(blocks[2]!, 0, y, x, y2 - y);
   px(blocks[3]!, x2, y, W - x2, y2 - y);
   ring.hidden = !ringRect;
+  // Within a scrolling area, shade everything around the target (all of it when the target is out of view).
+  if (area) {
+    const lit = ringRect ?? { left: x, top: y, right: x, bottom: y };
+    const lx = Math.max(x, lit.left - 6);
+    const ly = Math.max(y, lit.top - 6);
+    const lx2 = ringRect ? Math.min(x2, lit.right + 6) : x;
+    const ly2 = ringRect ? Math.min(y2, lit.bottom + 6) : y;
+    px(shades[0]!, x, y, x2 - x, ly - y);
+    px(shades[1]!, x, ly2, x2 - x, y2 - ly2);
+    px(shades[2]!, x, ly, lx - x, ly2 - ly);
+    px(shades[3]!, lx2, ly, x2 - lx2, ly2 - ly);
+  } else shades.forEach((s) => px(s, 0, 0, 0, 0));
   if (ringRect) px(ring, Math.max(0, ringRect.left - 6), Math.max(0, ringRect.top - 6), Math.min(W, ringRect.right + 6) - Math.max(0, ringRect.left - 6), Math.min(H, ringRect.bottom + 6) - Math.max(0, ringRect.top - 6));
   // The card keeps to the half of the screen the spotlight isn't in.
   card.classList.toggle('top', Boolean(TOUR_STEPS[step]!.cardTop) || (y + y2) / 2 > H / 2);

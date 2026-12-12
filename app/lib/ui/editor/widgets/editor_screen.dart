@@ -563,7 +563,11 @@ class _Panel extends ConsumerWidget {
           const SizedBox(height: 14),
           if (role == PageRole.cover) ...[
             // Add/Replace photo first, above the title settings; the other photo controls stay below.
-            TourTarget(id: 'photo', child: _PhotoControls(controller: c, onPick: onPick, part: _PhotoPart.picker)),
+            // Only as wide as its buttons, so the tour lights just those.
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TourTarget(id: 'photo', child: IntrinsicWidth(child: _PhotoControls(controller: c, onPick: onPick, part: _PhotoPart.picker))),
+            ),
             const SizedBox(height: 14),
             TourTarget(id: 'cover-title', child: _GuardedText(controller: c, field: TextField.title, label: 'Cover title', hint: 'Your zine’s title')),
             const SizedBox(height: 14),
