@@ -8,6 +8,7 @@ import {
   pageRole,
   zinePageSize,
   spreadsOf,
+  uid,
   formatLabel,
   newPhoto,
   swapLayout,
@@ -36,6 +37,18 @@ import { printableOnly } from '../core/charset.ts';
 import { storageMode } from '../app/storage.ts';
 import { UndoHistory } from '../app/history.ts';
 import { setEditorPage } from './tour.ts';
+import {
+  ITEM_SLOTS,
+  slotFrac,
+  freeFrac,
+  contentBox,
+  itemAt,
+  moveFrac,
+  resizeFrac,
+  nextRotation,
+  type PageItem,
+  type ItemSlot,
+} from '../core/items.ts';
 import type { App, Params, ScreenApi } from '../app/app.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -54,7 +67,8 @@ interface View {
 
 type Gesture =
   | { type: 'tap' | 'pan' | 'none'; x: number; y: number; canPan: boolean; panX: number; panY: number }
-  | { type: 'pinch'; d0: number; z0: number };
+  | { type: 'pinch'; d0: number; z0: number }
+  | { type: 'item' | 'resize'; id: string; x: number; y: number; from: { x: number; y: number; w: number; h: number }; moved: boolean };
 
 export async function mount(host: HTMLElement, params: Params, app: App): Promise<ScreenApi> {
   const source = app.zine(params.id);
@@ -67,6 +81,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   let selected = clamp(params.page || 1, 1, zine.pageCount);
   let spreadIdx = spreads.findIndex((s) => s.includes(selected));
   let views: View[] = [];
+  let selItem: string | null = null; // the added text/photo being edited
   const thumbs = new Map<number, HTMLCanvasElement>();
   let bgOpen = false; // the zine background dropdown stays open across panel rebuilds
   let refs: { zoom?: Slider; dpi?: HTMLParagraphElement; pos?: () => void } = {};
@@ -318,6 +333,22 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       v.badge.title = 'Below 300 DPI at this size';
     }
     if (v.p === selected) updateDpiLine(info);
+    syncFrame(v);
+  }
+
+  /** The outline and resize handle around the selected item (never printed). */
+  function syncFrame(v: View): void {
+    const item = selectedItem(v.p);
+    let frame = v.wrap.querySelector<HTMLDivElement>('.item-frame');
+    if (!item) {
+      frame?.remove();
+      return;
+    }
+    if (!frame) {
+      frame = h('div', { class: 'item-frame', 'aria-hidden': 'true' }, h('span', { class: 'item-handle' }));
+      v.wrap.appendChild(frame);
+    }
+    Object.assign(frame.style, { left: `${item.x * 100}%`, top: `${item.y * 100}%`, width: `${item.w * 100}%`, height: `${item.h * 100}%` });
   }
 
   let drawRaf = 0;
@@ -367,6 +398,17 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         // ignore
       }
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) {
+        const rect = v.wrap.getBoundingClientRect();
+        const onHandle = (e.target as HTMLElement).classList.contains('item-handle');
+        const hit = onHandle ? selectedItem(v.p) : itemAt(pageAt(v.p).items, (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+        if (hit) {
+          swipe.blocked = true;
+          g = { type: onHandle ? 'resize' : 'item', id: hit.id, x: e.clientX, y: e.clientY, from: { x: hit.x, y: hit.y, w: hit.w, h: hit.h }, moved: false };
+          return;
+        }
+        if (selItem) deselectItem();
+      }
       const photo = photoOf();
       const canPan = Boolean(photoCapable(v.p) && photo && peekPreview(photo.imageId));
       if (canPan) swipe.blocked = true; // this drag moves the photo, not the page
@@ -379,6 +421,24 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     v.wrap.addEventListener('pointermove', (e) => {
       if (!pointers.has(e.pointerId) || !g) return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (g.type === 'item' || g.type === 'resize') {
+        const gi = g;
+        const item = pageAt(v.p).items?.find((it) => it.id === gi.id);
+        if (!item) return;
+        const dx = e.clientX - gi.x;
+        const dy = e.clientY - gi.y;
+        if (!gi.moved && Math.hypot(dx, dy) <= 5) return;
+        gi.moved = true;
+        e.preventDefault();
+        if (v.p !== selected) select(v.p, false);
+        selItem = gi.id;
+        const rect = v.wrap.getBoundingClientRect();
+        Object.assign(item, (gi.type === 'item' ? moveFrac : resizeFrac)(gi.from, dx / rect.width, dy / rect.height));
+        delete item.slot; // moved by hand: it sits freely now
+        redraw(v.p);
+        syncFrame(v);
+        return;
+      }
       const photo = photoOf();
       if (g.type === 'pinch') {
         if (pointers.size === 2 && photo) {
@@ -411,6 +471,13 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       if (!pointers.has(e.pointerId)) return;
       pointers.delete(e.pointerId);
       if (!g) return;
+      if (g.type === 'item' || g.type === 'resize') {
+        const { id, moved, type } = g;
+        g = null;
+        tapItem(v.p, id, !moved && type === 'item' && e.type === 'pointerup');
+        if (moved) commit();
+        return;
+      }
       if (g.type === 'tap' && pointers.size === 0) tapPage(v.p);
       if ((g.type === 'pan' || g.type === 'pinch') && pointers.size === 0) commit();
       if (pointers.size === 0) g = null;
@@ -426,7 +493,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       'wheel',
       (e) => {
         const photo = photoOf();
-        if (!photo || !photoCapable(v.p)) return;
+        if (!photo || !photoCapable(v.p) || selItem) return;
         e.preventDefault();
         photo.zoom = clamp(photo.zoom * Math.exp(-e.deltaY * 0.0015), PHOTO.zoomMin, PHOTO.zoomMax);
         clampPhoto(v.p, photo);
@@ -441,6 +508,29 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     );
 
     v.wrap.addEventListener('keydown', (e) => {
+      const item = selectedItem(v.p);
+      if (item && !e.ctrlKey && !e.metaKey) {
+        const step = e.shiftKey ? 0.1 : 0.01;
+        const d = e.key === 'ArrowLeft' ? [-step, 0] : e.key === 'ArrowRight' ? [step, 0] : e.key === 'ArrowUp' ? [0, -step] : e.key === 'ArrowDown' ? [0, step] : null;
+        if (d) {
+          e.preventDefault();
+          Object.assign(item, moveFrac(item, d[0]!, d[1]!));
+          delete item.slot;
+          redraw(v.p);
+          syncFrame(v);
+          commit(`item:${item.id}`);
+          return;
+        }
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          e.preventDefault();
+          removeItem();
+          return;
+        }
+        if (e.key === 'Escape') {
+          deselectItem();
+          return;
+        }
+      }
       const photo = photoOf();
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -491,14 +581,16 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   // ------------------------------------------------------------ photos
   let pickerTarget: number | null = null;
-  function openPicker(p: number): void {
+  let pickerItem: string | null = null;
+  function openPicker(p: number, itemId: string | null = null): void {
     pickerTarget = p;
+    pickerItem = itemId;
     fileInput.value = '';
     fileInput.click();
   }
   fileInput.addEventListener('change', () => {
     const f = fileInput.files?.[0];
-    if (f && pickerTarget) void importPhoto(pickerTarget, f);
+    if (f && pickerTarget) void (pickerItem ? importItemPhoto(pickerTarget, pickerItem, f) : importPhoto(pickerTarget, f));
   });
 
   async function importPhoto(p: number, file: File): Promise<void> {
@@ -530,9 +622,232 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     commit();
   }
 
+  // ------------------------------------------------------------ added items
+  function selectedItem(p: number): PageItem | null {
+    return (p === selected && selItem && pageAt(p).items?.find((it) => it.id === selItem)) || null;
+  }
+
+  function deselectItem(): void {
+    selItem = null;
+    buildPanel();
+    views.forEach((v) => syncFrame(v));
+  }
+
+  function tapItem(p: number, id: string, pick: boolean): void {
+    const wasSelected = selected === p && selItem === id;
+    if (p !== selected) select(p, false);
+    selItem = id;
+    buildPanel();
+    views.forEach((v) => syncFrame(v));
+    const item = selectedItem(p);
+    // A tap on an empty photo slot, or a second tap on a text, goes straight to editing it.
+    if (pick && item?.kind === 'photo' && !item.photo) openPicker(p, id);
+    else if (pick && wasSelected && item?.kind === 'text') panel.querySelector<HTMLTextAreaElement>('#ctl-item-text')?.focus();
+  }
+
+  function addItem(kind: PageItem['kind']): void {
+    const page = pageAt(selected);
+    const item: PageItem = {
+      id: uid('x'),
+      kind,
+      ...freeFrac(kind),
+      rotation: 0,
+      ...(kind === 'text' ? { text: '', size: 'medium' as TextSize, align: 'center' as BlockAlign } : { photo: null }),
+    };
+    page.items = [...(page.items ?? []), item];
+    selItem = item.id;
+    redraw(selected);
+    buildPanel();
+    commit();
+    if (kind === 'photo') openPicker(selected, item.id);
+    else panel.querySelector<HTMLTextAreaElement>('#ctl-item-text')?.focus();
+  }
+
+  function removeItem(): void {
+    const page = pageAt(selected);
+    page.items = (page.items ?? []).filter((it) => it.id !== selItem);
+    if (!page.items.length) delete page.items;
+    selItem = null;
+    buildPanel();
+    redraw(selected);
+    views.forEach((v) => syncFrame(v));
+    commit();
+  }
+
+  function clampItemPhoto(item: PageItem): void {
+    const src = item.photo && peekPreview(item.photo.imageId);
+    if (!item.photo || !src) return;
+    const { widthMm: W, heightMm: H } = size();
+    const r = resolvePhoto(contentBox(item, W, H), item.photo, src.w, src.h);
+    item.photo.panX = r.panX;
+    item.photo.panY = r.panY;
+  }
+
+  async function importItemPhoto(p: number, itemId: string, file: File): Promise<void> {
+    const v = views.find((x) => x.p === p);
+    if (v) v.busy.hidden = false;
+    try {
+      const id = await importImageFile(file, zine.id);
+      if (destroyed) return;
+      const item = pageAt(p).items?.find((it) => it.id === itemId);
+      if (!item) return;
+      item.photo = { ...newPhoto(id), mode: item.photo?.mode ?? 'fill' };
+      redraw(p);
+      buildPanel();
+      commit();
+    } catch (err) {
+      toast((err as Error).message || 'Couldn’t add that photo.', 'error');
+    } finally {
+      if (v) v.busy.hidden = true;
+    }
+  }
+
+  function extrasControls(page: Page): HTMLDivElement {
+    const item = selectedItem(selected);
+    const addRow = h(
+      'div',
+      { class: 'row' },
+      h('button', { class: 'btn secondary sm', type: 'button', 'data-testid': 'add-item-text', onClick: () => addItem('text') }, icon('plus', 18), h('span', { text: 'New text box' })),
+      h('button', { class: 'btn secondary sm', type: 'button', 'data-testid': 'add-item-photo', onClick: () => addItem('photo') }, icon('imagePlus', 18), h('span', { text: 'New photo box' })),
+    );
+    const group = h('div', { class: 'group extras' }, h('h3', { text: 'Add to this page' }), addRow);
+    if (!item) {
+      if (page.items?.length) group.appendChild(h('p', { class: 'note', text: 'Tap an added item on the page to move or change it.' }));
+      return group;
+    }
+    const changed = () => {
+      redraw(selected);
+      views.forEach((v) => syncFrame(v));
+    };
+    const place = (slot: ItemSlot | 'free') => {
+      const { widthMm: W, heightMm: H } = size();
+      if (slot === 'free') delete item.slot;
+      else {
+        Object.assign(item, slotFrac(slot, W, H));
+        item.slot = slot;
+      }
+      clampItemPhoto(item);
+      changed();
+      commit();
+    };
+    const names: Record<ItemSlot, string> = { full: 'Full', top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' };
+    const position = segmented({
+      label: 'Position',
+      small: true,
+      options: [{ value: 'free', label: 'Free' }, ...ITEM_SLOTS.map((v) => ({ value: v, label: names[v] }))],
+      value: item.slot ?? 'free',
+      onChange: (val) => {
+        position.setValue(val);
+        place(val as ItemSlot | 'free');
+      },
+    });
+    group.append(position, h('p', { class: 'note', text: 'Drag it on the page to place it freely, or drag its corner to resize.' }));
+
+    if (item.kind === 'text') {
+      const area = h('textarea', { id: 'ctl-item-text', rows: 3, maxlength: TEXT_LIMITS.full, placeholder: 'Your text…', 'aria-label': 'Added text' });
+      area.value = item.text ?? '';
+      area.addEventListener('input', () => {
+        const clean = printableOnly(area.value);
+        if (clean.text !== area.value) {
+          area.value = clean.text;
+          toast(CHARSET_NOTE);
+        }
+        item.text = area.value;
+        redraw(selected);
+        commit(`item-text:${item.id}`);
+      });
+      const sizes = segmented({
+        label: 'Text size',
+        options: [
+          { value: 'small', label: 'Small' },
+          { value: 'medium', label: 'Medium' },
+          { value: 'large', label: 'Large' },
+        ],
+        value: item.size ?? 'medium',
+        onChange: (val) => {
+          item.size = val as TextSize;
+          sizes.setValue(val);
+          changed();
+          commit();
+        },
+      });
+      const align = segmented({
+        label: 'Alignment',
+        options: [
+          { value: 'left', label: 'Left' },
+          { value: 'center', label: 'Centre' },
+          { value: 'right', label: 'Right' },
+        ],
+        value: item.align ?? 'center',
+        onChange: (val) => {
+          item.align = val as BlockAlign;
+          align.setValue(val);
+          changed();
+          commit();
+        },
+      });
+      group.append(area, sizes, align);
+    } else {
+      const has = Boolean(item.photo);
+      group.appendChild(h('div', { class: 'row' }, h('button', { class: 'btn secondary sm', type: 'button', onClick: () => openPicker(selected, item.id) }, icon('imagePlus', 18), h('span', { text: has ? 'Replace photo' : 'Choose photo' }))));
+      if (item.photo) {
+        const photo = item.photo;
+        const mode = segmented({
+          label: 'Photo sizing',
+          options: [
+            { value: 'fill', label: 'Fill' },
+            { value: 'fit', label: 'Fit' },
+          ],
+          value: photo.mode,
+          onChange: (val) => {
+            photo.mode = val as Photo['mode'];
+            photo.panX = 0;
+            photo.panY = 0;
+            mode.setValue(val);
+            changed();
+            commit();
+          },
+        });
+        const zoom = slider({
+          id: 'ctl-item-zoom',
+          label: 'Zoom',
+          min: PHOTO.zoomMin,
+          max: PHOTO.zoomMax,
+          step: 0.01,
+          value: photo.zoom,
+          format: (x) => `${x.toFixed(2)}×`,
+          onInput: (x) => {
+            photo.zoom = x;
+            clampItemPhoto(item);
+            redraw(selected);
+          },
+          onChange: () => commit(),
+        });
+        group.append(mode, zoom);
+      }
+    }
+
+    const rotate = h(
+      'div',
+      { class: 'row rot-row' },
+      h('span', { class: 'slider-label', text: 'Rotate' }),
+      fab('rotR', 'Rotate 90°', () => {
+        item.rotation = nextRotation(item.rotation);
+        clampItemPhoto(item);
+        changed();
+        commit();
+      }, 'icon-btn ink'),
+      fab('trash', 'Delete this item', removeItem, 'icon-btn ink'),
+      h('button', { class: 'link-btn', type: 'button', onClick: deselectItem }, 'Done'),
+    );
+    group.appendChild(rotate);
+    return group;
+  }
+
   // ------------------------------------------------------------ selection
   function select(p: number, rebuild = true): void {
     const prev = selected;
+    if (p !== prev) selItem = null;
     selected = p;
     history.breakMerge();
     const si = spreads.findIndex((s) => s.includes(p));
@@ -603,6 +918,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   }
 
   function goSpread(i: number): void {
+    selItem = null;
     spreadIdx = i;
     const pages = spreads[i]!;
     selected = pages.find((p) => photoCapable(p)) || pages[0]!;
@@ -626,6 +942,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       back: ['Back cover', `Page ${p} · blank or a short line`],
     } as const;
     panel.appendChild(h('div', { class: 'panel-head' }, h('h2', { text: titles[role][0] }), h('span', { class: 'panel-sub', text: titles[role][1] })));
+    const extras = extrasControls(page);
+    if (selItem) panel.appendChild(extras);
     if (role === 'cover') {
       // The Add/Replace photo row goes first, above the title settings; the rest of the photo controls stay below.
       const photoGroup = photoControls(page);
@@ -641,6 +959,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     } else {
       panel.appendChild(backControls(page));
     }
+    if (!selItem) panel.appendChild(extras);
     panel.appendChild(backgroundControls(page));
     if (role === 'photo' || role === 'text') panel.appendChild(proControls());
     const v = views.find((x) => x.p === p);

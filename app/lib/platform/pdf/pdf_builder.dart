@@ -25,6 +25,7 @@ import 'package:pdf/src/pdf/obj/xobject.dart' as pdf_xobject;
 
 import '../../domain/core/config.dart';
 import '../../domain/core/imposition.dart';
+import '../../domain/core/items.dart';
 import '../../domain/core/layout.dart';
 import '../../domain/core/model.dart';
 import '../../domain/print/print_units.dart';
@@ -95,17 +96,32 @@ class PdfBuilder {
   final PrintImages images;
   final JpegEncoder encoder;
 
-  /// Decode the original photo for one page at the size it prints.
-  Future<ImageSource?> _printSourceFor(Zine zine, int pageNumber, double k) async {
-    final photo = zine.pages[pageNumber - 1].photo;
-    if (photo == null) return null;
+  /// Decode the original photos for one page at the size they print.
+  Future<Map<String, ImageSource>> _printSourcesFor(Zine zine, int pageNumber, double k) async {
+    final page = zine.pages[pageNumber - 1];
     final size = zinePageSize(zine);
     final slot = pageBoxes(pageRole(zine, pageNumber), size.widthMm, size.heightMm, fullBleed: zine.isFullBleed).photo;
-    if (slot == null) return null;
-    final info = await images.imageInfo(photo.imageId);
-    if (info == null) return null;
-    final r = resolvePhoto(slot, photo, info.w.toDouble(), info.h.toDouble());
-    return images.loadPrintSource(photo.imageId, info.w * r.scale * k, info.h * r.scale * k);
+    final wanted = <(Box, Photo)>[
+      if (slot != null && page.photo != null) (slot, page.photo!),
+      for (final it in page.items)
+        if (it.kind == ItemKind.photo && it.photo != null) (contentBox(it, size.widthMm, size.heightMm), it.photo!),
+    ];
+    // One decode per image, at the largest size any use of it prints.
+    final sizes = <String, (double, double)>{};
+    for (final (box, photo) in wanted) {
+      final info = await images.imageInfo(photo.imageId);
+      if (info == null) continue;
+      final r = resolvePhoto(box, photo, info.w.toDouble(), info.h.toDouble());
+      final w = info.w * r.scale * k;
+      final prev = sizes[photo.imageId];
+      if (prev == null || w > prev.$1) sizes[photo.imageId] = (w, info.h * r.scale * k);
+    }
+    final out = <String, ImageSource>{};
+    for (final e in sizes.entries) {
+      final src = await images.loadPrintSource(e.key, e.value.$1, e.value.$2);
+      if (src != null) out[e.key] = src;
+    }
+    return out;
   }
 
   Future<BuiltPdf> build(Zine zine, {bool test = false, OnProgress? onProgress, bool Function()? isCancelled}) async {
@@ -137,18 +153,19 @@ class PdfBuilder {
     for (var p = 1; p <= zine.pageCount; p++) {
       if (isCancelled?.call() ?? false) throw const ExportCancelled();
       onProgress?.call(done / total, 'Rendering page $p of ${zine.pageCount}');
-      final src = test ? null : await _printSourceFor(zine, p, k);
-      final imageId = zine.pages[p - 1].photo?.imageId;
-      ImageSource? getImage(String id) => src != null && id == imageId ? src : null;
+      final sources = test ? const <String, ImageSource>{} : await _printSourcesFor(zine, p, k);
+      ImageSource? getImage(String id) => sources[id];
       final rendered = await renderPageToImage(zine, p, plan.pageWidthMm * k,
           target: RenderTarget.print, getImage: getImage, test: test, rotate180: rotation[p] == 180);
-      src?.img.dispose();
+      for (final src in sources.values) {
+        src.img.dispose();
+      }
       final w = rendered.image.width, h = rendered.image.height;
       final data = await rendered.image.toByteData(format: ui.ImageByteFormat.rawRgba);
       rendered.image.dispose();
       if (data == null) throw const ExportFailed('Couldn’t draw a page (the image may be too large for this device).');
       final rgba = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-      if (src != null) {
+      if (sources.isNotEmpty) {
         final jpeg = await encoder.encode(rgba, w, h, quality: quality);
         embedded[p] = _ImageXObject(doc, width: w, height: h, filter: '/DCTDecode', data: jpeg.bytes);
       } else {

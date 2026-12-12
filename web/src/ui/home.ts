@@ -1,7 +1,7 @@
 // Home / Library: 3D carousel of the user's zines. Ported from the demo's ui/home.js.
 import { h, icon, fab, reducedMotion, closestOf } from './dom.ts';
 import { buildZineObject, paintCover, spineColor, type ZineObject } from './zine3d.ts';
-import { formatLabel, zinePageSize, type Zine } from '../core/model.ts';
+import { formatLabel, zinePageSize, pageImageIds, type Zine } from '../core/model.ts';
 import { preloadPreviews, onPreviewLoaded } from '../images/images.ts';
 import { APP } from '../core/config.ts';
 import { tourFocusId, tourHiddenId } from './tour.ts';
@@ -145,7 +145,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     scroller.scrollLeft = start * slotW;
     pos = start;
     update(true);
-    void preloadPreviews(items.map((z) => z.pages[0]?.photo?.imageId)).then(() => repaintAll());
+    void preloadPreviews(items.flatMap((z) => pageImageIds(z.pages[0]))).then(() => repaintAll());
   }
 
   function renderEmpty(hasAny: boolean): void {

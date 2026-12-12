@@ -14,6 +14,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import '../../domain/core/config.dart';
+import '../../domain/core/items.dart';
 import '../../domain/core/layout.dart';
 import '../../domain/core/model.dart';
 import '../../domain/core/rich_text.dart';
@@ -472,6 +473,49 @@ void _drawTestPage(ui.Canvas canvas, Zine zine, int pageNumber, double W, double
 
 /// Draw page [pageNumber] (1-based) of [zine] at [k] px per mm.
 /// Returns info the editor needs (resolved photo for the DPI badge, text fit).
+// ---------------------------------------------------------------- added items
+
+/// Text layout for an added text item, in the item's own (unrotated) frame.
+PageTextLayout? _itemTextLayout(PageItem item, Box box, double pageW) {
+  if (item.text.isEmpty) return null;
+  final range = fullTextRangePt(pageW, item.size);
+  final t = fitRichText(item.text, box, range.min, range.max, typeSettings.lineHeight, styledCharEm(defaultFont, false, const []));
+  return PageTextLayout(t,
+      box: box,
+      bold: false,
+      align: item.align,
+      valign: TextVAlign.middle,
+      text: item.text,
+      font: defaultFont,
+      marks: const [],
+      plain: item.align == BlockAlign.left || item.align == BlockAlign.center);
+}
+
+void _drawItem(ui.Canvas canvas, PageItem item, double W, double H, double k, RenderTarget target, GetImage? getImage) {
+  final b = itemBox(item, W, H);
+  final box = contentBox(item, W, H);
+  canvas.save();
+  canvas.translate((b.x + b.w / 2) * k, (b.y + b.h / 2) * k);
+  canvas.rotate(item.rotation * math.pi / 180);
+  if (item.kind == ItemKind.photo) {
+    final photo = item.photo;
+    final src = photo == null ? null : getImage?.call(photo.imageId);
+    if (photo != null && src != null) {
+      _drawPhoto(canvas, box, photo, src, k, null);
+    } else if (target != RenderTarget.print) {
+      _drawEmptySlot(canvas, box, k, target);
+    }
+  } else {
+    final t = _itemTextLayout(item, box, W);
+    if (t != null) {
+      _drawTextLayout(canvas, t, k, hexColor(inkColor));
+    } else if (target == RenderTarget.screen) {
+      _drawHint(canvas, 'Your text…', box, k, align: TextAlign.center, valign: TextVAlign.middle);
+    }
+  }
+  canvas.restore();
+}
+
 DrawInfo drawPage(
   ui.Canvas canvas,
   Zine zine,
@@ -531,9 +575,13 @@ DrawInfo drawPage(
       _drawHint(canvas, 'Caption…', boxes.caption!, k, valign: TextVAlign.bottom);
     }
     if (role == PageRole.text && page.textMode == TextMode.full) _drawHint(canvas, 'Your text…', boxes.full!, k);
-    if (role == PageRole.text && page.textMode == TextMode.blank) {
+    if (role == PageRole.text && page.textMode == TextMode.blank && page.items.isEmpty) {
       _drawHint(canvas, 'Blank page', Box(x: 0, y: 0, w: W, h: H), k, align: TextAlign.center, valign: TextVAlign.middle);
     }
+  }
+
+  for (final item in page.items) {
+    _drawItem(canvas, item, W, H, k, target, getImage);
   }
 
   canvas.restore();

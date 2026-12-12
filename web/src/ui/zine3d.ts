@@ -3,11 +3,11 @@
 import { h, icon } from './dom.ts';
 import { renderPageToCanvas } from '../render/render.ts';
 import { peekPreview, averageColor } from '../images/images.ts';
-import type { Zine } from '../core/model.ts';
+import { pageImageIds, type Zine } from '../core/model.ts';
 
 export function spineColor(zine: Zine): string {
   if (zine.format === 'mini') return '#f2efe7';
-  const id = zine.pages[0]?.photo?.imageId;
+  const id = pageImageIds(zine.pages[0])[0];
   const c = id ? averageColor(id) : null;
   if (!c) return '#8e8aa6';
   // Deepen it a little so it reads as a cloth spine.

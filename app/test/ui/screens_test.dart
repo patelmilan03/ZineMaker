@@ -113,6 +113,36 @@ void main() {
     expect(find.text('Hello there'), findsWidgets);
   });
 
+  testWidgets('editor: an extra text box can be added to the cover, dragged, snapped and undone (#93)', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Boxes')));
+    await start(tester);
+    await tester.tap(find.byKey(const Key('edit-centre')));
+    await settle(tester);
+    await tester.scrollUntilVisible(find.byKey(const Key('add-item-text')), 200, scrollable: find.descendant(of: find.byKey(const Key('item-panel')), matching: find.byType(Scrollable)).first);
+    // scrollUntilVisible stops as soon as the button is built; bring it fully into view.
+    await tester.ensureVisible(find.byKey(const Key('add-item-text')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('add-item-text')));
+    await settle(tester);
+    await tester.scrollUntilVisible(find.byKey(const Key('item-text')), 100,
+        scrollable: find.descendant(of: find.byKey(const Key('item-panel')), matching: find.byType(Scrollable)).first);
+    await tester.enterText(find.byKey(const Key('item-text')), 'Extra');
+    await settle(tester, rounds: 20);
+    Future<List<dynamic>> items() async => (await tester.runAsync(() => env.repo.all()))!.single.pages.first.items;
+    final added = (await items()).single;
+    expect(added.text, 'Extra');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester);
+    // Drag the box itself: it moves, the page does not turn.
+    final cover = find.bySemanticsLabel(RegExp(r'^Front cover, cover page'));
+    await tester.drag(cover, const Offset(0, 40));
+    await settle(tester, rounds: 20);
+    expect((await items()).single.y, greaterThan(added.y as double));
+    await tester.tap(find.byKey(const Key('undo')));
+    await settle(tester, rounds: 20);
+    expect((await items()).single.y, added.y);
+  });
+
   testWidgets('editor: swiping the stage turns to the next and previous spread', (tester) async {
     await tester.runAsync(() => env.repo.put(_zine('Swipe me')));
     await start(tester);

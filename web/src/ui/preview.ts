@@ -2,7 +2,7 @@
 // Ported from the demo's ui/preview.js (CSS 3D, D4a).
 import { h, icon, fab, reducedMotion, closestOf } from './dom.ts';
 import { leaves } from '../core/imposition.ts';
-import { zinePageSize } from '../core/model.ts';
+import { zinePageSize, pageImageIds } from '../core/model.ts';
 import { renderPageToCanvas } from '../render/render.ts';
 import { peekPreview, preloadPreviews } from '../images/images.ts';
 import type { App, Params, ScreenApi } from '../app/app.ts';
@@ -84,7 +84,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   }
 
   // ------------------------------------------------------------ build leaves
-  await preloadPreviews(zine.pages.map((p) => p.photo?.imageId));
+  await preloadPreviews(zine.pages.flatMap(pageImageIds));
   const leafEls: LeafView[] = L.map((leaf, i) => {
     const front = h('div', { class: 'face front' }, h('canvas', { 'aria-hidden': 'true' }), h('div', { class: 'shade' }));
     const backFace = h('div', { class: 'face back' }, h('canvas', { 'aria-hidden': 'true' }), h('div', { class: 'shade' }));

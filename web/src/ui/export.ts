@@ -6,7 +6,7 @@ import { PAPERS, isProFeature, FREE_EXPORTS_PER_MONTH } from '../core/config.ts'
 import { resetDate } from '../core/quota.ts';
 import { countExport, exportsLeftThisMonth } from '../app/pro.ts';
 import { suppliesFor } from '../core/imposition.ts';
-import { formatLabel, type Zine } from '../core/model.ts';
+import { formatLabel, pageImageIds, type Zine } from '../core/model.ts';
 import { renderPageToCanvas } from '../render/render.ts';
 import { peekPreview, preloadPreviews } from '../images/images.ts';
 import { pdfFilename } from '../pdf/filename.ts';
@@ -308,7 +308,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     );
   }
 
-  await preloadPreviews(zine.pages.map((p) => p.photo?.imageId));
+  await preloadPreviews(zine.pages.flatMap(pageImageIds));
   sync();
   let roT: ReturnType<typeof setTimeout> | undefined;
   const ro = new ResizeObserver(() => {
