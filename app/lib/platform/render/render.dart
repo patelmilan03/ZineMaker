@@ -115,7 +115,7 @@ PageTextLayout? pageTextLayout(Zine zine, int pageNumber, [Page? page]) {
   final role = pageRole(zine, pageNumber);
   final size = zinePageSize(zine);
   final W = size.widthMm, H = size.heightMm;
-  final boxes = pageBoxes(role, W, H, fullBleed: zine.isFullBleed);
+  final boxes = pageBoxes(role, W, H, fullBleed: zine.pageFullBleed(pageNumber));
   final lh = typeSettings.lineHeight;
   switch (role) {
     case PageRole.cover:
@@ -479,16 +479,16 @@ void _drawTestPage(ui.Canvas canvas, Zine zine, int pageNumber, double W, double
 PageTextLayout? _itemTextLayout(PageItem item, Box box, double pageW) {
   if (item.text.isEmpty) return null;
   final range = fullTextRangePt(pageW, item.size);
-  final t = fitRichText(item.text, box, range.min, range.max, typeSettings.lineHeight, styledCharEm(defaultFont, false, const []));
+  final t = fitRichText(item.text, box, range.min, range.max, typeSettings.lineHeight, styledCharEm(item.font, false, const []));
   return PageTextLayout(t,
       box: box,
       bold: false,
       align: item.align,
       valign: TextVAlign.middle,
       text: item.text,
-      font: defaultFont,
+      font: item.font,
       marks: const [],
-      plain: item.align == BlockAlign.left || item.align == BlockAlign.center);
+      plain: item.font == defaultFont && (item.align == BlockAlign.left || item.align == BlockAlign.center));
 }
 
 void _drawItem(ui.Canvas canvas, PageItem item, double W, double H, double k, RenderTarget target, GetImage? getImage) {
@@ -508,7 +508,7 @@ void _drawItem(ui.Canvas canvas, PageItem item, double W, double H, double k, Re
   } else {
     final t = _itemTextLayout(item, box, W);
     if (t != null) {
-      _drawTextLayout(canvas, t, k, hexColor(inkColor));
+      _drawTextLayout(canvas, t, k, hexColor(item.color.hex));
     } else if (target == RenderTarget.screen) {
       _drawHint(canvas, 'Your text…', box, k, align: TextAlign.center, valign: TextVAlign.middle);
     }
@@ -529,7 +529,7 @@ DrawInfo drawPage(
   final W = size.widthMm, H = size.heightMm;
   final page = zine.pages[pageNumber - 1];
   final role = pageRole(zine, pageNumber);
-  final boxes = pageBoxes(role, W, H, fullBleed: zine.isFullBleed);
+  final boxes = pageBoxes(role, W, H, fullBleed: zine.pageFullBleed(pageNumber));
   final info = DrawInfo(role);
   final paper = hexColor(target == RenderTarget.print ? paperColor.print : paperColor.screen);
 
@@ -564,7 +564,7 @@ DrawInfo drawPage(
 
   final t = pageTextLayout(zine, pageNumber);
   info.text = t;
-  if (t != null && role == PageRole.cover && zine.isFullBleed) {
+  if (t != null && role == PageRole.cover && zine.pageFullBleed(pageNumber)) {
     final style = zine.titleStyleOrDefault;
     if (style != TitleStyle.none) _drawTextLayout(canvas, t, k, hexColor('#ffffff'), outline: style == TitleStyle.outline);
   } else if (t != null) {

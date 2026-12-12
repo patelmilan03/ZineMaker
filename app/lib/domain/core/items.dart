@@ -33,6 +33,22 @@ enum ItemSlot {
 /// Smallest side of an item, as a fraction of the page side.
 const itemMin = 0.08;
 
+/// Ink colours for added text; the first is the zine's usual ink.
+enum ItemColor {
+  ink('Black', '#1d1c22'),
+  white('White', '#ffffff'),
+  red('Red', '#c0392b'),
+  blue('Blue', '#2f5fa8'),
+  green('Green', '#2f7d54'),
+  sepia('Sepia', '#8a5a2b');
+
+  const ItemColor(this.label, this.hex);
+  final String label;
+  final String hex;
+
+  static ItemColor parse(String? key) => key == null ? ink : values.byName(key);
+}
+
 typedef Frac = ({double x, double y, double w, double h});
 
 class PageItem {
@@ -48,6 +64,9 @@ class PageItem {
     this.text = '',
     this.size = TextSize.medium,
     this.align = BlockAlign.center,
+    this.font = defaultFont,
+    this.color = ItemColor.ink,
+    this.unbound = false,
     this.photo,
   });
 
@@ -63,6 +82,9 @@ class PageItem {
         text: json['text'] as String? ?? '',
         size: TextSize.parse(json['size'] as String?),
         align: BlockAlign.parse(json['align'] as String?) ?? BlockAlign.center,
+        font: FontId.parse(json['font'] as String?) ?? defaultFont,
+        color: ItemColor.parse(json['color'] as String?),
+        unbound: json['unbound'] == true,
         photo: json['photo'] == null ? null : Photo.fromJson((json['photo'] as Map).cast<String, dynamic>()),
       );
 
@@ -74,6 +96,9 @@ class PageItem {
   final String text;
   final TextSize size;
   final BlockAlign align;
+  final FontId font; // text font
+  final ItemColor color; // text colour
+  final bool unbound; // may run past the page edge
   final Photo? photo; // null = empty photo slot
 
   Frac get frac => (x: x, y: y, w: w, h: h);
@@ -86,6 +111,9 @@ class PageItem {
     String? text,
     TextSize? size,
     BlockAlign? align,
+    FontId? font,
+    ItemColor? color,
+    bool? unbound,
     Photo? photo,
   }) =>
       PageItem(
@@ -100,6 +128,9 @@ class PageItem {
         text: text ?? this.text,
         size: size ?? this.size,
         align: align ?? this.align,
+        font: font ?? this.font,
+        color: color ?? this.color,
+        unbound: unbound ?? this.unbound,
         photo: photo ?? this.photo,
       );
 
@@ -113,6 +144,9 @@ class PageItem {
         'rotation': rotation,
         if (slot != null) 'slot': slot!.name,
         if (kind == ItemKind.text) ...{'text': text, 'size': size.key, 'align': align.key},
+        if (kind == ItemKind.text && font != defaultFont) 'font': font.key,
+        if (kind == ItemKind.text && color != ItemColor.ink) 'color': color.name,
+        if (unbound) 'unbound': true,
         if (kind == ItemKind.photo) 'photo': photo?.toJson(),
       };
 }
@@ -152,17 +186,28 @@ Box contentBox(PageItem it, double pageW, double pageH) {
 
 double _clamp(double v, double lo, double hi) => math.min(hi, math.max(lo, v));
 
-/// Move by fractions of the page; the item's centre stays on the page.
-Frac moveFrac(Frac f, double dx, double dy) => (
-      x: _clamp(f.x + dx, -f.w / 2, 1 - f.w / 2),
-      y: _clamp(f.y + dy, -f.h / 2, 1 - f.h / 2),
+/// Move by fractions of the page. Kept inside the page, or ([inside] false) an
+/// item may hang off the edge as long as its centre stays on the page.
+Frac moveFrac(Frac f, double dx, double dy, {bool inside = false}) => (
+      x: inside ? _clamp(f.x + dx, 0, 1 - f.w) : _clamp(f.x + dx, -f.w / 2, 1 - f.w / 2),
+      y: inside ? _clamp(f.y + dy, 0, 1 - f.h) : _clamp(f.y + dy, -f.h / 2, 1 - f.h / 2),
       w: f.w,
       h: f.h,
     );
 
-/// Resize from the bottom-right corner.
-Frac resizeFrac(Frac f, double dw, double dh) =>
-    (x: f.x, y: f.y, w: _clamp(f.w + dw, itemMin, 1), h: _clamp(f.h + dh, itemMin, 1));
+/// Resize from the bottom-right corner; [inside] stops at the page edge.
+Frac resizeFrac(Frac f, double dw, double dh, {bool inside = false}) {
+  final maxW = inside ? math.max(itemMin, 1 - f.x) : 1.0;
+  final maxH = inside ? math.max(itemMin, 1 - f.y) : 1.0;
+  return (x: f.x, y: f.y, w: _clamp(f.w + dw, itemMin, maxW), h: _clamp(f.h + dh, itemMin, maxH));
+}
+
+/// Pull a box that hangs off the page back inside it.
+Frac fitInside(Frac f) {
+  final w = _clamp(f.w, itemMin, 1);
+  final h = _clamp(f.h, itemMin, 1);
+  return (x: _clamp(f.x, 0, 1 - w), y: _clamp(f.y, 0, 1 - h), w: w, h: h);
+}
 
 /// The topmost item under a point given as page fractions, or null.
 PageItem? itemAt(List<PageItem> items, double fx, double fy) {

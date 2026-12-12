@@ -29,6 +29,7 @@ import '../../domain/core/items.dart';
 import '../../domain/core/layout.dart';
 import '../../domain/core/model.dart';
 import '../../domain/print/print_units.dart';
+import '../../domain/print/zip.dart';
 import '../images/images.dart';
 import '../jpeg/jpeg_encoder.dart';
 import '../render/render.dart';
@@ -54,6 +55,14 @@ class BuiltPdf {
 }
 
 typedef OnProgress = void Function(double fraction, String label);
+
+enum ImageFormat {
+  jpeg('jpg'),
+  png('png');
+
+  const ImageFormat(this.ext);
+  final String ext;
+}
 
 /// An image XObject whose bytes are already compressed (JPEG or Flate), so
 /// nothing large is kept uncompressed until the PDF is saved.
@@ -100,7 +109,7 @@ class PdfBuilder {
   Future<Map<String, ImageSource>> _printSourcesFor(Zine zine, int pageNumber, double k) async {
     final page = zine.pages[pageNumber - 1];
     final size = zinePageSize(zine);
-    final slot = pageBoxes(pageRole(zine, pageNumber), size.widthMm, size.heightMm, fullBleed: zine.isFullBleed).photo;
+    final slot = pageBoxes(pageRole(zine, pageNumber), size.widthMm, size.heightMm, fullBleed: zine.pageFullBleed(pageNumber)).photo;
     final wanted = <(Box, Photo)>[
       if (slot != null && page.photo != null) (slot, page.photo!),
       for (final it in page.items)
@@ -122,6 +131,37 @@ class PdfBuilder {
       if (src != null) out[e.key] = src;
     }
     return out;
+  }
+
+  /// One picture per zine page, in reading order (page 1 is the cover), upright
+  /// and at print resolution, in a zip. For sharing on screen; print the PDF.
+  Future<Uint8List> buildImages(Zine zine, ImageFormat format, {OnProgress? onProgress, bool Function()? isCancelled}) async {
+    onProgress?.call(0, 'Preparing…');
+    final k = printSettings.dpi / 25.4;
+    final widthPx = zinePageSize(zine).widthMm * k;
+    final digits = '${zine.pageCount}'.length;
+    final quality = (printSettings.jpegQuality * 100).round();
+    final entries = <({String name, Uint8List bytes})>[];
+    for (var p = 1; p <= zine.pageCount; p++) {
+      if (isCancelled?.call() ?? false) throw const ExportCancelled();
+      onProgress?.call((p - 1) / zine.pageCount, 'Rendering page $p of ${zine.pageCount}');
+      final sources = await _printSourcesFor(zine, p, k);
+      final rendered = await renderPageToImage(zine, p, widthPx, target: RenderTarget.print, getImage: (id) => sources[id]);
+      for (final src in sources.values) {
+        src.img.dispose();
+      }
+      final w = rendered.image.width, h = rendered.image.height;
+      final data = await rendered.image.toByteData(format: format == ImageFormat.png ? ui.ImageByteFormat.png : ui.ImageByteFormat.rawRgba);
+      rendered.image.dispose();
+      if (data == null) throw const ExportFailed('Couldn’t draw a page (the image may be too large for this device).');
+      var bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      if (format == ImageFormat.jpeg) bytes = (await encoder.encode(bytes, w, h, quality: quality)).bytes;
+      entries.add((name: 'page-${'$p'.padLeft(digits, '0')}.${format.ext}', bytes: bytes));
+    }
+    onProgress?.call(0.98, 'Bundling pages…');
+    final zip = zipStore(entries);
+    onProgress?.call(1, 'Done');
+    return zip;
   }
 
   Future<BuiltPdf> build(Zine zine, {bool test = false, OnProgress? onProgress, bool Function()? isCancelled}) async {

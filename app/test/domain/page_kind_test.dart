@@ -16,9 +16,10 @@ void main() {
     expect(roles(back), [PageRole.photo, PageRole.text, PageRole.photo, PageRole.text]);
   });
 
-  test('leaves covers alone', () {
+  test('leaves the front cover alone; the back cover only takes a photo', () {
     final z = zine();
     expect(setPageKind(z, 1, PageRole.text), same(z));
-    expect(setPageKind(z, 8, PageRole.photo), same(z));
+    expect(setPageKind(z, 8, PageRole.text), same(z));
+    expect(pageRole(setPageKind(z, 8, PageRole.photo), 8), PageRole.photo);
   });
 }
