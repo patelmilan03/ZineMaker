@@ -33,7 +33,7 @@ import {
 import { contentBox, itemBox, itemColorHex, type PageItem } from '../core/items.ts';
 import { fitRichText, layoutRichAt, lineRuns, type RichTextLayout } from '../core/textfit.ts';
 import { normalizeMarks, styledCharEm, fontOf, type Mark, type TextField } from '../core/richtext.ts';
-import { pageRole, zinePageSize, pageBackground, isFullBleed, titleStyleOf, type Page, type Photo, type Zine } from '../core/model.ts';
+import { pageRole, zinePageSize, pageBackground, pageFullBleed, titleStyleOf, type Page, type Photo, type Zine } from '../core/model.ts';
 import { FONT_STACK } from './fonts.ts';
 
 export type RenderTarget = 'screen' | 'thumb' | 'print';
@@ -96,7 +96,7 @@ export function pageTextLayout(zine: Zine, pageNumber: number, overrides: Partia
   const page: Page = { ...zine.pages[pageNumber - 1]!, ...overrides };
   const role = pageRole(zine, pageNumber);
   const { widthMm: W, heightMm: H } = zinePageSize(zine);
-  const boxes = pageBoxes(role, W, H, isFullBleed(zine));
+  const boxes = pageBoxes(role, W, H, pageFullBleed(zine, pageNumber));
   const lh = TYPE.lineHeight;
   if (role === 'cover') {
     if (!page.title) return null;
@@ -428,7 +428,7 @@ export function drawPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: 
   const { widthMm: W, heightMm: H } = zinePageSize(zine);
   const page = zine.pages[pageNumber - 1]!;
   const role = pageRole(zine, pageNumber);
-  const boxes = pageBoxes(role, W, H, isFullBleed(zine));
+  const boxes = pageBoxes(role, W, H, pageFullBleed(zine, pageNumber));
   const info: DrawInfo = { role, photo: null, text: null, missingImage: false };
 
   ctx.save();
@@ -463,7 +463,7 @@ export function drawPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: 
 
   const t = pageTextLayout(zine, pageNumber);
   info.text = t;
-  const bleedTitle = role === 'cover' && isFullBleed(zine);
+  const bleedTitle = role === 'cover' && pageFullBleed(zine, pageNumber);
   const titleStyle = titleStyleOf(zine);
   if (bleedTitle && t) {
     if (titleStyle !== 'none') drawTextLayout(ctx, t, k, '#ffffff', titleStyle === 'outline');

@@ -10,7 +10,7 @@ import { ensureFonts } from '../render/fonts.ts';
 import { loadPrintSource, imageInfo } from '../images/images.ts';
 import { resolvePhoto, pageBoxes, PT_PER_MM, type Box, type PhotoTransform } from '../core/layout.ts';
 import { contentBox } from '../core/items.ts';
-import { pageRole, zinePageSize, type Zine } from '../core/model.ts';
+import { pageRole, pageFullBleed, zinePageSize, type Zine } from '../core/model.ts';
 import { PRINT, APP } from '../core/config.ts';
 import { checkLine } from './testsheet.ts';
 
@@ -51,7 +51,7 @@ async function printSourcesFor(zine: Zine, pageNumber: number, k: number): Promi
   const page = zine.pages[pageNumber - 1]!;
   const { widthMm: W, heightMm: H } = zinePageSize(zine);
   const wanted: Array<{ slot: Box; photo: PhotoTransform & { imageId: string } }> = [];
-  const main = pageBoxes(pageRole(zine, pageNumber), W, H, zine.fullBleed === true).photo;
+  const main = pageBoxes(pageRole(zine, pageNumber), W, H, pageFullBleed(zine, pageNumber)).photo;
   if (main && page.photo) wanted.push({ slot: main, photo: page.photo });
   for (const it of page.items ?? []) if (it.kind === 'photo' && it.photo) wanted.push({ slot: contentBox(it, W, H), photo: it.photo });
   // One decode per image, at the largest size any use of it prints.

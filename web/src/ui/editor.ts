@@ -17,7 +17,8 @@ import {
   type PageKind,
   partnerPage,
   withFullBleed,
-  isFullBleed,
+  pageFullBleed,
+  setPageBleed,
   titleStyleOf,
   type TitleStyle,
   changeFormat,
@@ -374,7 +375,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ gestures
   function slotFor(p: number): Box {
     const { widthMm: W, heightMm: H } = size();
-    return pageBoxes(pageRole(zine, p), W, H, zine.fullBleed === true).photo!;
+    return pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p)).photo!;
   }
 
   function clampPhoto(p: number, photo: Photo): void {
@@ -1199,13 +1200,13 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     );
     const dpi = h('p', { class: 'dpi-line' });
     refs.dpi = dpi;
-    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }), ...(isFullBleed(zine) ? [] : [mode, modeNote]), zoom, rotRow, fine, advanced);
+    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }), ...(pageFullBleed(zine, selected) ? [] : [mode, modeNote]), zoom, rotRow, fine, advanced);
     return h('div', { class: 'group' }, topRow, fs, dpi);
   }
 
   /** Full-bleed: photos run edge to edge with no margin. Applies to every photo page and the cover. */
   function bleedControls(isCover: boolean): HTMLDivElement {
-    const on = isFullBleed(zine);
+    const on = pageFullBleed(zine, selected);
     const wrap = h('div', { class: 'group', 'data-tour': 'full-bleed' });
     const seg = segmented({
       label: 'Photo frame',
@@ -1215,20 +1216,37 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       ],
       value: on ? 'bleed' : 'margin',
       onChange: (val) => {
-        zine = withFullBleed(zine, val === 'bleed');
+        zine = setPageBleed(zine, selected, val === 'bleed');
         buildSpread();
         buildPanel();
-        zine.pages.forEach((_, i) => markThumb(i + 1));
+        markThumb(selected);
         commit();
         panel.querySelector<HTMLElement>(`.seg-opt[data-v="${val}"]`)?.focus();
       },
     });
     wrap.appendChild(seg);
+    const all = h(
+      'button',
+      {
+        class: 'link-btn',
+        type: 'button',
+        'data-testid': 'bleed-all',
+        onClick: () => {
+          zine = withFullBleed(zine, on);
+          buildSpread();
+          buildPanel();
+          zine.pages.forEach((_, i) => markThumb(i + 1));
+          commit();
+        },
+      },
+      on ? 'Use full page on every page' : 'Use margins on every page',
+    );
+    wrap.appendChild(h('div', { class: 'row' }, all));
     if (on) {
       wrap.appendChild(
         h('p', {
           class: 'note',
-          text: 'Photos cover the whole page, edge to edge, on every photo page and the cover. For a clean print, use borderless printing or a print shop: most home printers leave a thin white edge.',
+          text: 'The photo covers this whole page, edge to edge. For a clean print, use borderless printing or a print shop: most home printers leave a thin white edge.',
         }),
       );
       const { widthMm: W, heightMm: H } = size();
