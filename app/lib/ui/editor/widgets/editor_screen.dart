@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/core/config.dart';
+import '../../../domain/core/items.dart';
 import '../../../domain/core/layout.dart';
 import '../../../domain/core/model.dart';
 import '../../../domain/core/rich_text.dart' show MarkFlag;
@@ -243,7 +244,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
     );
   }
 
-  Future<void> _pick(int page) async {
+  /// Picks a photo for the page, or for the added item [itemId].
+  Future<void> _pick(int page, [String? itemId]) async {
     final c = _c!;
     final services = ref.read(appServicesProvider);
     final bytes = await pickPhotoBytes();
@@ -253,7 +255,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
       final rec = await services.importer.importBytes(bytes, c.zine.id);
       await services.images.putImage(rec);
       await services.previews.load([rec.id]);
-      c.setPhoto(page, rec.id);
+      if (itemId == null) {
+        c.setPhoto(page, rec.id);
+      } else {
+        c.setItemPhoto(page, itemId, rec.id);
+      }
     } on PhotoImportError catch (e) {
       if (mounted) toast(context, e.message, error: true);
     } catch (e) {
@@ -280,7 +286,7 @@ class _Stage extends ConsumerWidget {
 
   final EditorController controller;
   final Set<int> busyPages;
-  final Future<void> Function(int page) onPick;
+  final Future<void> Function(int page, [String? itemId]) onPick;
 
   String _hint() {
     final c = controller;
@@ -387,7 +393,7 @@ class _PageView extends ConsumerStatefulWidget {
   final double width;
   final double height;
   final bool busy;
-  final Future<void> Function(int page) onPick;
+  final Future<void> Function(int page, [String? itemId]) onPick;
 
   @override
   ConsumerState<_PageView> createState() => _PageViewState();
@@ -396,7 +402,26 @@ class _PageView extends ConsumerStatefulWidget {
 class _PageViewState extends ConsumerState<_PageView> {
   Offset? _start;
   Photo? _startPhoto;
+  PageItem? _startItem;
+  bool _resizing = false;
   bool _moved = false;
+
+  /// The page fraction under a point in the gesture detector: 1px margin and
+  /// 3px border surround the canvas.
+  Offset _frac(Offset local) => Offset((local.dx - 4) / (widget.width - 6), (local.dy - 4) / (widget.height - 6));
+
+  /// The item under [local]; `resize` when it is on the selected item's corner.
+  ({PageItem item, bool resize})? _hit(Offset local) {
+    final items = c.zine.pages[widget.page - 1].items;
+    final sel = c.selected == widget.page ? c.item : null;
+    final f = _frac(local);
+    if (sel != null) {
+      final corner = Offset((sel.x + sel.w) * (widget.width - 6) + 4, (sel.y + sel.h) * (widget.height - 6) + 4);
+      if ((local - corner).distance <= 24) return (item: sel, resize: true);
+    }
+    final it = itemAt(items, f.dx, f.dy);
+    return it == null ? null : (item: it, resize: false);
+  }
 
   EditorController get c => widget.controller;
   Photo? get _photo => c.zine.pages[widget.page - 1].photo;
@@ -407,8 +432,18 @@ class _PageViewState extends ConsumerState<_PageView> {
     return photo.mode == PhotoMode.fit ? fitInnerBox(slot) : slot;
   }
 
-  void _tap() {
+  void _tap(Offset local) {
     final p = widget.page;
+    final hit = _hit(local);
+    if (hit != null) {
+      c.selectItem(p, hit.item.id);
+      if (hit.item.kind == ItemKind.photo && hit.item.photo == null) widget.onPick(p, hit.item.id);
+      return;
+    }
+    if (c.selected == p && c.item != null) {
+      c.selectItem(p, null);
+      return;
+    }
     final empty = c.photoCapable(p) && _photo == null;
     if (p != c.selected) c.select(p);
     if (empty) widget.onPick(p);
@@ -435,17 +470,32 @@ class _PageViewState extends ConsumerState<_PageView> {
       label: '${pageLabel(c.zine, widget.page)}, ${pageRole(c.zine, widget.page).name} page${selected ? ', selected' : ''}',
       child: Listener(
         // A finger on a movable photo pans it; don't let it flip the page too.
-        onPointerDown: (_) {
-          if (_canMove) PageTurn.blockSwipe(context);
+        onPointerDown: (d) {
+          if (_canMove || _hit(d.localPosition) != null) PageTurn.blockSwipe(context);
         },
         child: GestureDetector(
-        onTap: _tap,
+        onTapUp: (d) => _tap(d.localPosition),
         onScaleStart: (d) {
+          // Where the finger went down, before the drag slop.
+          final hit = _hit(d.localFocalPoint);
+          _startItem = hit?.item;
+          _resizing = hit?.resize ?? false;
           _start = d.focalPoint;
           _startPhoto = _photo;
           _moved = false;
         },
         onScaleUpdate: (d) {
+          final item = _startItem;
+          if (item != null && _start != null) {
+            final delta = d.focalPoint - _start!;
+            if (!_moved && delta.distance < 5) return;
+            _moved = true;
+            c.selectItem(widget.page, item.id);
+            final move = _resizing ? resizeFrac : moveFrac;
+            final next = move(item.frac, delta.dx / (widget.width - 6), delta.dy / (widget.height - 6));
+            c.updateItem((it) => it.copyWith(frac: next, clearSlot: true), live: true);
+            return;
+          }
           final start = _start, p0 = _startPhoto;
           if (start == null || p0 == null || !_canMove) return;
           if (!_moved && (d.focalPoint - start).distance < 5 && d.scale == 1) return;
@@ -467,6 +517,7 @@ class _PageViewState extends ConsumerState<_PageView> {
           if (_moved) c.endLive();
           _start = null;
           _startPhoto = null;
+          _startItem = null;
         },
         child: Container(
           width: widget.width,
@@ -481,6 +532,7 @@ class _PageViewState extends ConsumerState<_PageView> {
             RepaintBoundary(
               child: CustomPaint(painter: PagePainter(zine: c.zine, page: widget.page, previews: previews)),
             ),
+            if (selected && c.item != null) IgnorePointer(child: CustomPaint(painter: _ItemFrame(c.item!))),
             if (st != DpiStatus.ok)
               Positioned(
                 left: 8,
@@ -520,6 +572,25 @@ class _PageViewState extends ConsumerState<_PageView> {
   }
 }
 
+/// The outline and resize handle around the selected item (never printed).
+class _ItemFrame extends CustomPainter {
+  const _ItemFrame(this.item);
+  final PageItem item;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromLTWH(item.x * size.width, item.y * size.height, item.w * size.width, item.h * size.height);
+    final stroke = Paint()..style = PaintingStyle.stroke;
+    canvas.drawRect(rect, stroke..strokeWidth = 3..color = Colors.white);
+    canvas.drawRect(rect, stroke..strokeWidth = 1.5..color = Zm.ink);
+    canvas.drawCircle(rect.bottomRight, 10, Paint()..color = Colors.white);
+    canvas.drawCircle(rect.bottomRight, 8, Paint()..color = Zm.ink);
+  }
+
+  @override
+  bool shouldRepaint(_ItemFrame old) => old.item != item;
+}
+
 // ---------------------------------------------------------------- panel
 
 class _Panel extends ConsumerWidget {
@@ -529,7 +600,7 @@ class _Panel extends ConsumerWidget {
   final bool typing;
 
   final EditorController controller;
-  final Future<void> Function(int page) onPick;
+  final Future<void> Function(int page, [String? itemId]) onPick;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -550,8 +621,10 @@ class _Panel extends ConsumerWidget {
         boxShadow: [BoxShadow(color: Color(0x331C1932), blurRadius: 24, offset: Offset(0, -8))],
       ),
       margin: const EdgeInsets.only(top: 8),
+      child: KeyedSubtree(
+      key: const Key('item-panel'),
       child: ListView(
-        key: ValueKey('panel-$p-${role.name}'),
+        key: ValueKey('panel-$p-${role.name}-${c.item?.id}'),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
         children: [
           Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 10, children: [
@@ -559,6 +632,10 @@ class _Panel extends ConsumerWidget {
             Text(titles.$2, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: Zm.ink2)),
           ]),
           const SizedBox(height: 14),
+          if (c.item != null) ...[
+            _Extras(controller: c, onPick: onPick),
+            const SizedBox(height: 16),
+          ],
           if (role == PageRole.cover) ...[
             TourTarget(id: 'cover-title', child: _GuardedText(controller: c, field: TextField.title, label: 'Cover title', hint: 'Your zine’s title')),
             const SizedBox(height: 14),
@@ -570,6 +647,10 @@ class _Panel extends ConsumerWidget {
           else
             _BackControls(controller: c),
           if (!typing) ...[
+          if (c.item == null) ...[
+            const SizedBox(height: 16),
+            _Extras(controller: c, onPick: onPick),
+          ],
           const SizedBox(height: 16),
           const Text('Background', style: zmLabel),
           const SizedBox(height: 6),
@@ -631,15 +712,169 @@ class _Panel extends ConsumerWidget {
           ],
         ],
       ),
+      ),
     );
   }
+}
+
+/// "Add to this page": extra text and photo boxes, and the selected one's controls.
+class _Extras extends StatelessWidget {
+  const _Extras({required this.controller, required this.onPick});
+
+  final EditorController controller;
+  final Future<void> Function(int page, [String? itemId]) onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final item = c.item;
+    final photo = item?.photo;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('Add to this page', style: zmLabel),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        ZmButton(
+          key: const Key('add-item-text'),
+          label: 'New text box',
+          icon: 'plus',
+          kind: ZmButtonKind.secondary,
+          small: true,
+          onPressed: () => c.addItem(ItemKind.text),
+        ),
+        ZmButton(
+          key: const Key('add-item-photo'),
+          label: 'New photo box',
+          icon: 'imagePlus',
+          kind: ZmButtonKind.secondary,
+          small: true,
+          onPressed: () => onPick(c.selected, c.addItem(ItemKind.photo)),
+        ),
+      ]),
+      if (item == null && c.page.items.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        const Text('Tap an added item on the page to move or change it.', style: zmNoteInk),
+      ],
+      if (item != null) ...[
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final slot in <ItemSlot?>[null, ...ItemSlot.values])
+            ZmChip(
+              label: slot?.label ?? 'Free',
+              selected: item.slot == slot,
+              onLight: true,
+              onPressed: () => c.placeItem(slot),
+            ),
+        ]),
+        const SizedBox(height: 6),
+        const Text('Drag it on the page to place it freely, or drag its corner to resize.', style: zmNoteInk),
+        const SizedBox(height: 8),
+        if (item.kind == ItemKind.text) ...[
+          _ItemText(key: ValueKey('item-text-${item.id}'), controller: c),
+          const SizedBox(height: 8),
+          Segmented<TextSize>(
+            label: 'Text size',
+            options: const [SegOption(TextSize.small, 'Small'), SegOption(TextSize.medium, 'Medium'), SegOption(TextSize.large, 'Large')],
+            value: item.size,
+            onChanged: (v) => c.updateItem((it) => it.copyWith(size: v)),
+          ),
+          const SizedBox(height: 8),
+          Segmented<BlockAlign>(
+            label: 'Alignment',
+            options: const [SegOption(BlockAlign.left, 'Left'), SegOption(BlockAlign.center, 'Centre'), SegOption(BlockAlign.right, 'Right')],
+            value: item.align,
+            onChanged: (v) => c.updateItem((it) => it.copyWith(align: v)),
+          ),
+        ] else ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ZmButton(
+              label: photo == null ? 'Choose photo' : 'Replace photo',
+              icon: 'imagePlus',
+              kind: ZmButtonKind.secondary,
+              small: true,
+              onPressed: () => onPick(c.selected, item.id),
+            ),
+          ),
+          if (photo != null) ...[
+            const SizedBox(height: 8),
+            Segmented<PhotoMode>(
+              label: 'Photo sizing',
+              options: const [SegOption(PhotoMode.fill, 'Fill'), SegOption(PhotoMode.fit, 'Fit')],
+              value: photo.mode,
+              onChanged: (v) => c.updateItem((it) => it.copyWith(photo: it.photo!.copyWith(mode: v, panX: 0, panY: 0))),
+            ),
+            LabeledSlider(
+              label: 'Zoom',
+              value: photo.zoom,
+              min: photoLimits.zoomMin,
+              max: photoLimits.zoomMax,
+              format: (x) => '${x.toStringAsFixed(2)}×',
+              onChanged: (x) => c.updateItem((it) => it.copyWith(photo: it.photo!.copyWith(zoom: x)), live: true),
+              onChangeEnd: (_) => c.endLive(),
+            ),
+          ],
+        ],
+        const SizedBox(height: 8),
+        Row(children: [
+          const Expanded(child: Text('Rotate', style: zmLabel)),
+          ZmIconButton(icon: 'rotR', label: 'Rotate 90°', ink: true, onPressed: () => c.updateItem((it) => it.copyWith(rotation: (it.rotation + 90) % 360))),
+          const SizedBox(width: 8),
+          ZmIconButton(icon: 'trash', label: 'Delete this item', ink: true, onPressed: c.removeItem),
+          const SizedBox(width: 4),
+          LinkButton(label: 'Done', onPressed: () => c.selectItem(c.selected, null)),
+        ]),
+      ],
+    ]);
+  }
+}
+
+class _ItemText extends StatefulWidget {
+  const _ItemText({super.key, required this.controller});
+  final EditorController controller;
+
+  @override
+  State<_ItemText> createState() => _ItemTextState();
+}
+
+class _ItemTextState extends State<_ItemText> {
+  late final _text = TextEditingController(text: widget.controller.item?.text ?? '');
+
+  @override
+  void didUpdateWidget(_ItemText old) {
+    super.didUpdateWidget(old);
+    final stored = widget.controller.item?.text ?? '';
+    // Undo and redo change the text under the field.
+    if (stored != _text.text) _text.text = stored;
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => m.TextField(
+        key: const Key('item-text'),
+        controller: _text,
+        minLines: 2,
+        maxLines: 5,
+        maxLength: textLimits.full,
+        style: zmNoteInk.copyWith(color: Zm.ink),
+        decoration: const InputDecoration(hintText: 'Your text…', border: OutlineInputBorder()),
+        onChanged: (v) {
+          if (!widget.controller.setItemText(v)) {
+            toast(context, 'Some characters can’t be printed with the zine’s typewriter font, so they were left out.');
+          }
+        },
+      );
 }
 
 class _PhotoControls extends StatelessWidget {
   const _PhotoControls({required this.controller, required this.onPick});
 
   final EditorController controller;
-  final Future<void> Function(int page) onPick;
+  final Future<void> Function(int page, [String? itemId]) onPick;
 
   @override
   Widget build(BuildContext context) {

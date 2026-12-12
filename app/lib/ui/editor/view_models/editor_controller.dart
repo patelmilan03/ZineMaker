@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/zine_repository.dart';
 import '../../../domain/core/config.dart';
+import '../../../domain/core/items.dart';
 import '../../../domain/core/layout.dart';
 import '../../../domain/core/model.dart';
 import '../../../domain/core/model.dart' as core show swapLayout, changeFormat;
@@ -73,6 +74,7 @@ class EditorController extends ChangeNotifier {
 
   void select(int p) {
     if (p == _selected) return;
+    _itemId = null;
     _selected = p.clamp(1, zine.pageCount);
     _history.breakCoalescing();
     notifyListeners();
@@ -272,6 +274,80 @@ class EditorController extends ChangeNotifier {
   void resetPhoto() => _photoEdit((p) => p.copyWith(zoom: 1, quarter: 0, fine: 0, panX: 0, panY: 0));
 
   double clampZoom(double z) => math.min(photoLimits.zoomMax, math.max(photoLimits.zoomMin, z));
+
+  // ------------------------------------------------------------ added items
+
+  String? _itemId;
+
+  /// The added text or photo being edited, on the selected page.
+  PageItem? get item => page.items.where((it) => it.id == _itemId).firstOrNull;
+
+  void selectItem(int p, String? id) {
+    if (p == _selected && id == _itemId) return;
+    select(p);
+    _itemId = id;
+    _history.breakCoalescing();
+    notifyListeners();
+  }
+
+  String addItem(ItemKind kind) {
+    final f = freeFrac(kind);
+    final added = PageItem(id: uid('x'), kind: kind, x: f.x, y: f.y, w: f.w, h: f.h);
+    _itemId = added.id;
+    _history.breakCoalescing();
+    _commit(_withPage(zine, _selected, page.copyWith(items: [...page.items, added])));
+    return added.id;
+  }
+
+  void removeItem() {
+    final id = _itemId;
+    if (id == null) return;
+    _itemId = null;
+    _commit(_withPage(zine, _selected, page.copyWith(items: [for (final it in page.items) if (it.id != id) it])));
+  }
+
+  PageItem _clampedItem(PageItem it) {
+    final photo = it.photo;
+    final src = photo == null ? null : imageSize(photo.imageId);
+    if (photo == null || src == null) return it;
+    final size = zinePageSize(zine);
+    final r = resolvePhoto(contentBox(it, size.widthMm, size.heightMm), photo, src.w, src.h);
+    return it.copyWith(photo: photo.copyWith(panX: r.panX, panY: r.panY));
+  }
+
+  /// Changes item [id] on page [p] (default: the selected item). [live] is a
+  /// drag or slider move; [endLive] makes it one undo step.
+  void updateItem(PageItem Function(PageItem) f, {String? id, int? p, bool live = false, String? coalesceKey}) {
+    final number = p ?? _selected;
+    final target = id ?? _itemId;
+    final pg = zine.pages[number - 1];
+    if (!pg.items.any((it) => it.id == target)) return;
+    final next = _withPage(zine, number, pg.copyWith(items: [for (final it in pg.items) it.id == target ? _clampedItem(f(it)) : it]));
+    if (live) {
+      _history.replace(next);
+      notifyListeners();
+    } else {
+      _commit(next, coalesceKey: coalesceKey);
+    }
+  }
+
+  /// False when characters the print font lacks had to be dropped.
+  bool setItemText(String value) {
+    final filtered = filterPrintable(value);
+    final text = String.fromCharCodes(filtered.text.runes.take(textLimits.full));
+    updateItem((it) => it.copyWith(text: text), coalesceKey: 'item.$_itemId');
+    return !filtered.removed;
+  }
+
+  void placeItem(ItemSlot? slot) {
+    final size = zinePageSize(zine);
+    updateItem((it) => slot == null
+        ? it.copyWith(clearSlot: true)
+        : it.copyWith(slot: slot, frac: slotFrac(slot, size.widthMm, size.heightMm)));
+  }
+
+  void setItemPhoto(int p, String id, String imageId) =>
+      updateItem((it) => it.copyWith(photo: newPhoto(imageId).copyWith(mode: it.photo?.mode)), id: id, p: p);
 
   // ------------------------------------------------------------ backgrounds
 

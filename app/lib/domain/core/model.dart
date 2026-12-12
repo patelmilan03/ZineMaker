@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'config.dart';
 import 'imposition.dart';
+import 'items.dart';
 import 'layout.dart';
 import 'rich_text.dart';
 
@@ -127,6 +128,7 @@ class Page {
     required this.background,
     this.textSize = TextSize.medium,
     this.textStyle,
+    this.items = const [],
   });
 
   factory Page.fromJson(Map<String, dynamic> json) => Page(
@@ -140,6 +142,7 @@ class Page {
         background: PageBackground.parse(json['background'] as String),
         textSize: TextSize.parse(json['textSize'] as String?),
         textStyle: json['textStyle'] == null ? null : TextBlockStyle.fromJson((json['textStyle'] as Map).cast<String, dynamic>()),
+        items: [for (final i in (json['items'] as List?) ?? const []) PageItem.fromJson((i as Map).cast<String, dynamic>())],
       );
 
   final Photo? photo; // photo + cover pages
@@ -152,6 +155,7 @@ class Page {
   final PageBackground background; // page override
   final TextSize textSize; // full-page text size; stored only when not medium
   final TextBlockStyle? textStyle; // alignment, font, bold/italic/underline; null = plain
+  final List<PageItem> items; // extra text and photos on top of the page (#93)
 
   Page copyWith({
     Photo? photo,
@@ -166,6 +170,7 @@ class Page {
     TextSize? textSize,
     TextBlockStyle? textStyle,
     bool clearTextStyle = false,
+    List<PageItem>? items,
   }) =>
       Page(
         photo: clearPhoto ? null : (photo ?? this.photo),
@@ -178,6 +183,7 @@ class Page {
         background: background ?? this.background,
         textSize: textSize ?? this.textSize,
         textStyle: clearTextStyle ? null : (textStyle ?? this.textStyle),
+        items: items ?? this.items,
       );
 
   Map<String, Object?> toJson() => {
@@ -191,6 +197,7 @@ class Page {
         'background': background.key,
         if (textSize != TextSize.medium) 'textSize': textSize.key,
         if (textStyle != null) 'textStyle': textStyle!.toJson(),
+        if (items.isNotEmpty) 'items': [for (final i in items) i.toJson()],
       };
 }
 
@@ -412,16 +419,22 @@ String formatLabel(ZineFormat format, Paper paper) {
 List<String> imageIdsOf(Zine zine) {
   final ids = <String>{}; // insertion-ordered, like a JS Set
   for (final p in zine.pages) {
-    final id = p.photo?.imageId;
-    if (id != null && id.isNotEmpty) ids.add(id);
+    ids.addAll(pageImageIds(p));
   }
   return ids.toList();
 }
+
+/// Every photo a page uses: its own and those of added items.
+Iterable<String> pageImageIds(Page p) => [
+      p.photo?.imageId,
+      for (final it in p.items) it.photo?.imageId,
+    ].whereType<String>().where((id) => id.isNotEmpty);
 
 /// True if page [pageNumber] (1-based) holds something that would print.
 bool pageHasContent(Zine zine, int pageNumber) {
   if (pageNumber < 1 || pageNumber > zine.pages.length) return false;
   final p = zine.pages[pageNumber - 1];
+  if (p.items.any((it) => it.kind == ItemKind.text ? it.text.isNotEmpty : it.photo != null)) return true;
   return switch (pageRole(zine, pageNumber)) {
     PageRole.cover => p.photo != null || p.title.isNotEmpty,
     PageRole.photo => p.photo != null,
@@ -496,13 +509,20 @@ Zine duplicateZine(Zine zine, Map<String, String> imageIdMap, [ModelDeps deps = 
     createdAt: now,
     updatedAt: now,
     pages: [
-      for (final p in zine.pages)
-        switch (p.photo) {
-          final photo? when photo.imageId.isNotEmpty && (imageIdMap[photo.imageId]?.isNotEmpty ?? false) =>
-            p.copyWith(photo: photo.copyWith(imageId: imageIdMap[photo.imageId])),
-          _ => p,
-        },
+      for (final p in zine.pages) _renamePhotos(p, imageIdMap),
     ],
+  );
+}
+
+Page _renamePhotos(Page p, Map<String, String> map) {
+  Photo? renamed(Photo? photo) {
+    final to = photo == null ? null : map[photo.imageId];
+    return to == null || to.isEmpty ? photo : photo!.copyWith(imageId: to);
+  }
+
+  return p.copyWith(
+    photo: renamed(p.photo),
+    items: [for (final it in p.items) it.copyWith(photo: renamed(it.photo))],
   );
 }
 
