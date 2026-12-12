@@ -229,7 +229,7 @@ class EditorController extends ChangeNotifier {
     final src = imageSize(photo.imageId);
     if (src == null) return photo;
     final size = zinePageSize(zine);
-    final slot = pageBoxes(pageRole(zine, p), size.widthMm, size.heightMm).photo;
+    final slot = pageBoxes(pageRole(zine, p), size.widthMm, size.heightMm, fullBleed: zine.isFullBleed).photo;
     if (slot == null) return photo;
     final r = resolvePhoto(slot, photo, src.w, src.h);
     return photo.copyWith(panX: r.panX, panY: r.panY);
@@ -287,6 +287,17 @@ class EditorController extends ChangeNotifier {
       _commit(zine.copyWith(pages: [for (final p in zine.pages) p.copyWith(background: PageBackground.inherit)]));
 
   void swapLayout() => _commit(core.swapLayout(zine));
+
+  /// Photos edge to edge with no margins (cover and photo pages).
+  void setFullBleed(bool on) {
+    if (zine.isFullBleed == on) return;
+    _commit(zine.withFullBleed(on));
+  }
+
+  void setTitleStyle(TitleStyle style) {
+    if (zine.titleStyleOrDefault == style) return;
+    _commit(zine.copyWith(titleStyle: style));
+  }
 
   /// Switch format or page count (see core changeFormat). Undoable; the
   /// selection follows (the back cover stays selected if it was).

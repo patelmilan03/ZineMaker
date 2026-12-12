@@ -68,11 +68,18 @@ double pageMargin(double pageWmm) => _clamp(pageWmm * 0.07, 4, 10);
 
 /// Boxes for every element a page role can hold, in mm from the page's
 /// top-left corner.
-PageBoxes pageBoxes(PageRole role, double pageWmm, double pageHmm) {
+PageBoxes pageBoxes(PageRole role, double pageWmm, double pageHmm, {bool fullBleed = false}) {
   final W = pageWmm;
   final H = pageHmm;
   final m = pageMargin(W);
   final inset = m * 1.35;
+  if (fullBleed && (role == PageRole.cover || role == PageRole.photo)) {
+    // Photo runs edge to edge. On the cover the title sits over its lower part.
+    final photo = Box(x: 0, y: 0, w: W, h: H);
+    if (role == PageRole.photo) return PageBoxes(photo: photo);
+    final titleTop = H * 0.78;
+    return PageBoxes(photo: photo, title: Box(x: m, y: titleTop, w: W - 2 * m, h: H - m - titleTop));
+  }
   switch (role) {
     case PageRole.cover:
       final photoBottom = H * 0.74;

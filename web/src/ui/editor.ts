@@ -11,6 +11,10 @@ import {
   formatLabel,
   newPhoto,
   swapLayout,
+  withFullBleed,
+  isFullBleed,
+  titleStyleOf,
+  type TitleStyle,
   changeFormat,
   zineBackground,
   backgroundSummary,
@@ -330,7 +334,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ gestures
   function slotFor(p: number): Box {
     const { widthMm: W, heightMm: H } = size();
-    return pageBoxes(pageRole(zine, p), W, H).photo!;
+    return pageBoxes(pageRole(zine, p), W, H, zine.fullBleed === true).photo!;
   }
 
   function clampPhoto(p: number, photo: Photo): void {
@@ -618,8 +622,10 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     if (role === 'cover') {
       panel.appendChild(titleControls(page));
       panel.appendChild(photoControls(page));
+      panel.appendChild(bleedControls(true));
     } else if (role === 'photo') {
       panel.appendChild(photoControls(page));
+      panel.appendChild(bleedControls(false));
     } else if (role === 'text') {
       panel.appendChild(textControls(page));
     } else {
@@ -719,8 +725,59 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     );
     const dpi = h('p', { class: 'dpi-line' });
     refs.dpi = dpi;
-    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }), mode, modeNote, zoom, rotRow, fine);
+    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }), ...(isFullBleed(zine) ? [] : [mode, modeNote]), zoom, rotRow, fine);
     return h('div', { class: 'group' }, topRow, fs, dpi);
+  }
+
+  /** Full-bleed: photos run edge to edge with no margin. Applies to every photo page and the cover. */
+  function bleedControls(isCover: boolean): HTMLDivElement {
+    const on = isFullBleed(zine);
+    const wrap = h('div', { class: 'group', 'data-tour': 'full-bleed' });
+    const seg = segmented({
+      label: 'Photo frame',
+      options: [
+        { value: 'margin', label: 'With margins' },
+        { value: 'bleed', label: 'Full page' },
+      ],
+      value: on ? 'bleed' : 'margin',
+      onChange: (val) => {
+        zine = withFullBleed(zine, val === 'bleed');
+        buildSpread();
+        buildPanel();
+        zine.pages.forEach((_, i) => markThumb(i + 1));
+        commit();
+        panel.querySelector<HTMLElement>(`.seg-opt[data-v="${val}"]`)?.focus();
+      },
+    });
+    wrap.appendChild(seg);
+    if (on) {
+      wrap.appendChild(
+        h('p', {
+          class: 'note',
+          text: 'Photos cover the whole page, edge to edge, on every photo page and the cover. For a clean print, use borderless printing or a print shop: most home printers leave a thin white edge.',
+        }),
+      );
+      if (isCover) {
+        const style = segmented({
+          label: 'Title over the photo',
+          options: [
+            { value: 'outline', label: 'Outline' },
+            { value: 'white', label: 'White' },
+            { value: 'none', label: 'None' },
+          ],
+          value: titleStyleOf(zine),
+          onChange: (val) => {
+            if (val === 'outline') delete zine.titleStyle;
+            else zine.titleStyle = val as TitleStyle;
+            redraw(selected);
+            commit();
+          },
+        });
+        wrap.appendChild(style);
+        wrap.appendChild(h('p', { class: 'note', text: 'Outline is white lettering you see the photo through. White is solid. None hides the title.' }));
+      }
+    }
+    return wrap;
   }
 
   function updateDpiLine(info: DrawInfo): void {
