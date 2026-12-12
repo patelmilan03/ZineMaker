@@ -55,6 +55,7 @@ export interface Zine {
   background?: Partial<BackgroundSettings>; // missing on zines made before backgrounds existed
   fullBleed?: boolean; // photos run edge to edge, no margins; missing = false
   titleStyle?: TitleStyle; // cover title over a full-bleed photo; missing = outline
+  swappedSpreads?: number[]; // left page numbers of spreads with photo/text sides flipped
   pages: Page[];
   createdAt: number;
   updatedAt: number;
@@ -128,12 +129,13 @@ export function createZine(
 }
 
 /** Role of a 1-based page number: 'cover' | 'photo' | 'text' | 'back'. */
-export function pageRole(zine: Pick<Zine, 'pageCount' | 'layout'>, pageNumber: number): PageRole {
+export function pageRole(zine: Pick<Zine, 'pageCount' | 'layout' | 'swappedSpreads'>, pageNumber: number): PageRole {
   if (pageNumber === 1) return 'cover';
   if (pageNumber === zine.pageCount) return 'back';
   const isLeft = pageNumber % 2 === 0;
   const photoLeft = zine.layout !== 'text-left';
-  return isLeft === photoLeft ? 'photo' : 'text';
+  const flipped = zine.swappedSpreads?.includes(pageNumber - (pageNumber % 2)) ?? false;
+  return (isLeft === photoLeft) !== flipped ? 'photo' : 'text';
 }
 
 /** True when the zine's photos run edge to edge. */
@@ -215,7 +217,11 @@ export function changeFormat(zine: Zine, format: FormatKey, pageCount: number): 
   const lostPages: number[] = [];
   for (let i = innerNew; i < innerOld.length; i++) if (pageHasContent(zine, i + 2)) lostPages.push(i + 2);
   const pages = [old[0]!, ...inner, old[old.length - 1]!].map((p) => JSON.parse(JSON.stringify(p)) as Page);
-  return { zine: { ...zine, format, pageCount: count, pages }, lostPages };
+  const next: Zine = { ...zine, format, pageCount: count, pages };
+  const swapped = zine.swappedSpreads?.filter((left) => left < count - 1) ?? [];
+  if (swapped.length) next.swappedSpreads = swapped;
+  else delete next.swappedSpreads;
+  return { zine: next, lostPages };
 }
 
 /** Swap photo/text sides: flips the layout and moves page content along. */
@@ -227,6 +233,25 @@ export function swapLayout(zine: Zine): Zine {
     [pages[a], pages[b]] = [pages[b]!, pages[a]!];
   }
   return { ...zine, pages, layout: zine.layout === 'text-left' ? 'photo-left' : 'text-left' };
+}
+
+/** The other page of an inner spread (2 and 3, 4 and 5…); covers have none. */
+export function partnerPage(zine: Pick<Zine, 'pageCount'>, pageNumber: number): number {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return pageNumber;
+  return pageNumber % 2 === 0 ? pageNumber + 1 : pageNumber - 1;
+}
+
+/** Swap photo/text sides for the one spread holding this page; content moves with its side. */
+export function swapSpread(zine: Zine, pageNumber: number): Zine {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return zine;
+  const left = pageNumber - (pageNumber % 2);
+  const pages = zine.pages.slice();
+  [pages[left - 1], pages[left]] = [pages[left]!, pages[left - 1]!];
+  const old = zine.swappedSpreads ?? [];
+  const next = old.includes(left) ? old.filter((n) => n !== left) : [...old, left].sort((a, b) => a - b);
+  const out: Zine = { ...zine, pages, swappedSpreads: next };
+  if (!next.length) delete out.swappedSpreads;
+  return out;
 }
 
 /** Deep copy with a new id; imageIdMap renames photo references. */

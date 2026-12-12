@@ -668,13 +668,17 @@ class _Spot extends CustomPainter {
     );
     final outline = inArea ? ring : h;
     if (outline == null) return;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(outline, const Radius.circular(14)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = Colors.white,
-    );
+    // Dark ring with a white halo, so it shows on the white panel and on the dimmed page (#83).
+    final ringRect = RRect.fromRectAndRadius(outline, const Radius.circular(14));
+    for (final (width, color) in const [(7.0, Colors.white), (3.0, Color(0xFF3D3791))]) {
+      canvas.drawRRect(
+        ringRect,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..color = color,
+      );
+    }
   }
 
   @override

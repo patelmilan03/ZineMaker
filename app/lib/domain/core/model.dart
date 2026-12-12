@@ -253,6 +253,7 @@ class Zine {
     this.sample,
     this.fullBleed,
     this.titleStyle,
+    this.swappedSpreads,
   });
 
   factory Zine.fromJson(Map<String, dynamic> json) => Zine(
@@ -271,6 +272,7 @@ class Zine {
         sample: json['sample'] as bool?,
         fullBleed: json['fullBleed'] as bool?,
         titleStyle: json['titleStyle'] == null ? null : TitleStyle.parse(json['titleStyle'] as String),
+        swappedSpreads: (json['swappedSpreads'] as List?)?.cast<int>(),
       );
 
   final String id;
@@ -287,6 +289,7 @@ class Zine {
   final bool? sample;
   final bool? fullBleed; // photos run edge to edge, no margins; null = false
   final TitleStyle? titleStyle; // cover title over a full-bleed photo; null = outline
+  final List<int>? swappedSpreads; // left page numbers of spreads with photo/text sides flipped
 
   bool get isFullBleed => fullBleed == true;
   TitleStyle get titleStyleOrDefault => titleStyle ?? TitleStyle.outline;
@@ -322,6 +325,7 @@ class Zine {
     TitleStyle? titleStyle,
     bool clearTitleStyle = false,
     bool clearFullBleed = false,
+    List<int>? swappedSpreads,
   }) =>
       Zine(
         id: id ?? this.id,
@@ -338,6 +342,8 @@ class Zine {
         sample: sample,
         fullBleed: clearFullBleed ? null : (fullBleed ?? this.fullBleed),
         titleStyle: (clearFullBleed || clearTitleStyle) ? null : (titleStyle ?? this.titleStyle),
+        // An empty list clears it.
+        swappedSpreads: swappedSpreads == null ? this.swappedSpreads : (swappedSpreads.isEmpty ? null : swappedSpreads),
       );
 
   Map<String, Object?> toJson() => {
@@ -355,6 +361,7 @@ class Zine {
         if (sample != null) 'sample': sample,
         if (fullBleed != null) 'fullBleed': fullBleed,
         if (titleStyle != null) 'titleStyle': titleStyle!.key,
+        if (swappedSpreads != null) 'swappedSpreads': swappedSpreads,
       };
 }
 
@@ -431,16 +438,17 @@ Zine createZine(CreateZineOptions options, [ModelDeps deps = const ModelDeps()])
 }
 
 /// Role of a 1-based page number for a page count and layout.
-PageRole pageRoleOf(int pageCount, ZineLayout layout, int pageNumber) {
+PageRole pageRoleOf(int pageCount, ZineLayout layout, int pageNumber, [List<int>? swappedSpreads]) {
   if (pageNumber == 1) return PageRole.cover;
   if (pageNumber == pageCount) return PageRole.back;
   final isLeft = pageNumber % 2 == 0;
   final photoLeft = layout != ZineLayout.textLeft;
-  return isLeft == photoLeft ? PageRole.photo : PageRole.text;
+  final flipped = swappedSpreads?.contains(pageNumber - pageNumber % 2) ?? false;
+  return (isLeft == photoLeft) != flipped ? PageRole.photo : PageRole.text;
 }
 
 /// Role of a 1-based page number: cover | photo | text | back.
-PageRole pageRole(Zine zine, int pageNumber) => pageRoleOf(zine.pageCount, zine.layout, pageNumber);
+PageRole pageRole(Zine zine, int pageNumber) => pageRoleOf(zine.pageCount, zine.layout, pageNumber, zine.swappedSpreads);
 
 Size zinePageSize(Zine zine) => pageSize(zine.format, zine.paper);
 
@@ -511,7 +519,9 @@ FormatChange changeFormat(Zine zine, ZineFormat format, int pageCount) {
     for (var i = innerNew; i < innerOld.length; i++)
       if (pageHasContent(zine, i + 2)) i + 2,
   ];
-  return FormatChange(zine.copyWith(format: format, pageCount: count, pages: [old.first, ...inner, old.last]), lost);
+  final swapped = [for (final left in zine.swappedSpreads ?? const <int>[]) if (left < count - 1) left];
+  return FormatChange(
+      zine.copyWith(format: format, pageCount: count, pages: [old.first, ...inner, old.last], swappedSpreads: swapped), lost);
 }
 
 /// Swap photo/text sides: flips the layout and moves page content along.
@@ -525,6 +535,25 @@ Zine swapLayout(Zine zine) {
     pages[b] = t;
   }
   return zine.copyWith(pages: pages, layout: zine.layout == ZineLayout.textLeft ? ZineLayout.photoLeft : ZineLayout.textLeft);
+}
+
+/// The other page of an inner spread (2 and 3, 4 and 5…); covers have none.
+int partnerPage(Zine zine, int pageNumber) {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return pageNumber;
+  return pageNumber.isEven ? pageNumber + 1 : pageNumber - 1;
+}
+
+/// Swap photo/text sides for the one spread holding this page; content moves with its side.
+Zine swapSpread(Zine zine, int pageNumber) {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return zine;
+  final left = pageNumber - pageNumber % 2;
+  final pages = List<Page>.of(zine.pages);
+  final t = pages[left - 1];
+  pages[left - 1] = pages[left];
+  pages[left] = t;
+  final old = zine.swappedSpreads ?? const <int>[];
+  final next = old.contains(left) ? [for (final n in old) if (n != left) n] : ([...old, left]..sort());
+  return zine.copyWith(pages: pages, swappedSpreads: next);
 }
 
 /// Copy with a new id; imageIdMap renames photo references.

@@ -11,6 +11,8 @@ import {
   formatLabel,
   newPhoto,
   swapLayout,
+  swapSpread,
+  partnerPage,
   withFullBleed,
   isFullBleed,
   titleStyleOf,
@@ -26,7 +28,7 @@ import {
   type BackMode,
   type Zine,
 } from '../core/model.ts';
-import { openBackgroundSheet, patternOptions, canUsePattern } from './background.ts';
+import { backgroundSettingsControls, patternOptions, canUsePattern } from './background.ts';
 import { importImageFile, peekPreview, preloadPreviews, onPreviewLoaded } from '../images/images.ts';
 import { TEXT_LIMITS, PRINT, PHOTO, AUTOSAVE_MS, IMAGES, FONTS, FONT_IDS, DEFAULT_FONT, type TextSize, type BlockAlign, type FontId } from '../core/config.ts';
 import { rebaseMarks, toggleMark, hasMark, withMarks, cleanTextStyle, fontOf, MARK_FLAGS, type MarkFlag } from '../core/richtext.ts';
@@ -66,6 +68,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   let spreadIdx = spreads.findIndex((s) => s.includes(selected));
   let views: View[] = [];
   const thumbs = new Map<number, HTMLCanvasElement>();
+  let bgOpen = false; // the zine background dropdown stays open across panel rebuilds
   let refs: { zoom?: Slider; dpi?: HTMLParagraphElement; pos?: () => void } = {};
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let thumbTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1151,33 +1154,25 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         commit();
       },
     });
-    const open = h('button', { class: 'btn secondary sm', type: 'button' }, icon('paper', 18), h('span', { text: 'Zine background' }));
-    open.addEventListener('click', () =>
-      openBackgroundSheet({
-        app,
-        zine,
-        onChange: (bg, live) => {
-          zine.background = bg;
-          showNote();
-          redrawAll();
-          if (!live) commit();
-        },
-        hasOverrides: () => hasPageOverrides(zine),
-        onResetPages: () => {
-          zine.pages.forEach((pg) => (pg.background = 'inherit'));
-          seg.setValue('inherit');
-          redrawAll();
-          commit();
-        },
-        drawPreview: (canvas, bg) => {
-          const sample = { ...zine, background: bg };
-          renderPageToCanvas(sample, selected, 132 * dprNow(), { target: 'screen', getImage: peekPreview }, canvas);
-          const { widthMm: W, heightMm: H } = size();
-          canvas.style.width = '132px';
-          canvas.style.height = `${Math.round((132 * H) / W)}px`;
-        },
-      }),
-    );
+    const controls = backgroundSettingsControls({
+      app,
+      zine,
+      onChange: (bg, live) => {
+        zine.background = bg;
+        showNote();
+        redrawAll();
+        if (!live) commit();
+      },
+      hasOverrides: () => hasPageOverrides(zine),
+      onResetPages: () => {
+        zine.pages.forEach((pg) => (pg.background = 'inherit'));
+        seg.setValue('inherit');
+        redrawAll();
+        commit();
+      },
+    });
+    const open = h('details', { class: 'advanced bg-fine', open: bgOpen }, h('summary', { text: 'Zine background and fine-tune' }), ...controls);
+    open.addEventListener('toggle', () => (bgOpen = open.open));
     return h('div', { class: 'group' }, h('p', { class: 'field-label', text: 'Background' }), seg, h('div', { class: 'row bg-row' }, note, open));
   }
 
@@ -1200,18 +1195,30 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         'div',
         { class: 'chips wrap' },
         item('layout.change', 'layout', 'Change layout', soon),
-        item('layout.swap', 'swap', 'Swap photo/text sides', () => {
-          if (!app.sampleLayoutOrUpgrade(zine)) return;
-          zine = swapLayout(zine);
-          buildSpread();
-          buildPanel();
-          zine.pages.forEach((_, i) => markThumb(i + 1));
-          commit();
-          toast('Photo and text sides swapped');
-        }),
+        item('layout.swap', 'swap', 'Swap photo/text sides', () => swapSides(false)),
+        item('layout.swap', 'swap', 'Swap just this spread', () => swapSides(true)),
         item('layout.custom', 'custom', 'Custom layout', soon),
       ),
     );
+  }
+
+  /**
+   * Swap sides, then follow the content to its new page, so the panel keeps the
+   * same controls and scroll position and only the preview changes (#41).
+   */
+  function swapSides(spreadOnly: boolean): void {
+    if (!app.sampleLayoutOrUpgrade(zine)) return;
+    const scroll = panel.scrollTop;
+    const chip = spreadOnly ? 'Swap just this spread' : 'Swap photo/text sides';
+    zine = spreadOnly ? swapSpread(zine, selected) : swapLayout(zine);
+    selected = partnerPage(zine, selected);
+    buildSpread();
+    buildPanel();
+    panel.scrollTop = scroll;
+    [...panel.querySelectorAll<HTMLButtonElement>('.pro-group button')].find((b) => b.textContent === chip)?.focus({ preventScroll: true });
+    zine.pages.forEach((_, i) => markThumb(i + 1));
+    commit();
+    toast(spreadOnly ? 'This spread’s sides swapped' : 'Photo and text sides swapped');
   }
 
   // ------------------------------------------------------------ strip
