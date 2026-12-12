@@ -634,6 +634,19 @@ class _Panel extends ConsumerWidget {
             Text(titles.$2, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: Zm.ink2)),
           ]),
           const SizedBox(height: 14),
+          if (role == PageRole.photo || role == PageRole.text) ...[
+            // Any inner page can be a photo page or a text page, whatever the layout.
+            Segmented<PageRole>(
+              label: 'This page holds',
+              options: const [SegOption(PageRole.photo, 'Photo page'), SegOption(PageRole.text, 'Text page')],
+              value: role,
+              onChanged: (v) {
+                if (v == role || !sampleLayoutOrUpgrade(context, ref, c.zine)) return;
+                c.setPageKind(v);
+              },
+            ),
+            const SizedBox(height: 14),
+          ],
           if (c.item != null) ...[
             _Extras(controller: c, onPick: onPick),
             const SizedBox(height: 16),

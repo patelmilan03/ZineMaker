@@ -13,7 +13,7 @@ import '../../../domain/core/config.dart';
 import '../../../domain/core/items.dart';
 import '../../../domain/core/layout.dart';
 import '../../../domain/core/model.dart';
-import '../../../domain/core/model.dart' as core show swapLayout, swapSpread, changeFormat;
+import '../../../domain/core/model.dart' as core show swapLayout, swapSpread, changeFormat, setPageKind;
 import '../../../domain/editing/history.dart';
 import '../../../domain/editing/text_rules.dart';
 import '../../../domain/core/rich_text.dart';
@@ -191,6 +191,13 @@ class EditorController extends ChangeNotifier {
   void setTextMode(TextMode mode) {
     if (page.textMode == mode) return;
     _commit(_withPage(zine, _selected, page.copyWith(textMode: mode)));
+  }
+
+  /// Make the selected inner page a photo page or a text page.
+  void setPageKind(PageRole kind) {
+    if (role == kind) return;
+    _itemId = null;
+    _commit(core.setPageKind(zine, _selected, kind));
   }
 
   void setTextSize(TextSize size) {

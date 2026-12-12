@@ -13,6 +13,8 @@ import {
   newPhoto,
   swapLayout,
   swapSpread,
+  setPageKind,
+  type PageKind,
   partnerPage,
   withFullBleed,
   isFullBleed,
@@ -943,6 +945,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     } as const;
     panel.appendChild(h('div', { class: 'panel-head' }, h('h2', { text: titles[role][0] }), h('span', { class: 'panel-sub', text: titles[role][1] })));
     const extras = extrasControls(page);
+    if (role === 'photo' || role === 'text') panel.appendChild(kindControls(role));
     if (selItem) panel.appendChild(extras);
     if (role === 'cover') {
       // The Add/Replace photo row goes first, above the title settings; the rest of the photo controls stay below.
@@ -964,6 +967,29 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     if (role === 'photo' || role === 'text') panel.appendChild(proControls());
     const v = views.find((x) => x.p === p);
     if (v) draw(v);
+  }
+
+  /** Any inner page can be a photo page or a text page, whatever the layout. */
+  function kindControls(role: PageKind): HTMLDivElement {
+    const seg = segmented({
+      label: 'This page holds',
+      options: [
+        { value: 'photo', label: 'Photo page' },
+        { value: 'text', label: 'Text page' },
+      ],
+      value: role,
+      onChange: (val) => {
+        if (val === role) return;
+        if (!app.sampleLayoutOrUpgrade(zine)) return;
+        zine = setPageKind(zine, selected, val as PageKind);
+        buildSpread();
+        buildPanel();
+        markThumb(selected);
+        commit();
+        panel.querySelector<HTMLElement>(`.seg-opt[data-v="${val}"]`)?.focus();
+      },
+    });
+    return h('div', { class: 'group', 'data-testid': 'page-kind' }, seg);
   }
 
   function photoControls(page: Page): HTMLDivElement {
