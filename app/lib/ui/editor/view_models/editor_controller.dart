@@ -193,7 +193,7 @@ class EditorController extends ChangeNotifier {
     _commit(_withPage(zine, _selected, page.copyWith(textMode: mode)));
   }
 
-  /// Make the selected inner page a photo page or a text page.
+  /// Make the selected page a photo page or a text page (back cover: photo or back).
   void setPageKind(PageRole kind) {
     if (role == kind) return;
     _itemId = null;
@@ -238,7 +238,7 @@ class EditorController extends ChangeNotifier {
     final src = imageSize(photo.imageId);
     if (src == null) return photo;
     final size = zinePageSize(zine);
-    final slot = pageBoxes(pageRole(zine, p), size.widthMm, size.heightMm, fullBleed: zine.isFullBleed).photo;
+    final slot = pageBoxes(pageRole(zine, p), size.widthMm, size.heightMm, fullBleed: zine.pageFullBleed(p)).photo;
     if (slot == null) return photo;
     final r = resolvePhoto(slot, photo, src.w, src.h);
     return photo.copyWith(panX: r.panX, panY: r.panY);
@@ -251,7 +251,7 @@ class EditorController extends ChangeNotifier {
     final src = photo == null ? null : imageSize(photo.imageId);
     if (photo == null || src == null) return null;
     final size = zinePageSize(zine);
-    final slot = pageBoxes(pageRole(zine, _selected), size.widthMm, size.heightMm, fullBleed: zine.isFullBleed).photo;
+    final slot = pageBoxes(pageRole(zine, _selected), size.widthMm, size.heightMm, fullBleed: zine.pageFullBleed(_selected)).photo;
     if (slot == null) return null;
     final lim = panLimitFractions(slot, photo, src.w, src.h);
     double scale(double pan, double l) => l > 1e-6 ? (50 + (pan / l) * 50).clamp(0.0, 100.0) : 50.0;
@@ -264,7 +264,7 @@ class EditorController extends ChangeNotifier {
     final src = photo == null ? null : imageSize(photo.imageId);
     if (photo == null || src == null) return;
     final size = zinePageSize(zine);
-    final slot = pageBoxes(pageRole(zine, _selected), size.widthMm, size.heightMm, fullBleed: zine.isFullBleed).photo;
+    final slot = pageBoxes(pageRole(zine, _selected), size.widthMm, size.heightMm, fullBleed: zine.pageFullBleed(_selected)).photo;
     if (slot == null) return;
     final lim = panLimitFractions(slot, photo, src.w, src.h);
     livePhoto((p) => p.copyWith(
@@ -406,11 +406,19 @@ class EditorController extends ChangeNotifier {
     _commit(next);
   }
 
-  /// Photos edge to edge with no margins (cover and photo pages).
-  void setFullBleed(bool on) {
-    if (zine.isFullBleed == on) return;
-    _commit(zine.withFullBleed(on));
+  /// Edge to edge or margins for the selected page only.
+  void setPageBleed(bool on) {
+    if (zine.pageFullBleed(_selected) == on) return;
+    _commit(zine.withPageBleed(_selected, on));
   }
+
+  /// The same frame on every page, dropping each page's own choice.
+  void setFullBleed(bool on) => _commit(zine.withFullBleed(on));
+
+  /// Keep the selected item inside the page, or let it run past the edge.
+  void setItemUnbound(bool unbound) => updateItem((it) => unbound
+      ? it.copyWith(unbound: true)
+      : it.copyWith(unbound: false, frac: fitInside(it.frac), clearSlot: true));
 
   void setTitleStyle(TitleStyle style) {
     if (zine.titleStyleOrDefault == style) return;

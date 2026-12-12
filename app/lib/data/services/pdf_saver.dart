@@ -28,13 +28,13 @@ class AndroidPdfSaver implements PdfSaver {
     try {
       final uri = await channel.invokeMethod<String>('saveDocument', {
         'name': fileName,
-        'mime': 'application/pdf',
+        'mime': fileName.endsWith('.zip') ? 'application/zip' : 'application/pdf',
         'bytes': bytes,
       });
       if (uri == null) return const SaveResult(SaveOutcome.declined, message: 'Not saved yet.');
       return SaveResult(SaveOutcome.saved, location: uri);
     } on PlatformException catch (e) {
-      return SaveResult(SaveOutcome.failed, message: 'Couldn’t save the PDF: ${e.message ?? e.code}');
+      return SaveResult(SaveOutcome.failed, message: 'Couldn’t save the file: ${e.message ?? e.code}');
     }
   }
 }
