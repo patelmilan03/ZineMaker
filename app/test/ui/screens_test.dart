@@ -145,6 +145,44 @@ void main() {
     expect((await items()).single.y, added.y);
   });
 
+  testWidgets('editor: the panel shows what was tapped on the page (#122)', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Tap me')));
+    await start(tester);
+    await tester.tap(find.byKey(const Key('edit-centre')));
+    await settle(tester);
+    final canvas = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is PagePainter).first;
+    Future<void> tapPage(double fx, double fy) async {
+      final r = tester.getRect(canvas);
+      await tester.tapAt(r.topLeft + Offset(r.width * fx, r.height * fy));
+      await settle(tester);
+    }
+
+    await tapPage(0.5, 0.88); // the title
+    expect(find.byKey(const Key('style-title-bold')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('panel-done')));
+    await settle(tester);
+    expect(find.byKey(const Key('style-title-bold')), findsNothing);
+    expect(find.byKey(const Key('open-background')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('open-zine')));
+    await settle(tester);
+    expect(find.text('All pages'), findsOneWidget);
+    // The system back button returns to the page view, not to the library.
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.byType(EditorScreen), findsOneWidget);
+    expect(find.text('All pages'), findsNothing);
+    // A new box brings its own tools; deleting it returns to the page.
+    await tester.ensureVisible(find.byKey(const Key('add-item-text'), skipOffstage: false));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('add-item-text')));
+    await settle(tester);
+    expect(find.byKey(const Key('tool-colour')), findsOneWidget);
+    expect(find.byKey(const Key('open-zine')), findsNothing);
+    await tester.tap(find.byKey(const Key('delete-item')));
+    await settle(tester);
+    expect(find.byKey(const Key('open-zine')), findsOneWidget);
+  });
+
   testWidgets('editor: swiping the stage turns to the next and previous spread', (tester) async {
     await tester.runAsync(() => env.repo.put(_zine('Swipe me')));
     await start(tester);
@@ -320,7 +358,11 @@ void main() {
     }
 
     await tapInPanel(find.byKey(const Key('add-item-text')));
+    await tester.tap(find.byKey(const Key('tool-colour')));
+    await settle(tester);
     await tapInPanel(find.byKey(const Key('item-color-red')));
+    await tester.tap(find.byKey(const Key('tool-position')));
+    await settle(tester);
     await tapInPanel(find.text('Can go past the edge'));
     var item = (await stored()).pages.first.items.single;
     expect([item.color.name, item.unbound], ['red', true]);

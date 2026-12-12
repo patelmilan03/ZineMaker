@@ -76,38 +76,15 @@ List<SegOption<PatternKey>> patternOptions(LibraryState? lib, {bool icons = true
 
 /// The zine-wide background controls, a dropdown in the editor panel so the
 /// page stays in view while they are adjusted (#38). Changes apply live.
-class ZineBackgroundSection extends ConsumerStatefulWidget {
+class ZineBackgroundSection extends ConsumerWidget {
   const ZineBackgroundSection({super.key, required this.controller});
 
   final EditorController controller;
 
   @override
-  ConsumerState<ZineBackgroundSection> createState() => _ZineBackgroundSectionState();
-}
+  Widget build(BuildContext context, WidgetRef ref) => _controls(context, ref, controller);
 
-class _ZineBackgroundSectionState extends ConsumerState<ZineBackgroundSection> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = widget.controller;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: LinkButton(
-            key: const Key('zine-background'),
-            label: _open ? 'Hide zine background' : 'Zine background and fine-tune',
-            onPressed: () => setState(() => _open = !_open),
-          ),
-        ),
-        if (_open) _controls(context, c),
-      ],
-    );
-  }
-
-  Widget _controls(BuildContext ctx, EditorController c) {
+  Widget _controls(BuildContext ctx, WidgetRef ref, EditorController c) {
     final lib = ref.watch(libraryProvider).value;
     final bg = zineBackground(c.zine);
     final fineLocked =
@@ -132,7 +109,7 @@ class _ZineBackgroundSectionState extends ConsumerState<ZineBackgroundSection> {
           },
         ),
         const SizedBox(height: 6),
-        const Text('Any page can still pick its own background in the editor.', style: zmNoteInk),
+        const Text('Any page can still pick its own background.', style: zmNoteInk),
         if (hasOverrides) LinkButton(label: 'Set every page back to this default', onPressed: c.resetPageBackgrounds),
         const SizedBox(height: 16),
         const Text('Around photos in Fit mode', style: zmLabel),

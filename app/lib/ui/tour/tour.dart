@@ -1,4 +1,4 @@
-// The first-run tour (D19): a spotlight over the real screens, 16 steps from
+// The first-run tour (D19): a spotlight over the real screens, 17 steps from
 // the library to the exported PDF. Tapping the highlighted spot or "Next" does
 // the same thing. It starts by itself on a first install and from the menu.
 // The web app's twin is web/src/ui/tour.ts: keep the steps the same.
@@ -88,6 +88,12 @@ const tourSteps = [
     'cover-title',
     'The cover title',
     'Type here to change the words on the cover.',
+  ),
+  TourStep(
+    TourScreen.editor,
+    'spread',
+    'Tap to edit',
+    'Tap the photo, the title or a box on the page and its tools show up in the settings.',
   ),
   TourStep(
     TourScreen.editor,
