@@ -16,14 +16,25 @@ describe('photo or text per inner page', () => {
     expect(roles(back)).toEqual(['photo', 'text', 'photo', 'text']);
   });
 
-  it('leaves covers alone, and the choice moves with the content on a swap', () => {
+  it('leaves the front cover alone, and the choice moves with the content on a swap', () => {
     const z = zine();
     expect(M.setPageKind(z, 1, 'text')).toBe(z);
-    expect(M.setPageKind(z, 8, 'photo')).toBe(z);
     const both = M.setPageKind(z, 3, 'photo');
     both.pages[2]!.caption = 'three';
     const swapped = M.swapSpread(both, 2);
     expect(swapped.pages[1]!.caption).toBe('three');
     expect(M.pageRole(swapped, 2)).toBe('photo');
+  });
+});
+
+describe('photo on the last page', () => {
+  it('turns the back cover into a photo page and back', () => {
+    const z = M.createZine({ format: 'mini', pageCount: 8, paper: 'a4' });
+    expect(M.pageRole(z, 8)).toBe('back');
+    const photo = M.setPageKind(z, 8, 'photo');
+    expect(M.pageRole(photo, 8)).toBe('photo');
+    const back = M.setPageKind(photo, 8, 'text');
+    expect(M.pageRole(back, 8)).toBe('back');
+    expect(back.pages[7]!.kind).toBeUndefined();
   });
 });

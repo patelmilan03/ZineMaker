@@ -54,3 +54,12 @@ describe('rich text', () => {
     expect(FONT_IDS.map((id) => isAllowed(FONTS[id].feature, false))).toEqual([false, true, true, false, false, false]);
   });
 });
+
+describe('bold on a bold title', () => {
+  it('a bold mark lightens a bold block', () => {
+    const base = styledCharEm('sans', true, []);
+    const marked = styledCharEm('sans', true, [{ start: 0, end: 5, bold: true }]);
+    expect(marked(0x57, 0)).toBeLessThan(base(0x57, 0));
+    expect(marked(0x57, 6)).toBe(base(0x57, 6));
+  });
+});

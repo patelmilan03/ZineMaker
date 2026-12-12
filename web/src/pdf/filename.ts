@@ -11,3 +11,8 @@ export function pdfFilename(zine: Pick<Zine, 'name' | 'paper'>, test: boolean): 
       .slice(0, 40) || 'zine';
   return `${base}${test ? '-fold-test' : ''}-${zine.paper}.pdf`;
 }
+
+/** Zip of page pictures: `<name>-jpeg.zip` or `<name>-png.zip`. */
+export function imagesFilename(zine: Pick<Zine, 'name'>, format: 'jpeg' | 'png'): string {
+  return pdfFilename({ name: zine.name, paper: 'a4' }, false).replace(/-a4\.pdf$/, `-${format}.zip`);
+}

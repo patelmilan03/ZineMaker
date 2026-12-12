@@ -10,9 +10,10 @@ import { ensureFonts } from '../render/fonts.ts';
 import { loadPrintSource, imageInfo } from '../images/images.ts';
 import { resolvePhoto, pageBoxes, PT_PER_MM, type Box, type PhotoTransform } from '../core/layout.ts';
 import { contentBox } from '../core/items.ts';
-import { pageRole, zinePageSize, type Zine } from '../core/model.ts';
+import { pageRole, pageFullBleed, zinePageSize, type Zine } from '../core/model.ts';
 import { PRINT, APP } from '../core/config.ts';
 import { checkLine } from './testsheet.ts';
+import { zipStore } from './zip.ts';
 
 export { pdfFilename } from './filename.ts';
 
@@ -51,7 +52,7 @@ async function printSourcesFor(zine: Zine, pageNumber: number, k: number): Promi
   const page = zine.pages[pageNumber - 1]!;
   const { widthMm: W, heightMm: H } = zinePageSize(zine);
   const wanted: Array<{ slot: Box; photo: PhotoTransform & { imageId: string } }> = [];
-  const main = pageBoxes(pageRole(zine, pageNumber), W, H, zine.fullBleed === true).photo;
+  const main = pageBoxes(pageRole(zine, pageNumber), W, H, pageFullBleed(zine, pageNumber)).photo;
   if (main && page.photo) wanted.push({ slot: main, photo: page.photo });
   for (const it of page.items ?? []) if (it.kind === 'photo' && it.photo) wanted.push({ slot: contentBox(it, W, H), photo: it.photo });
   // One decode per image, at the largest size any use of it prints.
@@ -178,6 +179,55 @@ export async function buildPdf(zine: Zine, { test = false, onProgress, isCancell
     sheets: plan.sides.length / (plan.format === 'mini' ? 1 : 2),
     sides: plan.sides.length,
   };
+}
+
+export type ImageFormat = 'jpeg' | 'png';
+
+export interface BuiltImages {
+  blob: Blob;
+  pages: number;
+}
+
+/**
+ * One picture per zine page, in reading order (page 1 is the cover), upright
+ * and at print resolution, bundled in a zip. For sharing on screen rather than
+ * printing; the print sheets stay a PDF.
+ */
+export async function buildImages(
+  zine: Zine,
+  format: ImageFormat,
+  { onProgress, isCancelled }: Pick<BuildPdfOptions, 'onProgress' | 'isCancelled'> = {},
+): Promise<BuiltImages> {
+  onProgress?.(0, 'Preparing…');
+  await ensureFonts();
+  const k = PRINT.dpi / 25.4;
+  const { widthMm } = zinePageSize(zine);
+  const ext = format === 'jpeg' ? 'jpg' : 'png';
+  const digits = String(zine.pageCount).length;
+  const entries: Array<{ name: string; bytes: Uint8Array }> = [];
+  for (let p = 1; p <= zine.pageCount; p++) {
+    if (isCancelled?.()) throw new ExportCancelled();
+    onProgress?.((p - 1) / zine.pageCount, `Rendering page ${p} of ${zine.pageCount}`);
+    await tick();
+    const sources = await printSourcesFor(zine, p, k);
+    const { canvas } = renderPageToCanvas(zine, p, widthMm * k, { target: 'print', getImage: (id) => sources.get(id) ?? null });
+    const bytes = await canvasToBytes(canvas, format === 'jpeg' ? 'image/jpeg' : 'image/png', PRINT.jpegQuality);
+    entries.push({ name: `page-${String(p).padStart(digits, '0')}.${ext}`, bytes });
+    canvas.width = 0;
+    canvas.height = 0;
+    for (const src of sources.values()) {
+      try {
+        (src.img as ImageBitmap | undefined)?.close?.();
+      } catch {
+        // ignore
+      }
+    }
+  }
+  onProgress?.(0.98, 'Bundling pages…');
+  await tick();
+  const zip = zipStore(entries);
+  onProgress?.(1, 'Done');
+  return { blob: new Blob([zip as BlobPart], { type: 'application/zip' }), pages: entries.length };
 }
 
 /** Save a file with a normal download link (the demo's Claude-only path is gone, HANDOFF §3). */

@@ -47,6 +47,7 @@ export interface Page {
   textSize?: TextSize; // full-page text size; missing = medium
   textStyle?: TextStyle; // alignment, font, bold/italic/underline; missing = plain
   items?: PageItem[]; // extra text and photos on top of the page (#93)
+  bleed?: boolean; // photo runs edge to edge on this page (true) or keeps margins (false); missing = the zine's setting
   kind?: PageKind; // inner page chosen as photo or text; missing = as the layout says
 }
 
@@ -137,8 +138,9 @@ export function createZine(
 /** Role of a 1-based page number: 'cover' | 'photo' | 'text' | 'back'. */
 export function pageRole(zine: Pick<Zine, 'pageCount' | 'layout' | 'swappedSpreads'> & { pages?: readonly Page[] }, pageNumber: number): PageRole {
   if (pageNumber === 1) return 'cover';
-  if (pageNumber === zine.pageCount) return 'back';
   const own = zine.pages?.[pageNumber - 1]?.kind;
+  // The last page is the back cover unless it was made a photo page.
+  if (pageNumber === zine.pageCount) return own === 'photo' ? 'photo' : 'back';
   if (own) return own;
   const isLeft = pageNumber % 2 === 0;
   const photoLeft = zine.layout !== 'text-left';
@@ -151,7 +153,16 @@ export function pageRole(zine: Pick<Zine, 'pageCount' | 'layout' | 'swappedSprea
  * the page is thrown away, so switching back brings it all back.
  */
 export function setPageKind(zine: Zine, pageNumber: number, kind: PageKind): Zine {
-  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return zine;
+  if (pageNumber <= 1 || pageNumber > zine.pageCount) return zine;
+  if (pageNumber === zine.pageCount) {
+    // The back cover can only become a photo page; anything else puts it back.
+    const pages = zine.pages.slice();
+    const page: Page = { ...pages[pageNumber - 1]! };
+    if (kind === 'photo') page.kind = 'photo';
+    else delete page.kind;
+    pages[pageNumber - 1] = page;
+    return { ...zine, pages };
+  }
   const usual = pageRole({ ...zine, pages: undefined }, pageNumber);
   const pages = zine.pages.slice();
   const page: Page = { ...pages[pageNumber - 1]!, kind };
@@ -165,9 +176,23 @@ export const isFullBleed = (zine: Pick<Zine, 'fullBleed'>): boolean => zine.full
 
 export const titleStyleOf = (zine: Pick<Zine, 'titleStyle'>): TitleStyle => zine.titleStyle ?? 'outline';
 
-/** Turn full-bleed on or off. Full-bleed photos always fill the page, so Fit goes back to Fill. */
+/** True when page [pageNumber]'s photo runs edge to edge: its own choice, else the zine's. */
+export const pageFullBleed = (zine: Pick<Zine, 'fullBleed' | 'pages'>, pageNumber: number): boolean =>
+  zine.pages?.[pageNumber - 1]?.bleed ?? zine.fullBleed === true;
+
+/** Choose edge to edge or margins for one page. Edge to edge always fills, so Fit goes back to Fill. */
+export function setPageBleed(zine: Zine, pageNumber: number, on: boolean): Zine {
+  const pages = zine.pages.slice();
+  const page: Page = { ...pages[pageNumber - 1]!, bleed: on };
+  if (on && page.photo?.mode === 'fit') page.photo = { ...page.photo, mode: 'fill', panX: 0, panY: 0 };
+  pages[pageNumber - 1] = page;
+  return { ...zine, pages };
+}
+
+/** Turn full-bleed on or off for the whole zine (clears every page's own choice). Full-bleed photos always fill the page, so Fit goes back to Fill. */
 export function withFullBleed(zine: Zine, on: boolean): Zine {
   const next: Zine = { ...zine, pages: zine.pages.map((p) => ({ ...p })) };
+  for (const p of next.pages) delete p.bleed;
   if (on) {
     next.fullBleed = true;
     for (const p of next.pages) if (p.photo?.mode === 'fit') p.photo = { ...p.photo, mode: 'fill', panX: 0, panY: 0 };
