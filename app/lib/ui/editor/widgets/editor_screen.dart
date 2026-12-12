@@ -406,6 +406,12 @@ class _PageViewState extends ConsumerState<_PageView> {
   bool _resizing = false;
   bool _moved = false;
 
+  /// Centre guide lines showing while a box is dragged.
+  ({bool vertical, bool horizontal}) _guides = (vertical: false, horizontal: false);
+
+  /// How close (in screen pixels) a dragged box must get to the centre to snap.
+  static const _snapPx = 7.0;
+
   /// The page fraction under a point in the gesture detector: 1px margin and
   /// 3px border surround the canvas.
   Offset _frac(Offset local) => Offset((local.dx - 4) / (widget.width - 6), (local.dy - 4) / (widget.height - 6));
@@ -492,7 +498,12 @@ class _PageViewState extends ConsumerState<_PageView> {
             _moved = true;
             c.selectItem(widget.page, item.id);
             final move = _resizing ? resizeFrac : moveFrac;
-            final next = move(item.frac, delta.dx / (widget.width - 6), delta.dy / (widget.height - 6), inside: !item.unbound);
+            var next = move(item.frac, delta.dx / (widget.width - 6), delta.dy / (widget.height - 6), inside: !item.unbound);
+            if (!_resizing) {
+              final snap = snapToCentre(next, _snapPx / (widget.width - 6), _snapPx / (widget.height - 6));
+              next = snap.frac;
+              setState(() => _guides = (vertical: snap.vertical, horizontal: snap.horizontal));
+            }
             c.updateItem((it) => it.copyWith(frac: next, clearSlot: true), live: true);
             return;
           }
@@ -518,6 +529,7 @@ class _PageViewState extends ConsumerState<_PageView> {
           _start = null;
           _startPhoto = null;
           _startItem = null;
+          if (_guides.vertical || _guides.horizontal) setState(() => _guides = (vertical: false, horizontal: false));
         },
         child: Container(
           width: widget.width,
@@ -532,6 +544,8 @@ class _PageViewState extends ConsumerState<_PageView> {
             RepaintBoundary(
               child: CustomPaint(painter: PagePainter(zine: c.zine, page: widget.page, previews: previews)),
             ),
+            if (_guides.vertical || _guides.horizontal)
+              IgnorePointer(child: CustomPaint(key: const Key('snap-guides'), painter: _SnapGuides(_guides.vertical, _guides.horizontal))),
             if (selected && c.item != null) IgnorePointer(child: CustomPaint(painter: _ItemFrame(c.item!))),
             if (st != DpiStatus.ok)
               Positioned(
@@ -570,6 +584,26 @@ class _PageViewState extends ConsumerState<_PageView> {
       ),
     );
   }
+}
+
+/// Faint centre lines while a dragged box sits on the page's centre (never printed).
+class _SnapGuides extends CustomPainter {
+  const _SnapGuides(this.vertical, this.horizontal);
+  final bool vertical, horizontal;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    void line(Offset a, Offset b) {
+      canvas.drawLine(a, b, Paint()..color = const Color(0x99FFFFFF)..strokeWidth = 3);
+      canvas.drawLine(a, b, Paint()..color = Zm.ink.withValues(alpha: 0.45)..strokeWidth = 1);
+    }
+
+    if (vertical) line(Offset(size.width / 2, 0), Offset(size.width / 2, size.height));
+    if (horizontal) line(Offset(0, size.height / 2), Offset(size.width, size.height / 2));
+  }
+
+  @override
+  bool shouldRepaint(_SnapGuides old) => old.vertical != vertical || old.horizontal != horizontal;
 }
 
 /// The outline and resize handle around the selected item (never printed).
@@ -629,6 +663,9 @@ class _Panel extends ConsumerWidget {
         // Keyed by spread, not page: swapping sides moves the selection to the
         // partner page and the panel must keep its scroll position (#41).
         key: ValueKey('panel-${role == PageRole.cover || role == PageRole.back ? p : p ~/ 2}-${role.name}-${c.item?.id}'),
+        // The tour spotlights controls further down, which a lazy list wouldn't build yet.
+        // ignore: deprecated_member_use
+        cacheExtent: Tour.instance.active ? 4000 : null,
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
         children: [
           Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 10, children: [
@@ -639,7 +676,7 @@ class _Panel extends ConsumerWidget {
           if (role != PageRole.cover) ...[
             // Any inner page can be a photo page or a text page, whatever the layout;
             // the back cover can hold a photo too.
-            Segmented<PageRole>(
+            TourTarget(id: 'page-kind', child: Segmented<PageRole>(
               label: 'This page holds',
               options: last
                   ? const [SegOption(PageRole.photo, 'Photo'), SegOption(PageRole.back, 'Back cover')]
@@ -649,11 +686,11 @@ class _Panel extends ConsumerWidget {
                 if (v == role || !sampleLayoutOrUpgrade(context, ref, c.zine)) return;
                 c.setPageKind(v);
               },
-            ),
+            )),
             const SizedBox(height: 14),
           ],
           if (c.item != null) ...[
-            _Extras(controller: c, onPick: onPick),
+            TourTarget(id: 'add-box', child: _Extras(controller: c, onPick: onPick)),
             const SizedBox(height: 16),
           ],
           if (role == PageRole.cover) ...[
@@ -672,7 +709,7 @@ class _Panel extends ConsumerWidget {
           ] else if (role == PageRole.photo) ...[
             _PhotoControls(controller: c, onPick: onPick),
             const SizedBox(height: 14),
-            _BleedControls(controller: c, isCover: false),
+            TourTarget(id: 'full-bleed', child: _BleedControls(controller: c, isCover: false)),
           ]
           else if (role == PageRole.text)
             _TextControls(controller: c)
@@ -681,7 +718,7 @@ class _Panel extends ConsumerWidget {
           if (!typing) ...[
           if (c.item == null) ...[
             const SizedBox(height: 16),
-            _Extras(controller: c, onPick: onPick),
+            TourTarget(id: 'add-box', child: _Extras(controller: c, onPick: onPick)),
           ],
           const SizedBox(height: 16),
           const Text('Background', style: zmLabel),

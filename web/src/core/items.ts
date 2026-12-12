@@ -110,6 +110,21 @@ export function moveFrac(item: Frac, dx: number, dy: number, inside = false): Fr
   };
 }
 
+/**
+ * Snap a dragged box to the page centre when its own centre is within the
+ * tolerance (fractions of the page). `vertical` / `horizontal` say which guide
+ * line to show.
+ */
+export function snapToCentre(item: Frac, tolX: number, tolY: number): { frac: Frac; vertical: boolean; horizontal: boolean } {
+  const vertical = Math.abs(item.x + item.w / 2 - 0.5) <= tolX;
+  const horizontal = Math.abs(item.y + item.h / 2 - 0.5) <= tolY;
+  return {
+    frac: { x: vertical ? (1 - item.w) / 2 : item.x, y: horizontal ? (1 - item.h) / 2 : item.y, w: item.w, h: item.h },
+    vertical,
+    horizontal,
+  };
+}
+
 /** Resize from the bottom-right corner; inside stops at the page edge. */
 export function resizeFrac(item: Frac, dw: number, dh: number, inside = false): Frac {
   const maxW = inside ? Math.max(ITEM_MIN, 1 - item.x) : 1;

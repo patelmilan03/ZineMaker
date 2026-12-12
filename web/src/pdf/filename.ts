@@ -12,7 +12,10 @@ export function pdfFilename(zine: Pick<Zine, 'name' | 'paper'>, test: boolean): 
   return `${base}${test ? '-fold-test' : ''}-${zine.paper}.pdf`;
 }
 
-/** Zip of page pictures: `<name>-jpeg.zip` or `<name>-png.zip`. */
-export function imagesFilename(zine: Pick<Zine, 'name'>, format: 'jpeg' | 'png'): string {
-  return pdfFilename({ name: zine.name, paper: 'a4' }, false).replace(/-a4\.pdf$/, `-${format}.zip`);
+/**
+ * Sheet pictures: one side saves as `<name>-<paper>.jpg` / `.png`; several
+ * sides go in `<name>-<paper>-jpeg.zip` / `-png.zip`.
+ */
+export function imagesFilename(zine: Pick<Zine, 'name' | 'paper'>, format: 'jpeg' | 'png', zipped: boolean): string {
+  return pdfFilename(zine, false).replace(/\.pdf$/, zipped ? `-${format}.zip` : format === 'jpeg' ? '.jpg' : '.png');
 }

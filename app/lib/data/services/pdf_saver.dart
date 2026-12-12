@@ -28,7 +28,12 @@ class AndroidPdfSaver implements PdfSaver {
     try {
       final uri = await channel.invokeMethod<String>('saveDocument', {
         'name': fileName,
-        'mime': fileName.endsWith('.zip') ? 'application/zip' : 'application/pdf',
+        'mime': switch (fileName.split('.').last) {
+          'zip' => 'application/zip',
+          'jpg' => 'image/jpeg',
+          'png' => 'image/png',
+          _ => 'application/pdf',
+        },
         'bytes': bytes,
       });
       if (uri == null) return const SaveResult(SaveOutcome.declined, message: 'Not saved yet.');

@@ -48,6 +48,7 @@ import {
   itemAt,
   moveFrac,
   resizeFrac,
+  snapToCentre,
   fitInside,
   nextRotation,
   ITEM_COLOR_IDS,
@@ -59,6 +60,8 @@ import {
 import type { App, Params, ScreenApi } from '../app/app.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** How close (in screen pixels) a dragged box must get to the page centre to snap. */
+const SNAP_PX = 7;
 const dprNow = () => Math.min(window.devicePixelRatio || 1, 2);
 const CHARSET_NOTE = 'Some characters can’t be printed with the zine’s typewriter font, so they were left out.';
 
@@ -343,6 +346,15 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     syncFrame(v);
   }
 
+  /** Faint centre lines while a dragged box sits on the page's centre (never printed). */
+  function showGuides(v: View, vertical: boolean, horizontal: boolean): void {
+    for (const [cls, on] of [['v', vertical], ['h', horizontal]] as const) {
+      const line = v.wrap.querySelector(`.snap-guide.${cls}`);
+      if (on && !line) v.wrap.appendChild(h('div', { class: `snap-guide ${cls}`, 'aria-hidden': 'true' }));
+      else if (!on) line?.remove();
+    }
+  }
+
   /** The outline and resize handle around the selected item (never printed). */
   function syncFrame(v: View): void {
     const item = selectedItem(v.p);
@@ -441,7 +453,13 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         if (v.p !== selected) select(v.p, false);
         selItem = gi.id;
         const rect = v.wrap.getBoundingClientRect();
-        Object.assign(item, (gi.type === 'item' ? moveFrac : resizeFrac)(gi.from, dx / rect.width, dy / rect.height, !item.unbound));
+        let next = (gi.type === 'item' ? moveFrac : resizeFrac)(gi.from, dx / rect.width, dy / rect.height, !item.unbound);
+        if (gi.type === 'item') {
+          const snap = snapToCentre(next, SNAP_PX / rect.width, SNAP_PX / rect.height);
+          next = snap.frac;
+          showGuides(v, snap.vertical, snap.horizontal);
+        }
+        Object.assign(item, next);
         delete item.slot; // moved by hand: it sits freely now
         redraw(v.p);
         syncFrame(v);
@@ -482,6 +500,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       if (g.type === 'item' || g.type === 'resize') {
         const { id, moved, type } = g;
         g = null;
+        showGuides(v, false, false);
         tapItem(v.p, id, !moved && type === 'item' && e.type === 'pointerup');
         if (moved) commit();
         return;
@@ -718,7 +737,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       h('button', { class: 'btn secondary sm', type: 'button', 'data-testid': 'add-item-text', onClick: () => addItem('text') }, icon('plus', 18), h('span', { text: 'New text box' })),
       h('button', { class: 'btn secondary sm', type: 'button', 'data-testid': 'add-item-photo', onClick: () => addItem('photo') }, icon('imagePlus', 18), h('span', { text: 'New photo box' })),
     );
-    const group = h('div', { class: 'group extras' }, h('h3', { text: 'Add to this page' }), addRow);
+    const group = h('div', { class: 'group extras', 'data-tour': 'add-box' }, h('h3', { text: 'Add to this page' }), addRow);
     if (!item) {
       if (page.items?.length) group.appendChild(h('p', { class: 'note', text: 'Tap an added item on the page to move or change it.' }));
       return group;
@@ -1029,7 +1048,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     }
     if (!selItem) panel.appendChild(extras);
     panel.appendChild(backgroundControls(page));
-    if (role === 'photo' || role === 'text') panel.appendChild(proControls());
+    // The back cover has no facing page, so there is nothing to swap there.
+    if ((role === 'photo' || role === 'text') && p !== zine.pageCount) panel.appendChild(proControls());
     const v = views.find((x) => x.p === p);
     if (v) draw(v);
   }
@@ -1055,7 +1075,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         panel.querySelector<HTMLElement>(`.seg-opt[data-v="${val}"]`)?.focus();
       },
     });
-    return h('div', { class: 'group', 'data-testid': 'page-kind' }, seg);
+    return h('div', { class: 'group', 'data-testid': 'page-kind', 'data-tour': 'page-kind' }, seg);
   }
 
   function photoControls(page: Page): HTMLDivElement {

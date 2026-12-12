@@ -52,6 +52,7 @@ void main() {
     final end = ByteData.sublistView(zip, zip.length - 22);
     expect(end.getUint32(0, Endian.little), 0x06054b50);
     expect(end.getUint16(10, Endian.little), 1);
-    expect(imagesFilename('My Zine', 'png'), 'my-zine-png.zip');
+    expect(imagesFilename('My Zine', Paper.a4, 'jpeg', zipped: false), 'my-zine-a4.jpg');
+    expect(imagesFilename('My Zine', Paper.a4, 'png', zipped: true), 'my-zine-a4-png.zip');
   });
 }
