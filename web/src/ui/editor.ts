@@ -3,7 +3,7 @@
 // printable-characters rule for text (D13f).
 import { h, icon, fab, toast, segmented, slider, promptDialog, closestOf, reducedMotion, type Slider } from './dom.ts';
 import { renderPageToCanvas, pageTextLayout, type DrawInfo, type PageTextLayout } from '../render/render.ts';
-import { pageBoxes, fitInnerBox, resolvePhoto, pixelsFor, dpiStatus, fullTextRangePt, type Box } from '../core/layout.ts';
+import { pageBoxes, fitInnerBox, resolvePhoto, panLimitFractions, pixelsFor, dpiStatus, fullTextRangePt, type Box } from '../core/layout.ts';
 import {
   pageRole,
   zinePageSize,
@@ -12,6 +12,8 @@ import {
   formatLabel,
   newPhoto,
   swapLayout,
+  swapSpread,
+  partnerPage,
   withFullBleed,
   isFullBleed,
   titleStyleOf,
@@ -27,7 +29,7 @@ import {
   type BackMode,
   type Zine,
 } from '../core/model.ts';
-import { openBackgroundSheet, patternOptions, canUsePattern } from './background.ts';
+import { backgroundSettingsControls, patternOptions, canUsePattern } from './background.ts';
 import { importImageFile, peekPreview, preloadPreviews, onPreviewLoaded } from '../images/images.ts';
 import { TEXT_LIMITS, PRINT, PHOTO, AUTOSAVE_MS, IMAGES, FONTS, FONT_IDS, DEFAULT_FONT, type TextSize, type BlockAlign, type FontId } from '../core/config.ts';
 import { rebaseMarks, toggleMark, hasMark, withMarks, cleanTextStyle, fontOf, MARK_FLAGS, type MarkFlag } from '../core/richtext.ts';
@@ -81,7 +83,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   let views: View[] = [];
   let selItem: string | null = null; // the added text/photo being edited
   const thumbs = new Map<number, HTMLCanvasElement>();
-  let refs: { zoom?: Slider; dpi?: HTMLParagraphElement } = {};
+  let bgOpen = false; // the zine background dropdown stays open across panel rebuilds
+  let refs: { zoom?: Slider; dpi?: HTMLParagraphElement; pos?: () => void } = {};
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let thumbTimer: ReturnType<typeof setTimeout> | undefined;
   let dirty = false;
@@ -117,7 +120,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       undoBtn,
       redoBtn,
       previewBtn,
-      h('button', { class: 'btn light sm', type: 'button', onClick: () => leave('export') }, icon('share', 18), h('span', { class: 'hide-xs', text: 'Export' })),
+      h('button', { class: 'btn light sm', type: 'button', 'aria-label': 'Export', onClick: () => leave('export') }, icon('share', 18), h('span', { class: 'hide-xs', text: 'Export' })),
     ),
   );
 
@@ -442,6 +445,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           photo.zoom = clamp((g.z0 * dist()) / g.d0, PHOTO.zoomMin, PHOTO.zoomMax);
           clampPhoto(v.p, photo);
           refs.zoom?.setValue(photo.zoom);
+          refs.pos?.();
           if (v.p !== selected) select(v.p, false);
           redraw(v.p);
         }
@@ -459,6 +463,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         photo.panY = g.panY + (dy * mmPerPx) / box.h;
         clampPhoto(v.p, photo);
         if (v.p !== selected) select(v.p, false);
+        refs.pos?.();
         redraw(v.p);
       }
     });
@@ -494,6 +499,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         clampPhoto(v.p, photo);
         if (v.p !== selected) select(v.p, false);
         refs.zoom?.setValue(photo.zoom);
+        refs.pos?.();
         redraw(v.p);
         clearTimeout(v.wheelT);
         v.wheelT = setTimeout(() => commit(), 250);
@@ -545,6 +551,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       e.preventDefault();
       clampPhoto(v.p, photo);
       refs.zoom?.setValue(photo.zoom);
+      refs.pos?.();
       redraw(v.p);
       commit(`nudge:${v.p}`);
     });
@@ -938,8 +945,11 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const extras = extrasControls(page);
     if (selItem) panel.appendChild(extras);
     if (role === 'cover') {
+      // The Add/Replace photo row goes first, above the title settings; the rest of the photo controls stay below.
+      const photoGroup = photoControls(page);
+      panel.appendChild(h('div', { class: 'group' }, photoGroup.firstElementChild!));
       panel.appendChild(titleControls(page));
-      panel.appendChild(photoControls(page));
+      panel.appendChild(photoGroup);
       panel.appendChild(bleedControls(true));
     } else if (role === 'photo') {
       panel.appendChild(photoControls(page));
@@ -996,6 +1006,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         if (!page.photo) return;
         page.photo.zoom = x;
         clampPhoto(selected, page.photo);
+        refs.pos?.();
         redraw(selected);
       },
       onChange: () => commit(),
@@ -1014,6 +1025,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         if (!page.photo) return;
         page.photo.fine = x;
         clampPhoto(selected, page.photo);
+        refs.pos?.();
         redraw(selected);
       },
       onChange: () => commit(),
@@ -1022,6 +1034,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       if (!page.photo) return;
       page.photo.quarter = (page.photo.quarter + dir + 4) % 4;
       clampPhoto(selected, page.photo);
+      refs.pos?.();
       redraw(selected);
       commit();
     };
@@ -1031,6 +1044,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       Object.assign(page.photo, { zoom: 1, quarter: 0, fine: 0, panX: 0, panY: 0 });
       zoom.setValue(1);
       fine.setValue(0);
+      refs.pos?.();
       redraw(selected);
       commit();
     });
@@ -1042,9 +1056,53 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       fab('rotR', 'Rotate right 90°', () => quarter(1), 'icon-btn ink'),
       reset,
     );
+    // Advanced: exact position on a 0 to 100 scale (50 is centred). Only for people who want it.
+    const limits = () => {
+      const src = page.photo ? peekPreview(page.photo.imageId) : null;
+      return src && page.photo ? panLimitFractions(slotFor(selected), page.photo, src.w, src.h) : null;
+    };
+    const scaleOf = (pan: number, lim: number) => (lim > 1e-6 ? Math.round(clamp(50 + (pan / lim) * 50, 0, 100)) : 50);
+    const posSlider = (id: string, label: string, axis: 'x' | 'y') =>
+      slider({
+        id,
+        label,
+        min: 0,
+        max: 100,
+        step: 1,
+        value: 50,
+        format: (v) => String(v),
+        onInput: (v) => {
+          const L = limits();
+          if (!L || !page.photo) return;
+          const pan = ((v - 50) / 50) * (axis === 'x' ? L.x : L.y);
+          if (axis === 'x') page.photo.panX = pan;
+          else page.photo.panY = pan;
+          clampPhoto(selected, page.photo);
+          redraw(selected);
+        },
+        onChange: () => commit(),
+      });
+    const posX = posSlider('ctl-posx', 'Left to right', 'x');
+    const posY = posSlider('ctl-posy', 'Top to bottom', 'y');
+    refs.pos = () => {
+      const L = limits();
+      const cur = page.photo;
+      if (!L || !cur) return;
+      posX.setValue(scaleOf(cur.panX, L.x));
+      posY.setValue(scaleOf(cur.panY, L.y));
+    };
+    refs.pos();
+    const advanced = h(
+      'details',
+      { class: 'advanced' },
+      h('summary', { text: 'Exact position (advanced)' }),
+      h('p', { class: 'note', text: 'Move the photo on a scale of 0 to 100. 50 is centred; 0 and 100 are the edges of how far it can move at this zoom.' }),
+      posX,
+      posY,
+    );
     const dpi = h('p', { class: 'dpi-line' });
     refs.dpi = dpi;
-    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }), ...(isFullBleed(zine) ? [] : [mode, modeNote]), zoom, rotRow, fine);
+    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }), ...(isFullBleed(zine) ? [] : [mode, modeNote]), zoom, rotRow, fine, advanced);
     return h('div', { class: 'group' }, topRow, fs, dpi);
   }
 
@@ -1415,33 +1473,25 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         commit();
       },
     });
-    const open = h('button', { class: 'btn secondary sm', type: 'button' }, icon('paper', 18), h('span', { text: 'Zine background' }));
-    open.addEventListener('click', () =>
-      openBackgroundSheet({
-        app,
-        zine,
-        onChange: (bg, live) => {
-          zine.background = bg;
-          showNote();
-          redrawAll();
-          if (!live) commit();
-        },
-        hasOverrides: () => hasPageOverrides(zine),
-        onResetPages: () => {
-          zine.pages.forEach((pg) => (pg.background = 'inherit'));
-          seg.setValue('inherit');
-          redrawAll();
-          commit();
-        },
-        drawPreview: (canvas, bg) => {
-          const sample = { ...zine, background: bg };
-          renderPageToCanvas(sample, selected, 132 * dprNow(), { target: 'screen', getImage: peekPreview }, canvas);
-          const { widthMm: W, heightMm: H } = size();
-          canvas.style.width = '132px';
-          canvas.style.height = `${Math.round((132 * H) / W)}px`;
-        },
-      }),
-    );
+    const controls = backgroundSettingsControls({
+      app,
+      zine,
+      onChange: (bg, live) => {
+        zine.background = bg;
+        showNote();
+        redrawAll();
+        if (!live) commit();
+      },
+      hasOverrides: () => hasPageOverrides(zine),
+      onResetPages: () => {
+        zine.pages.forEach((pg) => (pg.background = 'inherit'));
+        seg.setValue('inherit');
+        redrawAll();
+        commit();
+      },
+    });
+    const open = h('details', { class: 'advanced bg-fine', open: bgOpen }, h('summary', { text: 'Zine background and fine-tune' }), ...controls);
+    open.addEventListener('toggle', () => (bgOpen = open.open));
     return h('div', { class: 'group' }, h('p', { class: 'field-label', text: 'Background' }), seg, h('div', { class: 'row bg-row' }, note, open));
   }
 
@@ -1464,18 +1514,30 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         'div',
         { class: 'chips wrap' },
         item('layout.change', 'layout', 'Change layout', soon),
-        item('layout.swap', 'swap', 'Swap photo/text sides', () => {
-          if (!app.sampleLayoutOrUpgrade(zine)) return;
-          zine = swapLayout(zine);
-          buildSpread();
-          buildPanel();
-          zine.pages.forEach((_, i) => markThumb(i + 1));
-          commit();
-          toast('Photo and text sides swapped');
-        }),
+        item('layout.swap', 'swap', 'Swap photo/text sides', () => swapSides(false)),
+        item('layout.swap', 'swap', 'Swap just this spread', () => swapSides(true)),
         item('layout.custom', 'custom', 'Custom layout', soon),
       ),
     );
+  }
+
+  /**
+   * Swap sides, then follow the content to its new page, so the panel keeps the
+   * same controls and scroll position and only the preview changes (#41).
+   */
+  function swapSides(spreadOnly: boolean): void {
+    if (!app.sampleLayoutOrUpgrade(zine)) return;
+    const scroll = panel.scrollTop;
+    const chip = spreadOnly ? 'Swap just this spread' : 'Swap photo/text sides';
+    zine = spreadOnly ? swapSpread(zine, selected) : swapLayout(zine);
+    selected = partnerPage(zine, selected);
+    buildSpread();
+    buildPanel();
+    panel.scrollTop = scroll;
+    [...panel.querySelectorAll<HTMLButtonElement>('.pro-group button')].find((b) => b.textContent === chip)?.focus({ preventScroll: true });
+    zine.pages.forEach((_, i) => markThumb(i + 1));
+    commit();
+    toast(spreadOnly ? 'This spread’s sides swapped' : 'Photo and text sides swapped');
   }
 
   // ------------------------------------------------------------ strip

@@ -5,6 +5,7 @@ import { impose, printInstructions, type Imposition } from '../core/imposition.t
 import { PAPERS, isProFeature, FREE_EXPORTS_PER_MONTH } from '../core/config.ts';
 import { resetDate } from '../core/quota.ts';
 import { countExport, exportsLeftThisMonth } from '../app/pro.ts';
+import { suppliesFor } from '../core/imposition.ts';
 import { formatLabel, pageImageIds, type Zine } from '../core/model.ts';
 import { renderPageToCanvas } from '../render/render.ts';
 import { peekPreview, preloadPreviews } from '../images/images.ts';
@@ -63,6 +64,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ sheets preview
   const sheetsGrid = h('div', { class: 'sheets-grid' });
   const steps = h('ol', { class: 'print-steps' });
+  // Optional: closed by default, so it only shows for people who want it.
+  const suppliesList = h('ul', { class: 'supplies-list' });
+  const supplies = h('details', { class: 'supplies' }, h('summary', { text: 'What you’ll need (optional)' }), suppliesList);
 
   // ------------------------------------------------------------ actions
   const exportBtn = h('button', { class: 'btn primary wide', type: 'button' }, icon('download', 18), h('span', { text: 'Export PDF' }));
@@ -122,7 +126,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         paperNote,
       ),
       h('section', { class: 'block', 'aria-labelledby': 'sheets-h' }, h('h2', { id: 'sheets-h', text: 'What prints' }), sheetsGrid),
-      h('section', { class: 'block', 'aria-labelledby': 'print-h' }, h('h2', { id: 'print-h', text: 'Printer settings' }), steps),
+      h('section', { class: 'block', 'aria-labelledby': 'print-h' }, h('h2', { id: 'print-h', text: 'Printer settings' }), steps, supplies),
       h(
         'section',
         { class: 'block actions-block' },
@@ -149,6 +153,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     });
     void syncQuota();
     steps.textContent = '';
+    suppliesList.textContent = '';
+    suppliesFor(zine.format).forEach((s) => suppliesList.appendChild(h('li', { text: s })));
     printInstructions(zine.format).steps.forEach((s) => steps.appendChild(h('li', { text: s })));
     if (zine.format === 'mini') steps.appendChild(h('li', { text: 'Cut only the dashed line in the middle, then fold (see How to fold).' }));
     else steps.appendChild(h('li', { text: 'Fold the stack in half and staple twice along the fold.' }));

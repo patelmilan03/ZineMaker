@@ -45,3 +45,20 @@ describe('photo maths', () => {
     expect(L.dpiStatus(100)).toBe('low');
   });
 });
+
+describe('panLimitFractions', () => {
+  it('is zero when the photo exactly fills the box and grows with zoom', async () => {
+    const { panLimitFractions } = await import('../../src/core/layout.ts');
+    const slot = { x: 0, y: 0, w: 100, h: 100 };
+    const base = { mode: 'fill' as const, zoom: 1, quarter: 0, fine: 0, panX: 0, panY: 0 };
+    const sq = panLimitFractions(slot, base, 1000, 1000);
+    expect(sq.x).toBeCloseTo(0);
+    expect(sq.y).toBeCloseTo(0);
+    const wide = panLimitFractions(slot, base, 2000, 1000);
+    expect(wide.x).toBeCloseTo(0.5);
+    expect(wide.y).toBeCloseTo(0);
+    const zoomed = panLimitFractions(slot, { ...base, zoom: 2 }, 1000, 1000);
+    expect(zoomed.x).toBeCloseTo(0.5);
+    expect(zoomed.y).toBeCloseTo(0.5);
+  });
+});

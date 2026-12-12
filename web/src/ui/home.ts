@@ -69,9 +69,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const z = current();
     if (z) app.openMore(z);
   });
-  const exportBtn = actionBtn('share', 'Export', () => {
+  const editBtn = actionBtn('edit', 'Edit', () => {
     const z = current();
-    if (z) void app.go('export', { id: z.id, from: 'home' });
+    if (z) void app.go('editor', { id: z.id });
   });
   const deleteBtn = actionBtn('trash', 'Delete', () => {
     const z = current();
@@ -79,9 +79,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   });
   const newBtn = actionBtn('plus', 'New', () => app.openNew());
   newBtn.querySelector('button')!.dataset.tour = 'new';
-  const actions = h('div', { class: 'home-actions' }, moreBtn, exportBtn, deleteBtn, newBtn);
+  const actions = h('div', { class: 'home-actions' }, moreBtn, editBtn, deleteBtn, newBtn);
 
-  const privacy = h('p', { class: 'privacy' }, icon('shield', 16), h('span', { text: 'Your photos stay on this device. Nothing is uploaded.' }));
+  const privacy = h('p', { class: 'privacy' }, icon('shield', 16), h('span', { text: 'Your photos stay on your device. Nothing is uploaded.' }));
 
   const screen = h('main', { class: 'screen home' }, topbar, titleWrap, carousel, actions, privacy);
   host.appendChild(screen);
@@ -110,7 +110,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const hasAny = app.state.zines.length > 0;
     empty.hidden = items.length > 0;
     scroller.hidden = items.length === 0;
-    [moreBtn, exportBtn, deleteBtn].forEach((a) => (a.querySelector('button')!.disabled = items.length === 0));
+    [moreBtn, editBtn, deleteBtn].forEach((a) => (a.querySelector('button')!.disabled = items.length === 0));
     titleWrap.hidden = !hasAny;
     if (!items.length) {
       renderEmpty(hasAny);
@@ -121,7 +121,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       return;
     }
     items.forEach((zine, i) => {
-      const v: View = { ...buildZineObject(zine, { onEdit: (z) => app.go('editor', { id: z.id }) }), zine };
+      const v: View = { ...buildZineObject(zine), zine };
       v.el.style.setProperty('--spine', spineColor(zine));
       stage.appendChild(v.el);
       views.push(v);

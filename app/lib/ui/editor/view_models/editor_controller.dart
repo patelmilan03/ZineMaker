@@ -13,7 +13,7 @@ import '../../../domain/core/config.dart';
 import '../../../domain/core/items.dart';
 import '../../../domain/core/layout.dart';
 import '../../../domain/core/model.dart';
-import '../../../domain/core/model.dart' as core show swapLayout, changeFormat;
+import '../../../domain/core/model.dart' as core show swapLayout, swapSpread, changeFormat;
 import '../../../domain/editing/history.dart';
 import '../../../domain/editing/text_rules.dart';
 import '../../../domain/core/rich_text.dart';
@@ -237,6 +237,35 @@ class EditorController extends ChangeNotifier {
     return photo.copyWith(panX: r.panX, panY: r.panY);
   }
 
+  /// The photo's position on a 0 to 100 scale per axis (50 is centred), or
+  /// null when there is no photo to place. An axis with no room to move reads 50.
+  ({double x, double y})? photoPosition() {
+    final photo = page.photo;
+    final src = photo == null ? null : imageSize(photo.imageId);
+    if (photo == null || src == null) return null;
+    final size = zinePageSize(zine);
+    final slot = pageBoxes(pageRole(zine, _selected), size.widthMm, size.heightMm, fullBleed: zine.isFullBleed).photo;
+    if (slot == null) return null;
+    final lim = panLimitFractions(slot, photo, src.w, src.h);
+    double scale(double pan, double l) => l > 1e-6 ? (50 + (pan / l) * 50).clamp(0.0, 100.0) : 50.0;
+    return (x: scale(photo.panX, lim.x), y: scale(photo.panY, lim.y));
+  }
+
+  /// Moves the photo to [x] and/or [y] on the 0 to 100 scale (live, like the other sliders).
+  void setPhotoPosition({double? x, double? y}) {
+    final photo = page.photo;
+    final src = photo == null ? null : imageSize(photo.imageId);
+    if (photo == null || src == null) return;
+    final size = zinePageSize(zine);
+    final slot = pageBoxes(pageRole(zine, _selected), size.widthMm, size.heightMm, fullBleed: zine.isFullBleed).photo;
+    if (slot == null) return;
+    final lim = panLimitFractions(slot, photo, src.w, src.h);
+    livePhoto((p) => p.copyWith(
+          panX: x == null ? null : ((x - 50) / 50) * lim.x,
+          panY: y == null ? null : ((y - 50) / 50) * lim.y,
+        ));
+  }
+
   void _photoEdit(Photo Function(Photo) f, {bool live = false, int? pageNumber}) {
     final p = pageNumber ?? _selected;
     final pg = zine.pages[p - 1];
@@ -362,7 +391,13 @@ class EditorController extends ChangeNotifier {
   void resetPageBackgrounds() =>
       _commit(zine.copyWith(pages: [for (final p in zine.pages) p.copyWith(background: PageBackground.inherit)]));
 
-  void swapLayout() => _commit(core.swapLayout(zine));
+  /// Swap sides (all spreads, or just the selected one). The selection follows
+  /// the content to its new page, so only the preview changes (#41).
+  void swapLayout({bool spreadOnly = false}) {
+    final next = spreadOnly ? core.swapSpread(zine, _selected) : core.swapLayout(zine);
+    _selected = partnerPage(zine, _selected);
+    _commit(next);
+  }
 
   /// Photos edge to edge with no margins (cover and photo pages).
   void setFullBleed(bool on) {

@@ -1,6 +1,6 @@
 // Background (paper style) controls: pattern pickers and the zine-wide sheet.
 // Ported from the demo's ui/background.js.
-import { h, icon, openSheet, segmented, slider, type SegOption } from './dom.ts';
+import { h, icon, segmented, slider, type SegOption } from './dom.ts';
 import { BACKGROUND, type BackgroundSettings, type InkKey, type PatternKey, type PhotoMat } from '../core/config.ts';
 import { zineBackground, type Zine } from '../core/model.ts';
 import type { App } from '../app/app.ts';
@@ -29,27 +29,25 @@ export function canUsePattern(app: App, pattern: string): boolean {
   return false;
 }
 
-export interface BackgroundSheetOptions {
+export interface BackgroundControlsOptions {
   app: App;
   zine: Zine;
   /** Called with the full new background after every change; `live` while a slider moves. */
   onChange: (bg: BackgroundSettings, live?: boolean) => void;
   onResetPages?: () => void;
   hasOverrides?: () => boolean;
-  drawPreview?: (canvas: HTMLCanvasElement, bg: BackgroundSettings) => void;
 }
 
-/** Zine-wide background sheet. */
-export function openBackgroundSheet({ app, zine, onChange, onResetPages, hasOverrides, drawPreview }: BackgroundSheetOptions): void {
+/**
+ * The zine-wide background controls, shown in the editor panel so the page
+ * stays in view while they are adjusted (#38).
+ */
+export function backgroundSettingsControls({ app, zine, onChange, onResetPages, hasOverrides }: BackgroundControlsOptions): HTMLElement[] {
   let bg = zineBackground(zine);
   const set = (patch: Partial<BackgroundSettings>, live = false) => {
     bg = { ...bg, ...patch };
     onChange(bg, live);
-    paint();
   };
-
-  const previewCanvas = h('canvas', { class: 'bg-preview', 'aria-hidden': 'true' });
-  const paint = () => drawPreview?.(previewCanvas, bg);
 
   // pattern for every page
   const pattern = segmented({
@@ -143,28 +141,18 @@ export function openBackgroundSheet({ app, zine, onChange, onResetPages, hasOver
   });
   reset.hidden = !hasOverrides?.();
 
-  openSheet({
-    title: 'Zine background',
-    className: 'bg-sheet',
-    body: [
-      h(
-        'div',
-        { class: 'bg-top' },
-        previewCanvas,
-        h(
-          'div',
-          { class: 'group' },
-          h('p', { class: 'field-label', text: 'All pages' }),
-          pattern,
-          h('p', { class: 'note', text: 'Any page can still pick its own background in the editor.' }),
-          reset,
-        ),
-      ),
-      h('div', { class: 'group' }, h('p', { class: 'field-label', text: 'Around photos in Fit mode' }), mat),
-      fine,
-    ],
-  });
-  paint();
+  return [
+    h(
+      'div',
+      { class: 'group' },
+      h('p', { class: 'field-label', text: 'All pages' }),
+      pattern,
+      h('p', { class: 'note', text: 'Any page can still pick its own background above.' }),
+      reset,
+    ),
+    h('div', { class: 'group' }, h('p', { class: 'field-label', text: 'Around photos in Fit mode' }), mat),
+    fine,
+  ];
 }
 
 /** A small CSS swatch that looks like the pattern, for chips. */
