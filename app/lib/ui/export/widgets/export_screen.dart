@@ -26,8 +26,20 @@ import '../../tour/tour.dart';
 
 String fmtSize(int bytes) => bytes > 1e6 ? '${(bytes / 1e6).toStringAsFixed(1)} MB' : '${math.max(1, (bytes / 1e3).round())} KB';
 
+enum _Format {
+  pdf('PDF to print', 'Export PDF', 'Print-ready PDF'),
+  jpeg('JPEG', 'Export JPEG pictures', 'JPEG pictures (zip)'),
+  png('PNG', 'Export PNG pictures', 'PNG pictures (zip)');
+
+  const _Format(this.option, this.action, this.result);
+  final String option;
+  final String action;
+  final String result;
+}
+
 class _Result {
-  _Result(this.bytes, this.name, this.test);
+  _Result(this.bytes, this.name, this.test, this.format);
+  final _Format format;
   final Uint8List bytes;
   final String name;
   final bool test;
@@ -46,6 +58,7 @@ class ExportScreen extends ConsumerStatefulWidget {
 
 class _ExportScreenState extends ConsumerState<ExportScreen> {
   _Result? _last;
+  _Format _format = _Format.pdf;
   bool _running = false;
   bool _cancelled = false;
   double _progress = 0;
@@ -101,24 +114,27 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       _progLabel = 'Preparing…';
     });
     try {
-      final out = await ref.read(appServicesProvider).pdfBuilder().build(
-            zine,
-            test: test,
-            isCancelled: () => _cancelled,
-            onProgress: (f, text) {
-              if (!mounted) return;
-              setState(() {
-                _progress = f;
-                if (!_cancelled) _progLabel = text;
-              });
-            },
-          );
+      void progress(double f, String text) {
+        if (!mounted) return;
+        setState(() {
+          _progress = f;
+          if (!_cancelled) _progLabel = text;
+        });
+      }
+
+      final format = test ? _Format.pdf : _format;
+      final builder = ref.read(appServicesProvider).pdfBuilder();
+      final bytes = format == _Format.pdf
+          ? (await builder.build(zine, test: test, isCancelled: () => _cancelled, onProgress: progress)).bytes
+          : await builder.buildImages(zine, format == _Format.jpeg ? ImageFormat.jpeg : ImageFormat.png,
+              isCancelled: () => _cancelled, onProgress: progress);
+      final name = format == _Format.pdf ? zinePdfFilename(zine, test: test) : imagesFilename(zine.name, format.name);
       if (!test && !pro) await proService.countExport();
       if (!mounted) return;
       setState(() {
         if (!test && !pro) _exportsDone++;
         _running = false;
-        _last = _Result(out.bytes, zinePdfFilename(zine, test: test), test);
+        _last = _Result(bytes, name, test, format);
       });
       await _save();
       if (free) await Tour.instance.exported();
@@ -130,7 +146,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _running = false);
-        toast(context, e is ExportFailed ? e.message : 'Couldn’t make the PDF.', error: true);
+        toast(context, e is ExportFailed ? e.message : 'Couldn’t make the export.', error: true);
       }
     }
   }
@@ -145,7 +161,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       r.message = res.message;
     });
     if (res.ok) {
-      toast(context, r.test ? 'Test sheet saved' : 'PDF saved');
+      toast(context, r.test ? 'Test sheet saved' : (r.format == _Format.pdf ? 'PDF saved' : 'Pictures saved'));
     } else if (res.message != null && res.outcome.name == 'failed') {
       toast(context, res.message!, error: true);
     }
@@ -247,31 +263,50 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                     _QuotaBox(key: ValueKey('quota-$_exportsDone')),
                     const SizedBox(height: 10),
                   ],
+                  Segmented<_Format>(
+                    key: const Key('export-format'),
+                    label: 'File type',
+                    options: [for (final f in _Format.values) SegOption(f, f.option)],
+                    value: _format,
+                    onChanged: (v) {
+                      if (!_running) setState(() => _format = v);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _format == _Format.pdf
+                        ? 'Print-ready sheets, folded and cut as shown above.'
+                        : 'One ${_format.option} picture per page, in reading order and upright, saved together in a zip. Good for sharing on screen; print from the PDF.',
+                    style: zmNote,
+                  ),
+                  const SizedBox(height: 10),
                   TourTarget(id: 'export-pdf', child: ZmButton(
                     key: const Key('export-pdf'),
-                    label: 'Export PDF',
+                    label: _format.action,
                     icon: 'download',
                     kind: ZmButtonKind.onDesk,
                     wide: true,
                     onPressed: _running ? null : () => _run(zine, test: false),
                   )),
-                  const SizedBox(height: 10),
-                  ZmButton(
-                    key: const Key('export-test'),
-                    label: 'Print test sheet',
-                    icon: 'fold',
-                    kind: ZmButtonKind.secondary,
-                    wide: true,
-                    onPressed: _running ? null : () => _run(zine, test: true),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'The test sheet has big page numbers instead of your content, so you can check the fold order on scrap paper first.',
-                    style: zmNote,
-                  ),
+                  if (_format == _Format.pdf) ...[
+                    const SizedBox(height: 10),
+                    ZmButton(
+                      key: const Key('export-test'),
+                      label: 'Print test sheet',
+                      icon: 'fold',
+                      kind: ZmButtonKind.secondary,
+                      wide: true,
+                      onPressed: _running ? null : () => _run(zine, test: true),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'The test sheet has big page numbers instead of your content, so you can check the fold order on scrap paper first.',
+                      style: zmNote,
+                    ),
+                  ],
                   if (_last != null) ...[const SizedBox(height: 14), _resultCard(_last!)],
                   const SizedBox(height: 14),
-                  const PrivacyLine('The PDF is made on this device. Your photos are never uploaded.'),
+                  const PrivacyLine('Your export is made on this device. Your photos are never uploaded.'),
                 ]),
               ),
             ]),
@@ -291,11 +326,11 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${r.test ? 'Fold test sheet' : 'Print-ready PDF'} · ${fmtSize(r.bytes.length)}', style: zmItemTitle),
+              Text('${r.test ? 'Fold test sheet' : r.format.result} · ${fmtSize(r.bytes.length)}', style: zmItemTitle),
               Text(r.saved ? r.name : (r.message ?? 'Not saved yet.'), style: zmItemSub),
             ]),
           ),
-          ZmButton(label: r.saved ? 'Save again' : 'Save PDF', icon: 'download', kind: ZmButtonKind.secondary, small: true, onPressed: _save),
+          ZmButton(label: r.saved ? 'Save again' : (r.format == _Format.pdf ? 'Save PDF' : 'Save zip'), icon: 'download', kind: ZmButtonKind.secondary, small: true, onPressed: _save),
         ]),
       );
 
@@ -310,7 +345,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(color: Zm.surface, borderRadius: BorderRadius.circular(22)),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  const Text('Making your PDF', style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 18, color: Zm.ink)),
+                  const Text('Making your export', style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 18, color: Zm.ink)),
                   const SizedBox(height: 14),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4),

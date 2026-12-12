@@ -344,7 +344,7 @@ export function lineRuns(text: string, line: RichLine, o: RunOptions): TextRun[]
       const w = o.charEm(32, si) * o.sizeMm + gapExtra;
       const st = styleAt(o.marks, si);
       if (st.underline && styleAt(o.marks, a).underline) {
-        runs.push({ text: ' ', x, w, bold: o.baseBold || st.bold, italic: st.italic, underline: true });
+        runs.push({ text: ' ', x, w, bold: o.baseBold !== st.bold, italic: st.italic, underline: true });
       }
       x += w;
     }
@@ -352,7 +352,7 @@ export function lineRuns(text: string, line: RichLine, o: RunOptions): TextRun[]
     for (const c of codePointsOf(text, a, b)) {
       if (c.cp === 13) continue;
       const st = styleAt(o.marks, c.i);
-      const bold = o.baseBold || st.bold;
+      const bold = o.baseBold !== st.bold;
       const w = o.charEm(c.cp, c.i) * o.sizeMm;
       const ch = String.fromCodePoint(c.cp);
       if (run && run.bold === bold && run.italic === st.italic && run.underline === st.underline) {

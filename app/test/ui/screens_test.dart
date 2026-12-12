@@ -301,4 +301,57 @@ void main() {
     expect(saved.pageCount, 8);
     expect(find.text('8 pages · Mini-zine · A4'), findsOneWidget);
   });
+
+  testWidgets('editor: back cover takes a photo; a box gets a font and colour; export makes JPEG pictures', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Parity')));
+    await start(tester);
+    await tester.tap(find.byKey(const Key('edit-centre')));
+    await settle(tester);
+    Future<Zine> stored() async => (await tester.runAsync(() => env.repo.all()))!.single;
+    Finder panel() => find.descendant(of: find.byKey(const Key('item-panel')), matching: find.byType(Scrollable)).first;
+    Future<void> tapInPanel(Finder f) async {
+      await tester.scrollUntilVisible(f, 100, scrollable: panel());
+      await tester.ensureVisible(f);
+      await settle(tester);
+      await tester.tap(f);
+      await settle(tester, rounds: 20);
+    }
+
+    await tapInPanel(find.byKey(const Key('add-item-text')));
+    await tapInPanel(find.byKey(const Key('item-color-red')));
+    await tapInPanel(find.text('Can go past the edge'));
+    var item = (await stored()).pages.first.items.single;
+    expect([item.color.name, item.unbound], ['red', true]);
+
+    // To the last spread, then turn the back cover into a photo page.
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byKey(const Key('next-spread')));
+      await settle(tester);
+    }
+    await tapInPanel(find.text('Photo'));
+    expect(pageRole(await stored(), 8).name, 'photo');
+    await tapInPanel(find.text('Full page'));
+    expect((await stored()).pageFullBleed(8), isTrue);
+    expect((await stored()).pageFullBleed(1), isFalse);
+    await tapInPanel(find.byKey(const Key('bleed-all')));
+    expect((await stored()).pageFullBleed(1), isTrue);
+
+    await tester.tap(find.byTooltip('Export'));
+    await settle(tester);
+    final page = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('JPEG'), 300, scrollable: page);
+    await tester.ensureVisible(find.text('JPEG'));
+    await settle(tester);
+    await tester.tap(find.text('JPEG'));
+    await settle(tester);
+    expect(find.byKey(const Key('export-test')), findsNothing);
+    await tester.scrollUntilVisible(find.byKey(const Key('export-pdf')), 100, scrollable: page);
+    await tester.ensureVisible(find.byKey(const Key('export-pdf')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('export-pdf')));
+    await settle(tester, rounds: 200);
+    final (name, bytes) = env.saver.saved.single;
+    expect(name, 'parity-jpeg.zip');
+    expect(String.fromCharCodes(bytes.take(2)), 'PK');
+  });
 }

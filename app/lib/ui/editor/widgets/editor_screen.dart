@@ -273,7 +273,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
 String pageLabel(Zine z, int p) => switch (pageRole(z, p)) {
       PageRole.cover => 'Front cover',
       PageRole.back => 'Back cover',
-      _ => 'Page $p',
+      _ => p == z.pageCount ? 'Back cover' : 'Page $p',
     };
 
 // ---------------------------------------------------------------- stage
@@ -417,7 +417,7 @@ class _PageViewState extends ConsumerState<_PageView> {
     final f = _frac(local);
     if (sel != null) {
       final corner = Offset((sel.x + sel.w) * (widget.width - 6) + 4, (sel.y + sel.h) * (widget.height - 6) + 4);
-      if ((local - corner).distance <= 24) return (item: sel, resize: true);
+      if ((local - corner).distance <= 30) return (item: sel, resize: true);
     }
     final it = itemAt(items, f.dx, f.dy);
     return it == null ? null : (item: it, resize: false);
@@ -428,7 +428,7 @@ class _PageViewState extends ConsumerState<_PageView> {
 
   Box _boxFor(Photo photo) {
     final s = zinePageSize(c.zine);
-    final slot = pageBoxes(pageRole(c.zine, widget.page), s.widthMm, s.heightMm, fullBleed: c.zine.isFullBleed).photo!;
+    final slot = pageBoxes(pageRole(c.zine, widget.page), s.widthMm, s.heightMm, fullBleed: c.zine.pageFullBleed(widget.page)).photo!;
     return photo.mode == PhotoMode.fit ? fitInnerBox(slot) : slot;
   }
 
@@ -460,7 +460,7 @@ class _PageViewState extends ConsumerState<_PageView> {
     if (photo != null) {
       final src = previews.sizeOf(photo.imageId);
       final s = zinePageSize(c.zine);
-      final slot = pageBoxes(pageRole(c.zine, widget.page), s.widthMm, s.heightMm, fullBleed: c.zine.isFullBleed).photo;
+      final slot = pageBoxes(pageRole(c.zine, widget.page), s.widthMm, s.heightMm, fullBleed: c.zine.pageFullBleed(widget.page)).photo;
       if (src != null && slot != null) dpi = resolvePhoto(slot, photo, src.w, src.h).dpi;
     }
     final st = dpi == null ? DpiStatus.ok : dpiStatus(dpi);
@@ -492,7 +492,7 @@ class _PageViewState extends ConsumerState<_PageView> {
             _moved = true;
             c.selectItem(widget.page, item.id);
             final move = _resizing ? resizeFrac : moveFrac;
-            final next = move(item.frac, delta.dx / (widget.width - 6), delta.dy / (widget.height - 6));
+            final next = move(item.frac, delta.dx / (widget.width - 6), delta.dy / (widget.height - 6), inside: !item.unbound);
             c.updateItem((it) => it.copyWith(frac: next, clearSlot: true), live: true);
             return;
           }
@@ -583,8 +583,8 @@ class _ItemFrame extends CustomPainter {
     final stroke = Paint()..style = PaintingStyle.stroke;
     canvas.drawRect(rect, stroke..strokeWidth = 3..color = Colors.white);
     canvas.drawRect(rect, stroke..strokeWidth = 1.5..color = Zm.ink);
-    canvas.drawCircle(rect.bottomRight, 10, Paint()..color = Colors.white);
-    canvas.drawCircle(rect.bottomRight, 8, Paint()..color = Zm.ink);
+    canvas.drawCircle(rect.bottomRight, 14, Paint()..color = Colors.white);
+    canvas.drawCircle(rect.bottomRight, 12, Paint()..color = Zm.ink);
   }
 
   @override
@@ -607,7 +607,9 @@ class _Panel extends ConsumerWidget {
     final c = controller;
     final p = c.selected;
     final role = c.role;
+    final last = p == c.zine.pageCount;
     final titles = switch (role) {
+      PageRole.photo when last => ('Back cover', 'Page $p · photo page'),
       PageRole.cover => ('Front cover', 'Page 1 · photo and title'),
       PageRole.photo => ('Page $p', 'Photo page'),
       PageRole.text => ('Page $p', 'Text page'),
@@ -634,11 +636,14 @@ class _Panel extends ConsumerWidget {
             Text(titles.$2, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: Zm.ink2)),
           ]),
           const SizedBox(height: 14),
-          if (role == PageRole.photo || role == PageRole.text) ...[
-            // Any inner page can be a photo page or a text page, whatever the layout.
+          if (role != PageRole.cover) ...[
+            // Any inner page can be a photo page or a text page, whatever the layout;
+            // the back cover can hold a photo too.
             Segmented<PageRole>(
               label: 'This page holds',
-              options: const [SegOption(PageRole.photo, 'Photo page'), SegOption(PageRole.text, 'Text page')],
+              options: last
+                  ? const [SegOption(PageRole.photo, 'Photo'), SegOption(PageRole.back, 'Back cover')]
+                  : const [SegOption(PageRole.photo, 'Photo page'), SegOption(PageRole.text, 'Text page')],
               value: role,
               onChanged: (v) {
                 if (v == role || !sampleLayoutOrUpgrade(context, ref, c.zine)) return;
@@ -700,7 +705,7 @@ class _Panel extends ConsumerWidget {
             Expanded(child: Text('Same as zine follows the zine background (${zineBackgroundSummary(c.zine)}). Plain shows no pattern on this page.', style: zmNoteInk)),
           ]),
           ZineBackgroundSection(controller: c),
-          if (role == PageRole.photo || role == PageRole.text) ...[
+          if (!last && (role == PageRole.photo || role == PageRole.text)) ...[
             const SizedBox(height: 16),
             const Text('Layout', style: zmLabel),
             const SizedBox(height: 6),
@@ -789,6 +794,15 @@ class _Extras extends StatelessWidget {
             ),
         ]),
         const SizedBox(height: 6),
+        Segmented<bool>(
+          key: const Key('item-bounds'),
+          label: 'Keep inside the page',
+          small: true,
+          options: const [SegOption(false, 'Inside the page'), SegOption(true, 'Can go past the edge')],
+          value: item.unbound,
+          onChanged: c.setItemUnbound,
+        ),
+        const SizedBox(height: 6),
         const Text('Drag it on the page to place it freely, or drag its corner to resize.', style: zmNoteInk),
         const SizedBox(height: 8),
         if (item.kind == ItemKind.text) ...[
@@ -807,6 +821,17 @@ class _Extras extends StatelessWidget {
             value: item.align,
             onChanged: (v) => c.updateItem((it) => it.copyWith(align: v)),
           ),
+          const _StyleTitle('Font'),
+          _FontPicker(
+            key: const Key('item-font'),
+            value: item.font,
+            onChanged: (v) => c.updateItem((it) => it.copyWith(font: v)),
+          ),
+          const _StyleTitle('Colour'),
+          Wrap(spacing: 10, runSpacing: 8, children: [
+            for (final color in ItemColor.values)
+              _Swatch(color: color, selected: item.color == color, onTap: () => c.updateItem((it) => it.copyWith(color: color))),
+          ]),
         ] else ...[
           Align(
             alignment: Alignment.centerLeft,
@@ -932,7 +957,7 @@ class _PhotoControls extends StatelessWidget {
         child: IgnorePointer(
           ignoring: !has,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (!c.zine.isFullBleed) ...[
+            if (!c.zine.pageFullBleed(c.selected)) ...[
               Segmented<PhotoMode>(
                 label: 'Photo sizing',
                 options: const [SegOption(PhotoMode.fill, 'Fill'), SegOption(PhotoMode.fit, 'Fit')],
@@ -1034,7 +1059,7 @@ class _PositionControlsState extends State<_PositionControls> {
   }
 }
 
-/// Full-bleed: photos run edge to edge with no margin, on every photo page and the cover.
+/// Full-bleed: this page's photo runs edge to edge with no margin.
 class _BleedControls extends StatelessWidget {
   const _BleedControls({required this.controller, required this.isCover});
 
@@ -1044,18 +1069,26 @@ class _BleedControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final on = c.zine.isFullBleed;
+    final on = c.zine.pageFullBleed(c.selected);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Segmented<bool>(
         label: 'Photo frame',
         options: const [SegOption(false, 'With margins'), SegOption(true, 'Full page')],
         value: on,
-        onChanged: c.setFullBleed,
+        onChanged: c.setPageBleed,
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: LinkButton(
+          key: const Key('bleed-all'),
+          label: on ? 'Use full page on every page' : 'Use margins on every page',
+          onPressed: () => c.setFullBleed(on),
+        ),
       ),
       if (on) ...[
         const SizedBox(height: 6),
         const Text(
-          'Photos cover the whole page, edge to edge, on every photo page and the cover. For a clean print, use borderless printing or a print shop: most home printers leave a thin white edge.',
+          'The photo covers this whole page, edge to edge. For a clean print, use borderless printing or a print shop: most home printers leave a thin white edge.',
           style: zmNoteInk,
         ),
         const SizedBox(height: 6),
@@ -1102,7 +1135,7 @@ class _DpiLine extends ConsumerWidget {
     if (photo == null) return const SizedBox.shrink();
     final src = ref.read(appServicesProvider).previews.sizeOf(photo.imageId);
     final s = zinePageSize(c.zine);
-    final slot = pageBoxes(c.role, s.widthMm, s.heightMm, fullBleed: c.zine.isFullBleed).photo;
+    final slot = pageBoxes(c.role, s.widthMm, s.heightMm, fullBleed: c.zine.pageFullBleed(c.selected)).photo;
     if (src == null || slot == null) return const SizedBox.shrink();
     final dpi = resolvePhoto(slot, photo, src.w, src.h).dpi;
     final d = dpi.round();
@@ -1315,7 +1348,6 @@ class _StyleBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lib = ref.watch(libraryProvider).value;
     final c = controller;
     final len = c.textOf(field).length;
     final a = selection.isValid ? selection.start.clamp(0, len) : len;
@@ -1324,7 +1356,9 @@ class _StyleBar extends ConsumerWidget {
     final style = c.page.textStyle;
     final font = style?.font ?? defaultFont;
     Widget markBtn(MarkFlag flag, String label, TextStyle look) {
-      final on = c.hasTextMark(field, a, b, flag);
+      // Cover titles start bold, so a bold mark there means "not bold".
+      final marked = c.hasTextMark(field, a, b, flag);
+      final on = flag == MarkFlag.bold && field == TextField.title ? !marked : marked;
       return Semantics(
         button: true,
         toggled: on,
@@ -1345,7 +1379,6 @@ class _StyleBar extends ConsumerWidget {
           padding: const EdgeInsets.only(top: 8, bottom: 4),
           child: Text(t, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 12, color: Zm.ink2)),
         );
-    bool fontAllowed(FontId f) => (lib?.isAllowed(f.feature) ?? false) || f == font;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       title('Style'),
       Wrap(spacing: 6, runSpacing: 6, children: [
@@ -1370,44 +1403,109 @@ class _StyleBar extends ConsumerWidget {
         },
       ),
       title('Font'),
-      // Themed like the other controls (surface fill, app font and ink);
-      // ellipsised so long names fit a narrow landscape panel.
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(14)),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<FontId>(
-            key: Key('font-${field.name}'),
-            value: font,
-            isExpanded: true,
-            dropdownColor: Zm.surface,
-            borderRadius: BorderRadius.circular(14),
-            iconEnabledColor: Zm.ink2,
-            style: const TextStyle(fontFamily: Zm.font, fontSize: 15, color: Zm.ink),
-            items: [
-              for (final f in FontId.values)
-                DropdownMenuItem(
-                  value: f,
-                  child: Text(fontAllowed(f) ? f.label : '${f.label} (Pro)',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontFamily: f.family,
-                          fontSize: 15,
-                          color: fontAllowed(f) ? Zm.ink : Zm.ink2,
-                          fontWeight: f == FontId.display ? FontWeight.w700 : FontWeight.w400)),
-                ),
-            ],
-            onChanged: (v) {
-              if (v == null || v == font) return;
-              if (!allowOrUpgrade(context, ref, v.feature)) return;
-              if (!c.setTextFont(v)) onRefused();
-            },
-          ),
-        ),
+      _FontPicker(
+        key: Key('font-${field.name}'),
+        value: font,
+        onChanged: (v) {
+          if (!c.setTextFont(v)) onRefused();
+        },
       ),
     ]);
   }
+}
+
+class _StyleTitle extends StatelessWidget {
+  const _StyleTitle(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 4),
+        child: Text(text, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 12, color: Zm.ink2)),
+      );
+}
+
+/// The print-font dropdown; locked fonts open the upgrade sheet.
+class _FontPicker extends ConsumerWidget {
+  const _FontPicker({super.key, required this.value, required this.onChanged});
+
+  final FontId value;
+  final ValueChanged<FontId> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lib = ref.watch(libraryProvider).value;
+    bool fontAllowed(FontId f) => (lib?.isAllowed(f.feature) ?? false) || f == value;
+    // Themed like the other controls (surface fill, app font and ink);
+    // ellipsised so long names fit a narrow landscape panel.
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(14)),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<FontId>(
+          value: value,
+          isExpanded: true,
+          dropdownColor: Zm.surface,
+          borderRadius: BorderRadius.circular(14),
+          iconEnabledColor: Zm.ink2,
+          style: const TextStyle(fontFamily: Zm.font, fontSize: 15, color: Zm.ink),
+          items: [
+            for (final f in FontId.values)
+              DropdownMenuItem(
+                value: f,
+                child: Text(fontAllowed(f) ? f.label : '${f.label} (Pro)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontFamily: f.family,
+                        fontSize: 15,
+                        color: fontAllowed(f) ? Zm.ink : Zm.ink2,
+                        fontWeight: f == FontId.display ? FontWeight.w700 : FontWeight.w400)),
+              ),
+          ],
+          onChanged: (v) {
+            if (v == null || v == value) return;
+            if (!allowOrUpgrade(context, ref, v.feature)) return;
+            onChanged(v);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Swatch extends StatelessWidget {
+  const _Swatch({required this.color, required this.selected, required this.onTap});
+
+  final ItemColor color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        inMutuallyExclusiveGroup: true,
+        checked: selected,
+        label: color.label,
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: Key('item-color-${color.name}'),
+          onTap: onTap,
+          child: Container(
+            width: 36,
+            height: 36,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: selected ? Zm.ink : Colors.transparent, width: 2)),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Color(0xFF000000 | int.parse(color.hex.substring(1), radix: 16)),
+                border: Border.all(color: const Color(0x401D1C22), width: 1),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 // ---------------------------------------------------------------- strip

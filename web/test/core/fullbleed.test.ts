@@ -37,3 +37,14 @@ describe('full-bleed photos', () => {
     expect(M.titleStyleOf(off)).toBe('outline');
   });
 });
+
+describe('per-page full page', () => {
+  it('overrides the zine setting for one page only', async () => {
+    const M = await import('../../src/core/model.ts');
+    const z = M.createZine({ format: 'booklet', pageCount: 8, paper: 'a4' });
+    const one = M.setPageBleed(z, 2, true);
+    expect(M.pageFullBleed(one, 2)).toBe(true);
+    expect(M.pageFullBleed(one, 4)).toBe(false);
+    expect(M.pageFullBleed(M.withFullBleed(one, false), 2)).toBe(false);
+  });
+});
