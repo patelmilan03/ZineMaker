@@ -3,7 +3,7 @@
 // printable-characters rule for text (D13f).
 import { h, icon, fab, toast, segmented, slider, promptDialog, closestOf, reducedMotion, type Slider } from './dom.ts';
 import { renderPageToCanvas, pageTextLayout, type DrawInfo, type PageTextLayout } from '../render/render.ts';
-import { pageBoxes, fitInnerBox, resolvePhoto, dpiStatus, fullTextRangePt, type Box } from '../core/layout.ts';
+import { pageBoxes, fitInnerBox, resolvePhoto, pixelsFor, dpiStatus, fullTextRangePt, type Box } from '../core/layout.ts';
 import {
   pageRole,
   zinePageSize,
@@ -12,6 +12,10 @@ import {
   formatLabel,
   newPhoto,
   swapLayout,
+  withFullBleed,
+  isFullBleed,
+  titleStyleOf,
+  type TitleStyle,
   changeFormat,
   zineBackground,
   backgroundSummary,
@@ -25,7 +29,7 @@ import {
 } from '../core/model.ts';
 import { openBackgroundSheet, patternOptions, canUsePattern } from './background.ts';
 import { importImageFile, peekPreview, preloadPreviews, onPreviewLoaded } from '../images/images.ts';
-import { TEXT_LIMITS, PHOTO, AUTOSAVE_MS, IMAGES, FONTS, FONT_IDS, DEFAULT_FONT, type TextSize, type BlockAlign, type FontId } from '../core/config.ts';
+import { TEXT_LIMITS, PRINT, PHOTO, AUTOSAVE_MS, IMAGES, FONTS, FONT_IDS, DEFAULT_FONT, type TextSize, type BlockAlign, type FontId } from '../core/config.ts';
 import { rebaseMarks, toggleMark, hasMark, withMarks, cleanTextStyle, fontOf, MARK_FLAGS, type MarkFlag } from '../core/richtext.ts';
 import { printableOnly } from '../core/charset.ts';
 import { storageMode } from '../app/storage.ts';
@@ -361,7 +365,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ gestures
   function slotFor(p: number): Box {
     const { widthMm: W, heightMm: H } = size();
-    return pageBoxes(pageRole(zine, p), W, H).photo!;
+    return pageBoxes(pageRole(zine, p), W, H, zine.fullBleed === true).photo!;
   }
 
   function clampPhoto(p: number, photo: Photo): void {
@@ -936,8 +940,10 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     if (role === 'cover') {
       panel.appendChild(titleControls(page));
       panel.appendChild(photoControls(page));
+      panel.appendChild(bleedControls(true));
     } else if (role === 'photo') {
       panel.appendChild(photoControls(page));
+      panel.appendChild(bleedControls(false));
     } else if (role === 'text') {
       panel.appendChild(textControls(page));
     } else {
@@ -1038,8 +1044,69 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     );
     const dpi = h('p', { class: 'dpi-line' });
     refs.dpi = dpi;
-    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }), mode, modeNote, zoom, rotRow, fine);
+    const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }), ...(isFullBleed(zine) ? [] : [mode, modeNote]), zoom, rotRow, fine);
     return h('div', { class: 'group' }, topRow, fs, dpi);
+  }
+
+  /** Full-bleed: photos run edge to edge with no margin. Applies to every photo page and the cover. */
+  function bleedControls(isCover: boolean): HTMLDivElement {
+    const on = isFullBleed(zine);
+    const wrap = h('div', { class: 'group', 'data-tour': 'full-bleed' });
+    const seg = segmented({
+      label: 'Photo frame',
+      options: [
+        { value: 'margin', label: 'With margins' },
+        { value: 'bleed', label: 'Full page' },
+      ],
+      value: on ? 'bleed' : 'margin',
+      onChange: (val) => {
+        zine = withFullBleed(zine, val === 'bleed');
+        buildSpread();
+        buildPanel();
+        zine.pages.forEach((_, i) => markThumb(i + 1));
+        commit();
+        panel.querySelector<HTMLElement>(`.seg-opt[data-v="${val}"]`)?.focus();
+      },
+    });
+    wrap.appendChild(seg);
+    if (on) {
+      wrap.appendChild(
+        h('p', {
+          class: 'note',
+          text: 'Photos cover the whole page, edge to edge, on every photo page and the cover. For a clean print, use borderless printing or a print shop: most home printers leave a thin white edge.',
+        }),
+      );
+      const { widthMm: W, heightMm: H } = size();
+      const good = pixelsFor(W, H, PRINT.goodDpi);
+      const low = pixelsFor(W, H, PRINT.lowDpi);
+      wrap.appendChild(
+        h('p', {
+          class: 'note',
+          'data-testid': 'bleed-resolution',
+          text: `Photo size for sharp prints: at least ${good.w} × ${good.h} pixels (${PRINT.goodDpi} DPI on this page). Below ${low.w} × ${low.h} pixels they will look noticeably soft.`,
+        }),
+      );
+      if (isCover) {
+        const style = segmented({
+          label: 'Title over the photo',
+          options: [
+            { value: 'outline', label: 'Outline' },
+            { value: 'white', label: 'White' },
+            { value: 'none', label: 'None' },
+          ],
+          value: titleStyleOf(zine),
+          onChange: (val) => {
+            if (val === 'outline') delete zine.titleStyle;
+            else zine.titleStyle = val as TitleStyle;
+            redraw(selected);
+            commit();
+          },
+        });
+        wrap.appendChild(style);
+        wrap.appendChild(h('p', { class: 'note', text: 'Outline is white lettering you see the photo through. White is solid. None hides the title.' }));
+      }
+    }
+    return wrap;
   }
 
   function updateDpiLine(info: DrawInfo): void {

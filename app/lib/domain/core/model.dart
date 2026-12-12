@@ -22,6 +22,18 @@ enum ZineLayout {
   String toJson() => key;
 }
 
+/// Cover title over a full-bleed photo: hollow white outline, solid white, or hidden.
+enum TitleStyle {
+  outline('outline'),
+  white('white'),
+  none('none');
+
+  const TitleStyle(this.key);
+  final String key;
+
+  static TitleStyle parse(String? key) => values.firstWhere((v) => v.key == key, orElse: () => outline);
+}
+
 enum TextMode {
   caption('caption'),
   full('full'),
@@ -246,6 +258,8 @@ class Zine {
     required this.createdAt,
     required this.updatedAt,
     this.sample,
+    this.fullBleed,
+    this.titleStyle,
   });
 
   factory Zine.fromJson(Map<String, dynamic> json) => Zine(
@@ -262,6 +276,8 @@ class Zine {
         createdAt: json['createdAt'] as int,
         updatedAt: json['updatedAt'] as int,
         sample: json['sample'] as bool?,
+        fullBleed: json['fullBleed'] as bool?,
+        titleStyle: json['titleStyle'] == null ? null : TitleStyle.parse(json['titleStyle'] as String),
       );
 
   final String id;
@@ -276,6 +292,25 @@ class Zine {
   final int createdAt;
   final int updatedAt;
   final bool? sample;
+  final bool? fullBleed; // photos run edge to edge, no margins; null = false
+  final TitleStyle? titleStyle; // cover title over a full-bleed photo; null = outline
+
+  bool get isFullBleed => fullBleed == true;
+  TitleStyle get titleStyleOrDefault => titleStyle ?? TitleStyle.outline;
+
+  /// Turn full-bleed on or off. Full-bleed photos always fill the page, so Fit goes back to Fill.
+  Zine withFullBleed(bool on) {
+    if (!on) return copyWith(clearFullBleed: true);
+    return copyWith(
+      fullBleed: true,
+      pages: [
+        for (final p in pages)
+          (p.photo != null && p.photo!.mode == PhotoMode.fit)
+              ? p.copyWith(photo: p.photo!.copyWith(mode: PhotoMode.fill, panX: 0, panY: 0))
+              : p,
+      ],
+    );
+  }
 
   Zine copyWith({
     String? id,
@@ -290,6 +325,10 @@ class Zine {
     List<Page>? pages,
     int? createdAt,
     int? updatedAt,
+    bool? fullBleed,
+    TitleStyle? titleStyle,
+    bool clearTitleStyle = false,
+    bool clearFullBleed = false,
   }) =>
       Zine(
         id: id ?? this.id,
@@ -304,6 +343,8 @@ class Zine {
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         sample: sample,
+        fullBleed: clearFullBleed ? null : (fullBleed ?? this.fullBleed),
+        titleStyle: (clearFullBleed || clearTitleStyle) ? null : (titleStyle ?? this.titleStyle),
       );
 
   Map<String, Object?> toJson() => {
@@ -319,6 +360,8 @@ class Zine {
         'createdAt': createdAt,
         'updatedAt': updatedAt,
         if (sample != null) 'sample': sample,
+        if (fullBleed != null) 'fullBleed': fullBleed,
+        if (titleStyle != null) 'titleStyle': titleStyle!.key,
       };
 }
 

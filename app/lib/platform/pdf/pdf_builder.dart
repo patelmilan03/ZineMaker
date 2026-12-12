@@ -100,7 +100,7 @@ class PdfBuilder {
   Future<Map<String, ImageSource>> _printSourcesFor(Zine zine, int pageNumber, double k) async {
     final page = zine.pages[pageNumber - 1];
     final size = zinePageSize(zine);
-    final slot = pageBoxes(pageRole(zine, pageNumber), size.widthMm, size.heightMm).photo;
+    final slot = pageBoxes(pageRole(zine, pageNumber), size.widthMm, size.heightMm, fullBleed: zine.isFullBleed).photo;
     final wanted = <(Box, Photo)>[
       if (slot != null && page.photo != null) (slot, page.photo!),
       for (final it in page.items)

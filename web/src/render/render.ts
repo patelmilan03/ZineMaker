@@ -33,7 +33,7 @@ import {
 import { contentBox, itemBox, type PageItem } from '../core/items.ts';
 import { fitRichText, layoutRichAt, lineRuns, type RichTextLayout } from '../core/textfit.ts';
 import { normalizeMarks, styledCharEm, fontOf, type Mark, type TextField } from '../core/richtext.ts';
-import { pageRole, zinePageSize, pageBackground, type Page, type Photo, type Zine } from '../core/model.ts';
+import { pageRole, zinePageSize, pageBackground, isFullBleed, titleStyleOf, type Page, type Photo, type Zine } from '../core/model.ts';
 import { FONT_STACK } from './fonts.ts';
 
 export type RenderTarget = 'screen' | 'thumb' | 'print';
@@ -96,7 +96,7 @@ export function pageTextLayout(zine: Zine, pageNumber: number, overrides: Partia
   const page: Page = { ...zine.pages[pageNumber - 1]!, ...overrides };
   const role = pageRole(zine, pageNumber);
   const { widthMm: W, heightMm: H } = zinePageSize(zine);
-  const boxes = pageBoxes(role, W, H);
+  const boxes = pageBoxes(role, W, H, isFullBleed(zine));
   const lh = TYPE.lineHeight;
   if (role === 'cover') {
     if (!page.title) return null;
@@ -129,8 +129,19 @@ function fontCss(font: FontId, bold: boolean, sizePx: number): string {
   return `${bold ? f.bold : f.regular} ${sizePx}px "${f.family}", ${FONT_STACK}`;
 }
 
-function drawTextLayout(ctx: CanvasRenderingContext2D, t: PageTextLayout, k: number, color: string): void {
+/** Hollow white lettering: only the outline is drawn, so the photo shows through. */
+const OUTLINE_EM = 0.045;
+
+function drawTextLayout(ctx: CanvasRenderingContext2D, t: PageTextLayout, k: number, color: string, outline = false): void {
   const { box } = t;
+  const paint = (text: string, x: number, y: number) => {
+    if (outline) {
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.max(t.sizeMm * k * OUTLINE_EM, 1);
+      ctx.strokeStyle = color;
+      ctx.strokeText(text, x, y);
+    } else ctx.fillText(text, x, y);
+  };
   let top = box.y;
   if (t.valign === 'bottom') top = box.y + box.h - t.heightMm;
   if (t.valign === 'middle') top = box.y + (box.h - t.heightMm) / 2;
@@ -147,7 +158,7 @@ function drawTextLayout(ctx: CanvasRenderingContext2D, t: PageTextLayout, k: num
     const x = t.align === 'center' ? box.x + box.w / 2 : box.x;
     t.lines.forEach((line, i) => {
       const baseline = top + i * t.lineMm + t.lineMm / 2 + t.sizeMm * 0.3;
-      ctx.fillText(line, x * k, baseline * k);
+      paint(line, x * k, baseline * k);
     });
     ctx.restore();
     return;
@@ -165,13 +176,19 @@ function drawTextLayout(ctx: CanvasRenderingContext2D, t: PageTextLayout, k: num
         ctx.save();
         ctx.translate(x, y);
         ctx.transform(1, 0, -ITALIC_SKEW, 1, 0, 0);
-        ctx.fillText(run.text, 0, 0);
+        paint(run.text, 0, 0);
         ctx.restore();
       } else {
-        ctx.fillText(run.text, x, y);
+        paint(run.text, x, y);
       }
       if (run.underline) {
-        ctx.fillRect(x, (baseline + UNDERLINE.offsetEm * t.sizeMm) * k, run.w * k, Math.max(UNDERLINE.thicknessEm * t.sizeMm * k, 0.5));
+        const ux = x;
+        const uy = (baseline + UNDERLINE.offsetEm * t.sizeMm) * k;
+        const uh = Math.max(UNDERLINE.thicknessEm * t.sizeMm * k, 0.5);
+        if (outline) {
+          ctx.lineWidth = Math.max(uh * 0.4, 1);
+          ctx.strokeRect(ux, uy, run.w * k, uh);
+        } else ctx.fillRect(ux, uy, run.w * k, uh);
       }
     }
   });
@@ -410,7 +427,7 @@ export function drawPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: 
   const { widthMm: W, heightMm: H } = zinePageSize(zine);
   const page = zine.pages[pageNumber - 1]!;
   const role = pageRole(zine, pageNumber);
-  const boxes = pageBoxes(role, W, H);
+  const boxes = pageBoxes(role, W, H, isFullBleed(zine));
   const info: DrawInfo = { role, photo: null, text: null, missingImage: false };
 
   ctx.save();
@@ -445,7 +462,11 @@ export function drawPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: 
 
   const t = pageTextLayout(zine, pageNumber);
   info.text = t;
-  if (t) drawTextLayout(ctx, t, k, INK_COLOR);
+  const bleedTitle = role === 'cover' && isFullBleed(zine);
+  const titleStyle = titleStyleOf(zine);
+  if (bleedTitle && t) {
+    if (titleStyle !== 'none') drawTextLayout(ctx, t, k, '#ffffff', titleStyle === 'outline');
+  } else if (t) drawTextLayout(ctx, t, k, INK_COLOR);
   else if (target === 'screen') {
     if (role === 'cover') drawHint(ctx, 'Title', boxes.title!, k, 'left', 'middle');
     if (role === 'text' && page.textMode === 'caption') drawHint(ctx, 'Caption…', boxes.caption!, k, 'left', 'bottom');
