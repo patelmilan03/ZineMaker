@@ -486,6 +486,15 @@ PageRole pageRole(Zine zine, int pageNumber) {
   return own ?? pageRoleOf(zine.pageCount, zine.layout, pageNumber, zine.swappedSpreads);
 }
 
+/// The "Full-screen photos" template: every page, both covers included, is an edge-to-edge photo.
+Zine photoTemplate(Zine zine) {
+  var next = zine.withFullBleed(true);
+  for (var p = 2; p <= next.pageCount; p++) {
+    next = setPageKind(next, p, PageRole.photo);
+  }
+  return next;
+}
+
 /// Make one inner page a photo or a text page, whatever the layout. The last
 /// page can become a photo page; anything else makes it the back cover again.
 /// Nothing on the page is thrown away, so switching back brings it all back.
