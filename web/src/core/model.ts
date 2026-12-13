@@ -171,6 +171,13 @@ export function setPageKind(zine: Zine, pageNumber: number, kind: PageKind): Zin
   return { ...zine, pages };
 }
 
+/** The "Full-screen photos" template: every page, both covers included, is an edge-to-edge photo. */
+export function photoTemplate(zine: Zine): Zine {
+  let next = withFullBleed(zine, true);
+  for (let p = 2; p <= next.pageCount; p++) next = setPageKind(next, p, 'photo');
+  return next;
+}
+
 /** True when the zine's photos run edge to edge. */
 export const isFullBleed = (zine: Pick<Zine, 'fullBleed'>): boolean => zine.fullBleed === true;
 

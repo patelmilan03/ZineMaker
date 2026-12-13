@@ -49,6 +49,7 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
   var _pageCount = 8;
   var _paper = defaultPaper;
   var _background = PatternKey.none;
+  var _photosOnly = false; // the "Full-screen photos" template
   final _name = TextEditingController();
   bool _creating = false;
 
@@ -76,13 +77,14 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
     if (!createOrUpgrade(context, ref)) return;
     setState(() => _creating = true);
     try {
-      final zine = createZine(CreateZineOptions(
+      final plain = createZine(CreateZineOptions(
         format: _format,
         pageCount: _pageCount,
         paper: _paper,
         name: filterPrintable(_name.text).text,
         background: _background,
       ));
+      final zine = _photosOnly ? photoTemplate(plain) : plain;
       await ref.read(libraryProvider.notifier).add(zine);
       if (mounted) await openEditor(context, zine.id, replace: true);
     } catch (e) {
@@ -145,6 +147,20 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                   for (final (k, label) in const [('accordion', 'Accordion'), ('poster', 'Poster zine'), ('folio', 'Single folio')])
                     Expanded(child: _soonCard(k, label)),
                 ]),
+                const SizedBox(height: 22),
+                const Text('Template', style: zmH2),
+                const SizedBox(height: 12),
+                Wrap(spacing: 10, runSpacing: 10, children: [
+                  for (final (photos, label) in const [(false, 'Photos and text'), (true, 'Full-screen photos')])
+                    ZmChip(label: label, selected: photos == _photosOnly, onPressed: () => setState(() => _photosOnly = photos)),
+                ]),
+                const SizedBox(height: 8),
+                Text(
+                  _photosOnly
+                      ? 'Every page is one photo, edge to edge, front and back covers included. Home printers leave a thin white edge; a print shop can trim it.'
+                      : 'Photo pages and text pages with margins. You can change any page later.',
+                  style: zmNote,
+                ),
                 const SizedBox(height: 22),
                 const Text('Paper', style: zmH2),
                 const SizedBox(height: 12),
