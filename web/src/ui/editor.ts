@@ -118,7 +118,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const pagesEl = h('span', { class: 'pages hide-xs' });
   const sub = h('p', { class: 'bar-sub' }, fmtEl, pagesEl, status);
   nameBtn.addEventListener('click', rename);
-  fmtEl.addEventListener('click', () => app.sampleLayoutOrUpgrade(zine) && void changeFormatHere());
+  fmtEl.addEventListener('click', () => void changeFormatHere());
   const previewBtn = fab('book', 'Preview in 3D', () => leave('preview'), 'icon-btn');
   previewBtn.dataset.tour = 'editor-preview';
   const undoBtn = fab('undo', 'Undo', () => undo(), 'icon-btn');
@@ -857,17 +857,11 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       const fontSel = h('select', { class: 'field style-font', 'aria-label': 'Font', 'data-testid': 'item-font' }) as HTMLSelectElement;
       for (const id of FONT_IDS) {
         const f = FONTS[id];
-        const locked = !app.isAllowed(f.feature) && id !== (item.font ?? DEFAULT_FONT);
-        fontSel.appendChild(h('option', { value: id, text: locked ? `${f.label} (Pro)` : f.label }));
+        fontSel.appendChild(h('option', { value: id, text: f.label }));
       }
       fontSel.value = item.font ?? DEFAULT_FONT;
       fontSel.addEventListener('change', () => {
         const id = fontSel.value as FontId;
-        if (!app.isAllowed(FONTS[id].feature) && id !== (item.font ?? DEFAULT_FONT)) {
-          fontSel.value = item.font ?? DEFAULT_FONT;
-          app.openUpgrade();
-          return;
-        }
         if (id === DEFAULT_FONT) delete item.font;
         else item.font = id;
         changed();
@@ -1218,7 +1212,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       value: last && role !== 'photo' ? 'back' : role,
       onChange: (val) => {
         if (val === role || (last && val === 'back' && role === 'back')) return;
-        if (!app.sampleLayoutOrUpgrade(zine)) return;
         zine = setPageKind(zine, selected, val === 'photo' ? 'photo' : 'text');
         buildSpread();
         buildPanel();
@@ -1621,17 +1614,11 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const fontSel = h('select', { class: 'field style-font', 'aria-label': 'Font' }) as HTMLSelectElement;
     for (const id of FONT_IDS) {
       const f = FONTS[id];
-      const locked = !app.isAllowed(f.feature) && !(id === DEFAULT_FONT && fontOf(page.textStyle) === DEFAULT_FONT);
-      fontSel.appendChild(h('option', { value: id, text: locked ? `${f.label} (Pro)` : f.label }));
+      fontSel.appendChild(h('option', { value: id, text: f.label }));
     }
     fontSel.value = fontOf(page.textStyle);
     fontSel.addEventListener('change', () => {
       const id = fontSel.value as FontId;
-      if (!app.isAllowed(FONTS[id].feature) && id !== fontOf(page.textStyle)) {
-        fontSel.value = fontOf(page.textStyle);
-        app.openUpgrade();
-        return;
-      }
       if (!setStyle({ ...page.textStyle, font: id })) fontSel.value = fontOf(page.textStyle);
     });
     const group = (title: string, ...kids: HTMLElement[]) =>
@@ -1799,11 +1786,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function proControls(): HTMLDivElement {
     const item = (feature: string, ic: string, label: string, onUse: () => void) => {
       const b = h('button', { class: 'chip pro-chip', type: 'button' }, icon(ic, 16), h('span', { text: label }));
-      if (!app.isAllowed(feature)) {
-        b.classList.add('locked');
-        b.appendChild(h('span', { class: 'lock-ic' }, icon('lock', 14)));
-      }
-      b.addEventListener('click', () => (app.isAllowed(feature) ? onUse() : app.openUpgrade()));
+      b.addEventListener('click', onUse);
       return b;
     };
     const soon = () => toast('Coming soon');
@@ -1827,7 +1810,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
    * same controls and scroll position and only the preview changes (#41).
    */
   function swapSides(spreadOnly: boolean): void {
-    if (!app.sampleLayoutOrUpgrade(zine)) return;
     const scroll = panel.scrollTop;
     const keep = view;
     const chip = spreadOnly ? 'Swap just this spread' : 'Swap photo/text sides';

@@ -2,9 +2,7 @@
 // Ported from the demo's ui/export.js; the PDF comes from M3's pipeline.
 import { h, icon, fab, toast, segmented } from './dom.ts';
 import { impose, printInstructions, type Imposition } from '../core/imposition.ts';
-import { PAPERS, isProFeature, FREE_EXPORTS_PER_MONTH } from '../core/config.ts';
-import { resetDate } from '../core/quota.ts';
-import { countExport, exportsLeftThisMonth } from '../app/pro.ts';
+import { PAPERS, isProFeature } from '../core/config.ts';
 import { suppliesFor } from '../core/imposition.ts';
 import { formatLabel, pageImageIds, type Zine } from '../core/model.ts';
 import { renderPageToCanvas } from '../render/render.ts';
@@ -50,7 +48,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     b.dataset.feature = feature;
     b.addEventListener('click', async () => {
       if (running) return;
-      if (!app.isAllowed(feature)) return app.openUpgrade();
       if (zine.paper === p.key) return;
       zine = { ...zine, paper: p.key, updatedAt: Date.now() };
       await app.saveZine(zine);
@@ -103,18 +100,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const testBtn = h('button', { class: 'btn secondary wide', type: 'button' }, icon('fold', 18), h('span', { text: 'Print test sheet' }));
   const testNote = h('p', { class: 'note', text: 'The test sheet has big page numbers instead of your content, so you can check the fold order on scrap paper first.' });
   exportBtn.addEventListener('click', () => run(false));
-  // Free users see how many PDFs are left this month; hidden for Pro.
-  const quotaBox = h('p', { class: 'quota-box', hidden: true, 'aria-live': 'polite' });
-  async function syncQuota(): Promise<void> {
-    if (app.state.pro) {
-      quotaBox.hidden = true;
-      return;
-    }
-    const left = Math.max(0, await exportsLeftThisMonth(FREE_EXPORTS_PER_MONTH));
-    if (app.state.pro) return;
-    quotaBox.textContent = `${left} ${left === 1 ? 'export' : 'exports'} left this month`;
-    quotaBox.hidden = false;
-  }
   testBtn.addEventListener('click', () => run(true));
   exportBtn.dataset.tour = 'export-pdf';
   fmtSeg.dataset.tour = 'file-type';
@@ -162,7 +147,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       h(
         'section',
         { class: 'block actions-block' },
-        quotaBox,
         fmtSeg,
         fmtNote,
         exportBtn,
@@ -185,7 +169,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       c.setAttribute('aria-pressed', String(c.dataset.paper === zine.paper));
       c.classList.toggle('locked', !app.isAllowed(c.dataset.feature!));
     });
-    void syncQuota();
     steps.textContent = '';
     suppliesList.textContent = '';
     suppliesFor(zine.format).forEach((s) => suppliesList.appendChild(h('li', { text: s })));
@@ -268,14 +251,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       free = await takeFreeExport();
       if (!free) return finish();
     }
-    if (!test && !app.state.pro && !free) {
-      const left = await exportsLeftThisMonth(FREE_EXPORTS_PER_MONTH);
-      if (left <= 0) {
-        const back = resetDate(Date.now()).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
-        toast(`You’ve used your ${FREE_EXPORTS_PER_MONTH} free PDFs this month. They come back on ${back}, or unlock Pro.`, 'error');
-        return app.openUpgrade();
-      }
-    }
     running = true;
     cancelled = false;
     overlay.hidden = false;
@@ -298,10 +273,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       const kind = test ? 'pdf' : fmt;
       const images = kind === 'pdf' ? null : await pdf.buildImages(zine, kind, hooks);
       const out = images ?? (await pdf.buildPdf(zine, { test, ...hooks }));
-      if (!test && !app.state.pro && !free) {
-        await countExport();
-        void syncQuota();
-      }
       const name = kind === 'pdf' ? pdfFilename(zine, test) : imagesFilename(zine, kind, images!.zipped);
       lastResult = { blob: out.blob, name, test, kind, zipped: images?.zipped };
       overlay.hidden = true;

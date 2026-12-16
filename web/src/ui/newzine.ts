@@ -54,7 +54,6 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false' }, h('span', { text: `${n} pages` }));
     if (isProFeature(feature)) b.appendChild(h('span', { class: 'lock-ic' }, icon('lock', 14)));
     b.addEventListener('click', () => {
-      if (!app.isAllowed(feature)) return app.openUpgrade();
       choice.pageCount = n;
       sync();
     });
@@ -104,7 +103,6 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     const b = h('button', { class: 'chip paper', type: 'button', 'aria-pressed': 'false' }, h('span', { class: 'chip-main', text: p.label }), h('span', { class: 'chip-sub', text: p.detail }));
     if (isProFeature(feature)) b.appendChild(h('span', { class: 'lock-ic' }, icon('lock', 14)));
     b.addEventListener('click', () => {
-      if (!app.isAllowed(feature)) return app.openUpgrade();
       choice.paper = p.key;
       sync();
     });
@@ -153,7 +151,6 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     // and the free zine slot stays free.
     const tourZine = tourCreateTarget();
     if (tourZine) return void app.go('editor', { id: tourZine });
-    if (!app.createOrUpgrade()) return;
     create.disabled = true;
     try {
       const plain = createZine({ ...choice, name: nameInput.value });

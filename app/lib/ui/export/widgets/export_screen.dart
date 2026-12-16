@@ -8,7 +8,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../domain/core/quota.dart';
 
 import '../../../domain/core/config.dart';
 import '../../../domain/core/imposition.dart' show Imposition, impose, printInstructions, suppliesFor;
@@ -61,7 +60,6 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   bool _running = false;
   bool _cancelled = false;
   double _progress = 0;
-  int _exportsDone = 0; // bumps the quota box after each counted export
   String _progLabel = 'Preparing…';
 
   @override
@@ -79,7 +77,6 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
 
   Future<void> _setPaper(Zine zine, Paper p) async {
     if (_running) return;
-    if (!allowOrUpgrade(context, ref, 'paper.${p.key}')) return;
     if (zine.paper == p) return;
     await ref.read(libraryProvider.notifier).save(withPaper(zine, p).copyWith(updatedAt: DateTime.now().millisecondsSinceEpoch));
     setState(() => _last = null);
@@ -95,17 +92,6 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       if (!free) return Tour.instance.finish();
     }
     if (!mounted) return;
-    final pro = free || (ref.read(libraryProvider).value?.pro ?? false);
-    final proService = ref.read(appServicesProvider).pro;
-    if (!test && !pro && await proService.exportsLeftThisMonth(freeExportsPerMonth) <= 0) {
-      if (!mounted) return;
-      final back = resetDate(DateTime.now().millisecondsSinceEpoch).toLocal();
-      const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-      toast(context, 'You’ve used your $freeExportsPerMonth free PDFs this month. They come back on ${back.day} ${months[back.month - 1]}, or unlock Pro.',
-          error: true);
-      openUpgrade(context, ref);
-      return;
-    }
     setState(() {
       _running = true;
       _cancelled = false;
@@ -129,10 +115,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
               isCancelled: () => _cancelled, onProgress: progress);
       final bytes = images?.bytes ?? (await builder.build(zine, test: test, isCancelled: () => _cancelled, onProgress: progress)).bytes;
       final name = images == null ? zinePdfFilename(zine, test: test) : imagesFilename(zine.name, zine.paper, format.name, zipped: images.zipped);
-      if (!test && !pro) await proService.countExport();
       if (!mounted) return;
       setState(() {
-        if (!test && !pro) _exportsDone++;
         _running = false;
         _last = _Result(bytes, name, test, format);
       });
@@ -212,8 +196,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                         label: p.label,
                         sub: p.detail,
                         selected: p.key == zine.paper,
-                        lockShown: !(lib?.isAllowed('paper.${p.key.key}') ?? false),
-                        locked: !(lib?.isAllowed('paper.${p.key.key}') ?? false),
+                        lockShown: false,
+                        locked: false,
                         onPressed: () => _setPaper(zine, p.key),
                       ),
                   ]),
@@ -259,10 +243,6 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                   _Supplies(items: suppliesFor(zine.format)),
                   LinkButton(label: 'How to fold', color: Zm.onBg, onPressed: () => openFoldHelp(context, zine)),
                   const SizedBox(height: 18),
-                  if (!(lib?.pro ?? false)) ...[
-                    _QuotaBox(key: ValueKey('quota-$_exportsDone')),
-                    const SizedBox(height: 10),
-                  ],
                   TourTarget(id: 'file-type', child: Segmented<_Format>(
                     key: const Key('export-format'),
                     label: 'File type',
@@ -371,26 +351,6 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
             ),
           ),
         ),
-      );
-}
-
-/// "N exports left this month" for free users.
-class _QuotaBox extends ConsumerWidget {
-  const _QuotaBox({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => FutureBuilder<int>(
-        future: ref.read(appServicesProvider).pro.exportsLeftThisMonth(freeExportsPerMonth),
-        builder: (context, snap) {
-          if (!snap.hasData) return const SizedBox(height: 40);
-          final left = math.max(0, snap.data!);
-          return Container(
-            key: const Key('export-quota'),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(color: Zm.surface, borderRadius: BorderRadius.circular(14)),
-            child: Text('$left ${left == 1 ? 'export' : 'exports'} left this month', style: zmItemTitle),
-          );
-        },
       );
 }
 
