@@ -80,7 +80,7 @@ void main() {
     expect(saved.single.pages.first.title, 'Garden diary');
   });
 
-  testWidgets('Pro page counts ask for an upgrade on the free tier', (tester) async {
+  testWidgets('every page count is free to pick', (tester) async {
     await start(tester);
     await tester.tap(find.byTooltip('New'));
     await settle(tester);
@@ -88,7 +88,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('16 pages'));
     await settle(tester);
-    expect(find.text('ZineMaker Pro'), findsOneWidget);
+    expect(find.text('ZineMaker Pro'), findsNothing);
   });
 
   testWidgets('editor: a caption saves, undo and redo restore it', (tester) async {

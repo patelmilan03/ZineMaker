@@ -212,7 +212,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
               child: GestureDetector(
                 key: const Key('format-label'),
                 onTap: () async {
-                  if (!sampleLayoutOrUpgrade(context, ref, c.zine)) return;
                   final choice = await pickFormat(context, ref, c.zine);
                   if (choice != null) c.changeFormat(choice.format, choice.pageCount);
                 },
@@ -785,7 +784,7 @@ class _Panel extends ConsumerWidget {
               : const [SegOption(PageRole.photo, 'Photo page'), SegOption(PageRole.text, 'Text page')],
           value: role,
           onChanged: (v) {
-            if (v == role || !sampleLayoutOrUpgrade(context, ref, c.zine)) return;
+            if (v == role) return;
             c.setPageKind(v);
           },
         )),
@@ -978,7 +977,6 @@ class _Panel extends ConsumerWidget {
         value: c.page.background,
         onChanged: (v) {
           final f = v.pattern == null ? null : background.patterns[v.pattern]!.feature;
-          if (f != null && !allowOrUpgrade(context, ref, f)) return;
           c.setPageBackground(v);
         },
       ),
@@ -991,7 +989,6 @@ class _Panel extends ConsumerWidget {
 
   void _zineView(BuildContext context, WidgetRef ref, List<Widget> children) {
     final c = controller;
-    final lib = ref.watch(libraryProvider).value;
     children.addAll([
       _viewHead('Whole zine', '${c.zine.pageCount} pages'),
       if (_hasSides) ...[
@@ -1009,11 +1006,9 @@ class _Panel extends ConsumerWidget {
               leading: ZmIcon(icon, size: 16, color: Zm.ink),
               selected: false,
               onLight: true,
-              lockShown: !(lib?.isAllowed(feature) ?? false),
-              locked: !(lib?.isAllowed(feature) ?? false),
+              lockShown: false,
+              locked: false,
               onPressed: () {
-                if (!allowOrUpgrade(context, ref, feature)) return;
-                if (!sampleLayoutOrUpgrade(context, ref, c.zine)) return;
                 if (feature == 'layout.swap') {
                   final spreadOnly = label == 'Swap just this spread';
                   c.swapLayout(spreadOnly: spreadOnly);
@@ -1643,8 +1638,6 @@ class _FontPicker extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lib = ref.watch(libraryProvider).value;
-    bool fontAllowed(FontId f) => (lib?.isAllowed(f.feature) ?? false) || f == value;
     // Themed like the other controls (surface fill, app font and ink);
     // ellipsised so long names fit a narrow landscape panel.
     return Container(
@@ -1662,19 +1655,18 @@ class _FontPicker extends ConsumerWidget {
             for (final f in FontId.values)
               DropdownMenuItem(
                 value: f,
-                child: Text(fontAllowed(f) ? f.label : '${f.label} (Pro)',
+                child: Text(f.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         fontFamily: f.family,
                         fontSize: 15,
-                        color: fontAllowed(f) ? Zm.ink : Zm.ink2,
+                        color: Zm.ink,
                         fontWeight: f == FontId.display ? FontWeight.w700 : FontWeight.w400)),
               ),
           ],
           onChanged: (v) {
             if (v == null || v == value) return;
-            if (!allowOrUpgrade(context, ref, v.feature)) return;
             onChanged(v);
           },
         ),

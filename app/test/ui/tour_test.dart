@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zinemaker/domain/core/config.dart';
 import 'package:zinemaker/ui/editor/widgets/editor_screen.dart';
 import 'package:zinemaker/ui/export/widgets/export_screen.dart';
 import 'package:zinemaker/ui/new_zine/widgets/new_zine_screen.dart';
@@ -150,18 +149,4 @@ void main() {
     },
   );
 
-  testWidgets('free users get one zine of their own, even after deleting it', (
-    tester,
-  ) async {
-    await tester.runAsync(() async {
-      env = await TestEnv.create();
-      await env.repo.setMeta('zinesCreated', freeZineLimit);
-    });
-    await start(tester);
-    expect(find.byKey(const Key('tour-card')), findsNothing);
-    await tester.tap(find.text('Make a zine'));
-    await settle(tester);
-    expect(find.byType(NewZineScreen), findsNothing);
-    expect(find.text('ZineMaker Pro'), findsOneWidget);
-  });
 }

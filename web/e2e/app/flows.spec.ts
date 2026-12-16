@@ -234,7 +234,7 @@ test('standalone fold tutorial bundle (D4c) reports ready and steps', async ({ p
   expect(errors).toEqual([]);
 });
 
-test('rich text: bold a word, align, pick a font; Pro fonts are locked; fonts measure like the tables', async ({ page }) => {
+test('rich text: bold a word, align, pick a font; every font is free; fonts measure like the tables', async ({ page }) => {
   const errors = watchErrors(page);
   await openHome(page);
   await page.getByRole('button', { name: 'New', exact: true }).click();
@@ -253,11 +253,10 @@ test('rich text: bold a word, align, pick a font; Pro fonts are locked; fonts me
   await bar.getByLabel('Font').selectOption('serif');
   // Characters still count as plain text.
   await expect(page.locator('.counter')).toHaveText('10 / 140');
-  // A Pro font opens the upgrade sheet and is not applied.
+  // Every font is free: the handwritten one is applied with no sheet.
   await bar.getByLabel('Font').selectOption('hand');
-  await expect(page.getByText('What’s in Pro').or(page.locator('.sheet')).first()).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(bar.getByLabel('Font')).toHaveValue('serif');
+  await expect(bar.getByLabel('Font')).toHaveValue('hand');
+  await expect(page.locator('.sheet')).toHaveCount(0);
   await expect(page.locator('.save-status')).toHaveText('Saved');
   await page.reload();
   await selectPage(page, 'Pages 2–3', 3);

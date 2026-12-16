@@ -21,12 +21,9 @@ export function patternOptions(app: App, { withDefault = false, icons = true } =
   return withDefault ? [{ value: 'inherit', label: 'Same as zine' }, ...opts] : opts;
 }
 
-/** True if the pattern can be chosen; otherwise opens the upgrade sheet. */
-export function canUsePattern(app: App, pattern: string): boolean {
-  const feature = patterns().find((p) => p.key === pattern)?.feature;
-  if (!feature || app.isAllowed(feature)) return true;
-  app.openUpgrade();
-  return false;
+/** Every pattern is free now. */
+export function canUsePattern(_app: App, _pattern: string): boolean {
+  return true;
 }
 
 export interface BackgroundControlsOptions {
@@ -75,8 +72,6 @@ export function backgroundSettingsControls({ app, zine, onChange, onResetPages, 
     },
   });
 
-  // Pro fine-tune
-  const fineLocked = !(app.isAllowed('background.spacing') && app.isAllowed('background.color') && app.isAllowed('background.opacity'));
   const spacingChips = BACKGROUND.spacingOptionsMm.map((mm) => {
     const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(mm === bg.spacingMm), text: `${mm} mm` });
     b.addEventListener('click', () => {
@@ -110,7 +105,7 @@ export function backgroundSettingsControls({ app, zine, onChange, onResetPages, 
   });
   const fineFields = h(
     'fieldset',
-    { class: 'controls', disabled: fineLocked },
+    { class: 'controls' },
     h('legend', { class: 'sr-only', text: 'Spacing, ink colour and strength' }),
     h('p', { class: 'field-label', text: 'Spacing' }),
     h('div', { class: 'chips wrap' }, spacingChips),
@@ -120,18 +115,9 @@ export function backgroundSettingsControls({ app, zine, onChange, onResetPages, 
   );
   const fine = h(
     'div',
-    { class: `fine${fineLocked ? ' is-locked' : ''}` },
-    h('div', { class: 'fine-head' }, h('p', { class: 'li-title', text: 'Fine-tune' }), h('span', { class: 'pro-badge' }, icon(fineLocked ? 'lock' : 'sparkle', 14), 'Pro')),
-    fineLocked ? h('p', { class: 'note', text: 'Free zines print a 5 mm grid in light grey. Pro lets you change the spacing, ink colour and strength.' }) : null,
+    { class: 'fine' },
+    h('div', { class: 'fine-head' }, h('p', { class: 'li-title', text: 'Fine-tune' })),
     fineFields,
-    fineLocked
-      ? h('button', {
-          class: 'lock-cover',
-          type: 'button',
-          'aria-label': 'Spacing, ink colour and strength are Pro features. See what’s in Pro',
-          onClick: () => app.openUpgrade(),
-        })
-      : null,
   );
 
   const reset = h('button', { class: 'link-btn', type: 'button', text: 'Set every page back to this default' });

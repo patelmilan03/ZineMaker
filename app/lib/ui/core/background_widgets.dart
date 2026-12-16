@@ -70,7 +70,7 @@ List<SegOption<PatternKey>> patternOptions(LibraryState? lib, {bool icons = true
       p.key,
       p.label,
       icon: icons ? _patternIcon[p.key] : null,
-      locked: p.feature != null && !(lib?.isAllowed(p.feature!) ?? false),
+      locked: false,
     ),
 ];
 
@@ -87,10 +87,6 @@ class ZineBackgroundSection extends ConsumerWidget {
   Widget _controls(BuildContext ctx, WidgetRef ref, EditorController c) {
     final lib = ref.watch(libraryProvider).value;
     final bg = zineBackground(c.zine);
-    final fineLocked =
-        !((lib?.isAllowed('background.spacing') ?? false) &&
-            (lib?.isAllowed('background.color') ?? false) &&
-            (lib?.isAllowed('background.opacity') ?? false));
     void set(BackgroundSettings next) => c.setZineBackground(next);
     final hasOverrides = c.zine.pages.any((p) => p.background != PageBackground.inherit);
     return Column(
@@ -103,8 +99,6 @@ class ZineBackgroundSection extends ConsumerWidget {
           options: patternOptions(lib),
           value: bg.pattern,
           onChanged: (v) {
-            final f = background.patterns[v]!.feature;
-            if (f != null && !allowOrUpgrade(ctx, ref, f)) return;
             set(bg.copyWith(pattern: v));
           },
         ),
@@ -131,32 +125,12 @@ class ZineBackgroundSection extends ConsumerWidget {
                   Row(
                     children: [
                       const Expanded(child: Text('Fine-tune', style: zmItemTitle)),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(8)),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ZmIcon(fineLocked ? 'lock' : 'sparkle', size: 14, color: Zm.ink),
-                            const SizedBox(width: 4),
-                            const Text('Pro', style: zmLabel),
-                          ],
-                        ),
-                      ),
                     ],
                   ),
-                  if (fineLocked)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 6),
-                      child: Text(
-                        'Free zines print a 5 mm grid in light grey. Pro lets you change the spacing, ink colour and strength.',
-                        style: zmNoteInk,
-                      ),
-                    ),
                   Opacity(
-                    opacity: fineLocked ? 0.45 : 1,
+                    opacity: 1,
                     child: AbsorbPointer(
-                      absorbing: fineLocked,
+                      absorbing: false,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -224,14 +198,6 @@ class ZineBackgroundSection extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (fineLocked)
-                Positioned.fill(
-                  child: Semantics(
-                    button: true,
-                    label: 'Spacing, ink colour and strength are Pro features. See what’s in Pro',
-                    child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => openUpgrade(ctx, ref)),
-                  ),
-                ),
             ],
           ),
         ),

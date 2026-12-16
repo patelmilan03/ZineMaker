@@ -50,8 +50,8 @@ describe('rich text', () => {
     expect(cleanTextStyle({ font: 'mono', marks: { body: [] } })).toBeUndefined();
   });
 
-  it('only sans and serif fonts are free', () => {
-    expect(FONT_IDS.map((id) => isAllowed(FONTS[id].feature, false))).toEqual([false, true, true, false, false, false]);
+  it('every font is free', () => {
+    expect(FONT_IDS.map((id) => isAllowed(FONTS[id].feature, false))).toEqual([true, true, true, true, true, true]);
   });
 });
 

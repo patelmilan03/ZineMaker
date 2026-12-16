@@ -81,10 +81,6 @@ const steps: Step[] = [
   {
     name: 'fold-tutorial',
     run: async (page) => {
-      // Ours shows free users an "exports left" box (2026-12-02) that the demo
-      // doesn't have; it makes the page taller, so scrolling to the link lands
-      // 40 px apart. Take it out of the flow so the screen behind the sheet lines up.
-      await page.locator('.quota-box').evaluateAll((els) => els.forEach((e) => ((e as HTMLElement).hidden = true)));
       // Same for the file type choice (PDF / JPEG / PNG) the demo doesn't have.
       await page.addStyleTag({ content: '[aria-label="File type"], [data-testid="format-note"] { display: none !important; }' });
       await page.getByRole('button', { name: 'How to fold' }).click();
