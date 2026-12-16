@@ -34,7 +34,6 @@ Future<void> main() async {
       options.tracesSampleRate = 0;
       options.maxBreadcrumbs = 0;
       options.attachScreenshot = false;
-      options.attachViewHierarchy = false;
     },
     appRunner: () => runApp(root),
   );
