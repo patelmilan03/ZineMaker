@@ -1,13 +1,12 @@
 -- pgTAP: function permissions and indexes from 20261201000200_hardening.sql.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(11);
 
 select ok(not has_function_privilege('anon', 'public.is_pro(uuid)', 'execute'), 'anon cannot execute is_pro');
 select ok(not has_function_privilege('authenticated', 'public.is_pro(uuid)', 'execute'), 'signed-in users cannot ask whether another user is Pro');
 select ok(has_function_privilege('authenticated', 'public.is_pro_self()', 'execute'), 'signed-in users can execute is_pro_self (RLS needs it)');
 select ok(not has_function_privilege('anon', 'public.is_pro_self()', 'execute'), 'anon cannot execute is_pro_self');
-select ok(not has_function_privilege('authenticated', 'public.keepalive()', 'execute'), 'signed-in users cannot call keepalive');
 select ok(to_regprocedure('public.rls_auto_enable()') is null
           or (not has_function_privilege('anon', 'public.rls_auto_enable()', 'execute')
               and not has_function_privilege('authenticated', 'public.rls_auto_enable()', 'execute')),

@@ -6,8 +6,8 @@
 --    is_pro_self(), which takes no argument and reads auth.uid().
 -- 2. rls_auto_enable(): created by the Supabase dashboard, not by our migrations.
 --    It is a trigger helper; nobody needs to call it through the API.
--- 3. keepalive(): stays callable by anon (the GitHub Actions keepalive uses the
---    anon key) but signed-in users have no use for it. It only counts zero rows.
+-- keepalive() stays callable by anon and signed-in users on purpose: the GitHub
+-- Actions keepalive uses the anon key, and it only counts zero rows.
 
 create function public.is_pro_self() returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -37,5 +37,3 @@ begin
     execute 'revoke execute on function public.rls_auto_enable() from public, anon, authenticated';
   end if;
 end $$;
-
-revoke execute on function public.keepalive() from authenticated;
