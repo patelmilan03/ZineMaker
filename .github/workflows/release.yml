@@ -98,7 +98,9 @@ jobs:
             --target-platform android-arm64 \
             --split-per-abi \
             --obfuscate --split-debug-info=build/symbols \
-            --build-number=${{ github.run_number }}
+            --build-number=${{ github.run_number }} \
+            --dart-define=APP_VERSION=${{ github.ref_name }} \
+            --dart-define=SENTRY_DSN=${{ secrets.SENTRY_DSN_APP }}
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/zinemaker-${{ github.ref_name }}.apk"
           ls -lh dist/
