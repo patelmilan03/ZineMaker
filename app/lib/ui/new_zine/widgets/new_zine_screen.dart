@@ -11,7 +11,6 @@ import '../../../domain/core/model.dart';
 import '../../../domain/editing/text_rules.dart';
 import '../../../routing/routes.dart';
 import '../../core/app_providers.dart';
-import '../../core/app_sheets.dart';
 import '../../core/background_widgets.dart';
 import '../../core/theme.dart';
 import '../../core/zm_icons.dart';
@@ -96,7 +95,6 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(libraryProvider).value;
     return Scaffold(
       body: ZmBackground(
         child: SafeArea(

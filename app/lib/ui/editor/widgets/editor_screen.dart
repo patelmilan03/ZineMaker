@@ -976,7 +976,6 @@ class _Panel extends ConsumerWidget {
         ],
         value: c.page.background,
         onChanged: (v) {
-          final f = v.pattern == null ? null : background.patterns[v.pattern]!.feature;
           c.setPageBackground(v);
         },
       ),

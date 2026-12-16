@@ -8,9 +8,7 @@ import '../../domain/core/config.dart';
 import '../../domain/core/model.dart';
 import '../editor/view_models/editor_controller.dart';
 import 'app_providers.dart';
-import 'app_sheets.dart';
 import 'theme.dart';
-import 'zm_icons.dart';
 import 'zm_widgets.dart';
 
 /// A small square that looks like the pattern, for chips.

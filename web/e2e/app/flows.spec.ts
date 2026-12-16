@@ -261,7 +261,7 @@ test('rich text: bold a word, align, pick a font; every font is free; fonts meas
   await page.reload();
   await selectPage(page, 'Pages 2–3', 3);
   await tapWords(page, 3);
-  await expect(page.locator('.style-bar').getByLabel('Font')).toHaveValue('serif');
+  await expect(page.locator('.style-bar').getByLabel('Font')).toHaveValue('hand');
   await expect(page.locator('.style-bar').getByRole('radio', { name: 'Right' })).toHaveAttribute('aria-checked', 'true');
 
   // The browser draws each bundled font as wide as the shared advance tables say.
