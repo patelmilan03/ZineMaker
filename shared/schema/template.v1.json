@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://zinemaker-3q0.pages.dev/schema/template.v1.json",
-  "title": "ZineMaker template, format version 1",
+  "title": "AmaaZine template, format version 1",
   "description": "A zine with the personal parts removed (docs/pro-accounts-payments.md §7.1). Never holds photos or image data; text only when keepText is true. Checks the schema can't express (pages.length == pageCount, text empty when keepText is false) live in the validators next to it.",
   "type": "object",
   "additionalProperties": false,

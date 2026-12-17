@@ -109,5 +109,5 @@ test('skip, replay from the menu, and one zine of your own', async ({ page }) =>
   await expect(page.locator('.zine3d')).toHaveCount(3);
   await settled(page);
   await page.getByRole('button', { name: 'New', exact: true }).click();
-  await expect(page.getByText('ZineMaker Pro')).toBeVisible();
+  await expect(page.getByText('AmaaZine Pro')).toBeVisible();
 });

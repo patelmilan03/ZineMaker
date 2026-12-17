@@ -1,4 +1,4 @@
-# ZineMaker (working title)
+# AmaaZine
 
 Make a zine from your photos, preview it in 3D, export a print-ready PDF, print, fold, staple.
 

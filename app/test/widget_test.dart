@@ -3,7 +3,7 @@ import 'package:zinemaker/domain/core/config.dart';
 
 void main() {
   test('app info has the working title and version 0.5.0', () {
-    expect(app.name, 'ZineMaker');
+    expect(app.name, 'AmaaZine');
     // Kept in sync with web's APP.version and pubspec's version (D12);
     // the shared fixture config.json checks the same value.
     expect(app.version, '0.5.0');
