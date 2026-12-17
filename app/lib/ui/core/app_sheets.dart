@@ -104,7 +104,7 @@ void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId
         ListItem(
           icon: 'sparkle',
           title: pro ? 'Pro is unlocked' : 'Enter a Pro key',
-          sub: pro ? 'Thanks for supporting ZineMaker' : 'Got one from a friend?',
+          sub: pro ? 'Thanks for supporting AmaaZine' : 'Got one from a friend?',
           onTap: () {
             Navigator.pop(ctx);
             if (!pro) openRedeem(context, ref);
@@ -277,7 +277,7 @@ Future<void> deleteZineFlow(BuildContext context, WidgetRef ref, Zine zine) asyn
     context,
     title: 'Delete “${zine.name}”?',
     message: 'This removes the zine and its photos from this device. It can’t be undone.'
-        '${_losesSlot(ref, zine) ? '\n\nDeleting doesn’t free your slot: free ZineMaker includes $freeZineLimit zine of your own, ever.' : ''}',
+        '${_losesSlot(ref, zine) ? '\n\nDeleting doesn’t free your slot: free AmaaZine includes $freeZineLimit zine of your own, ever.' : ''}',
     confirmLabel: 'Delete',
     danger: true,
   );

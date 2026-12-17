@@ -1,4 +1,4 @@
-// ZineMaker — app-wide configuration. Dart port of web/src/core/config.ts (M2).
+// AmaaZine — app-wide configuration. Dart port of web/src/core/config.ts (M2).
 // Pure Dart: no Flutter imports. The shared fixture config.json checks every
 // value here against the web core.
 
@@ -12,7 +12,7 @@ class AppInfo {
   Map<String, Object?> toJson() => {'name': name, 'version': version};
 }
 
-const app = AppInfo(name: 'ZineMaker', version: '0.5.0');
+const app = AppInfo(name: 'AmaaZine', version: '0.5.0');
 
 // ---------------------------------------------------------------------------
 // Tiers. One map: feature key -> free | pro.

@@ -138,7 +138,7 @@ class ProService {
     try {
       res = await _post(Uri.parse('$_apiBase/api/v1/redeem'), jsonEncode({'key': key, 'deviceId': await deviceId()}));
     } catch (_) {
-      return const RedeemFailed('Couldn’t reach ZineMaker. Check your connection and try again.');
+      return const RedeemFailed('Couldn’t reach AmaaZine. Check your connection and try again.');
     }
     Map<Object?, Object?> data = const {};
     try {

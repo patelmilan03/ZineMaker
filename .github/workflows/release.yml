@@ -132,7 +132,7 @@ jobs:
             gh release upload "$TAG" "dist/zinemaker-$TAG.apk" --clobber
           else
             gh release create "$TAG" "dist/zinemaker-$TAG.apk" $PRERELEASE \
-              --title "ZineMaker $TAG" \
+              --title "AmaaZine $TAG" \
               --notes "Android build #${{ github.run_number }} (${GITHUB_SHA:0:7}). Install the APK on an arm64 phone (allow installs from unknown sources)." \
               --verify-tag
           fi
@@ -155,9 +155,9 @@ jobs:
           if [ -z "$DISCORD_WEBHOOK_URL" ]; then exit 0; fi
           if [ "$JOB_STATUS" = "success" ]; then COLOR=3066993; EMOJI="🚀"; else COLOR=15158332; EMOJI="❌"; fi
           jq -n \
-            --arg title "${EMOJI} ZineMaker ${REF} (#${BUILD_NUMBER}) — ${JOB_STATUS}" \
+            --arg title "${EMOJI} AmaaZine ${REF} (#${BUILD_NUMBER}) — ${JOB_STATUS}" \
             --argjson color "$COLOR" \
             --arg url "$RUN_URL" \
-            '{embeds: [{title: $title, color: $color, url: $url, footer: {text: "ZineMaker CI"}}]}' \
+            '{embeds: [{title: $title, color: $color, url: $url, footer: {text: "AmaaZine CI"}}]}' \
             | curl -sf -H "Content-Type: application/json" -X POST "$DISCORD_WEBHOOK_URL" -d @-
         working-directory: .

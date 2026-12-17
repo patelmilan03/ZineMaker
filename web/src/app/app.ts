@@ -283,7 +283,7 @@ export const app = {
       title: `Delete “${zine.name}”?`,
       message:
         'This removes the zine and its photos from this device. It can’t be undone.' +
-        (zine.sample || app.isAllowed('zines.unlimited') ? '' : ` Deleting doesn’t free your slot: free ZineMaker includes ${FREE_ZINE_LIMIT} zine of your own, ever.`),
+        (zine.sample || app.isAllowed('zines.unlimited') ? '' : ` Deleting doesn’t free your slot: free AmaaZine includes ${FREE_ZINE_LIMIT} zine of your own, ever.`),
       confirmLabel: 'Delete',
       danger: true,
     });
@@ -546,7 +546,7 @@ export const app = {
             'button',
             { class: 'list-item', type: 'button', onClick: () => (sheet.close(), app.openRedeem()) },
             h('span', { class: 'li-ic' }, icon('sparkle', 20)),
-            h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: state.pro ? 'Pro is unlocked' : 'Enter a Pro key' }), h('span', { class: 'li-sub', text: state.pro ? 'Thanks for supporting ZineMaker' : 'Got one from a friend?' })),
+            h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: state.pro ? 'Pro is unlocked' : 'Enter a Pro key' }), h('span', { class: 'li-sub', text: state.pro ? 'Thanks for supporting AmaaZine' : 'Got one from a friend?' })),
           ),
           keyRow,
           h(

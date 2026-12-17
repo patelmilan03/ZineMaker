@@ -162,6 +162,6 @@ void main() {
     await tester.tap(find.text('Make a zine'));
     await settle(tester);
     expect(find.byType(NewZineScreen), findsNothing);
-    expect(find.text('ZineMaker Pro'), findsOneWidget);
+    expect(find.text('AmaaZine Pro'), findsOneWidget);
   });
 }
