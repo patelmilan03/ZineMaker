@@ -1,10 +1,10 @@
-// ZineMaker — app-wide configuration.
+// AmaaZine — app-wide configuration.
 // Ported from zinemaker-handoff/app/js/config.js (M1). Everything a product
 // decision might change lives here: the name, tier rules, text limits, print
 // settings. Pure: no DOM, so it ports 1:1 to a Dart `const` config (M2).
 
 export const APP = {
-  name: 'ZineMaker', // working title, rename here only
+  name: 'AmaaZine', // renamed from ZineMaker (Dec 2026)
   version: '0.5.0', // SemVer, kept in sync with app/pubspec.yaml (D12)
 } as const;
 

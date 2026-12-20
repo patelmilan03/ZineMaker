@@ -1,4 +1,4 @@
-// ZineMaker web app entry (M5).
+// AmaaZine web app entry (M5).
 import '@fontsource-variable/rubik/wght.css';
 import '@fontsource-variable/plus-jakarta-sans/wght.css';
 import './render/fonts.ts';

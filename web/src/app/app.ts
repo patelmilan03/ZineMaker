@@ -14,6 +14,7 @@ import { openAccount, openSignIn, welcome } from '../ui/account.ts';
 import { formatProKey } from '../core/prokey.ts';
 import { foldSteps } from '../ui/diagrams.ts';
 import { formatRoute, parseRoute, type From, type Route } from './router.ts';
+import * as landing from '../ui/landing.ts';
 import * as home from '../ui/home.ts';
 import * as newZine from '../ui/newzine.ts';
 import * as editor from '../ui/editor.ts';
@@ -46,7 +47,7 @@ export interface GoOptions {
   fromPop?: boolean; // the browser already changed the URL (Back/Forward)
 }
 
-const screens: Record<ScreenName, ScreenModule> = { home, new: newZine, editor, preview, export: exporter };
+const screens: Record<ScreenName, ScreenModule> = { landing, home, new: newZine, editor, preview, export: exporter };
 
 interface State {
   zines: Zine[];
@@ -62,9 +63,12 @@ const state: State = { zines: [], pro: false, search: '', zinesCreated: 0 };
 let root: HTMLElement;
 let current: { name: ScreenName; host: HTMLElement; api: ScreenApi | null } | null = null;
 let navToken = 0;
+let tourPending = false; // first visit: the tour starts when the library first opens
 
 function routeFor(name: ScreenName, p: Params): Route {
   switch (name) {
+    case 'landing':
+      return { name: 'landing' };
     case 'home':
       return { name: 'home' };
     case 'new':
@@ -83,7 +87,7 @@ function routeFor(name: ScreenName, p: Params): Route {
 }
 
 function paramsFor(r: Route): Params {
-  if (r.name === 'home' || r.name === 'new') return {};
+  if (r.name === 'landing' || r.name === 'home' || r.name === 'new') return {};
   return { ...r };
 }
 
@@ -258,6 +262,10 @@ export const app = {
     }
     current = { name, host, api };
     tourWentTo(name, Boolean(opts.fromPop));
+    if (name === 'home' && tourPending) {
+      tourPending = false;
+      await startTour(app);
+    }
     document.title = titleFor(name, params);
     requestAnimationFrame(() => host.classList.remove('enter'));
   },
@@ -283,7 +291,7 @@ export const app = {
       title: `Delete “${zine.name}”?`,
       message:
         'This removes the zine and its photos from this device. It can’t be undone.' +
-        (zine.sample || app.isAllowed('zines.unlimited') ? '' : ` Deleting doesn’t free your slot: free ZineMaker includes ${FREE_ZINE_LIMIT} zine of your own, ever.`),
+        (zine.sample || app.isAllowed('zines.unlimited') ? '' : ` Deleting doesn’t free your slot: free AmaaZine includes ${FREE_ZINE_LIMIT} zine of your own, ever.`),
       confirmLabel: 'Delete',
       danger: true,
     });
@@ -546,7 +554,7 @@ export const app = {
             'button',
             { class: 'list-item', type: 'button', onClick: () => (sheet.close(), app.openRedeem()) },
             h('span', { class: 'li-ic' }, icon('sparkle', 20)),
-            h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: state.pro ? 'Pro is unlocked' : 'Enter a Pro key' }), h('span', { class: 'li-sub', text: state.pro ? 'Thanks for supporting ZineMaker' : 'Got one from a friend?' })),
+            h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: state.pro ? 'Pro is unlocked' : 'Enter a Pro key' }), h('span', { class: 'li-sub', text: state.pro ? 'Thanks for supporting AmaaZine' : 'Got one from a friend?' })),
           ),
           keyRow,
           h(
@@ -629,8 +637,9 @@ export type App = typeof app;
 
 function titleFor(name: ScreenName, p: Params): string {
   const z = app.zine(p.id);
-  const label: Record<ScreenName, string> = { home: '', new: 'New zine', editor: 'Edit', preview: 'Preview', export: 'Export' };
-  if (name === 'home') return APP.name;
+  const label: Record<ScreenName, string> = { landing: '', home: 'Library', new: 'New zine', editor: 'Edit', preview: 'Preview', export: 'Export' };
+  if (name === 'landing') return `${APP.name}: make a printable zine`;
+  if (name === 'home') return `Library · ${APP.name}`;
   return [z?.name, label[name], APP.name].filter(Boolean).join(' · ');
 }
 
@@ -683,7 +692,11 @@ export async function boot(el: HTMLElement): Promise<void> {
   const r = parseRoute(location.pathname, location.search);
   await app.go(r.name, paramsFor(r), { replace: true });
   // First visit: the tour starts by itself (e2e tests switch it off).
-  if (firstRun && r.name === 'home' && !localStorage.getItem('zm-no-tour')) await startTour(app);
+  tourPending = firstRun && !localStorage.getItem('zm-no-tour');
+  if (tourPending && r.name === 'home') {
+    tourPending = false;
+    await startTour(app);
+  }
   if (returned) {
     if (returned.ok) welcome(returned);
     else toast(returned.message, 'error');

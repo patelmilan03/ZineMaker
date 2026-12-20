@@ -32,7 +32,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     autocomplete: 'off',
     id: 'home-search',
   });
-  const brand = h('div', { class: 'brand' }, h('span', { class: 'logo', 'aria-hidden': 'true' }, icon('logo', 22)), h('span', { class: 'brand-name', text: APP.name }));
+  const brand = h('a', { class: 'brand', href: '/', 'aria-label': 'AmaaZine home', onClick: (e: Event) => { e.preventDefault(); void app.go('landing'); } }, h('span', { class: 'logo', 'aria-hidden': 'true' }, icon('logo', 22)), h('span', { class: 'brand-name', text: APP.name }));
   const searchBtn = fab('search', 'Search', () => toggleSearch(true), 'icon-btn');
   const closeSearchBtn = fab('close', 'Close search', () => toggleSearch(false), 'icon-btn');
   const searchBox = h('div', { class: 'search-box', hidden: true }, icon('search', 18), searchInput, closeSearchBtn);
