@@ -33,7 +33,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
   const nav = h(
     'header',
     { class: 'lp-nav' },
-    h('a', { class: 'brand', href: '/', 'aria-label': `${APP.name} home` }, h('span', { class: 'logo', 'aria-hidden': 'true' }, icon('logo', 22)), h('span', { class: 'brand-name', text: APP.name })),
+    h('a', { class: 'brand', href: '/', 'aria-label': `${APP.name} home` }, h('span', { class: 'logo', 'aria-hidden': 'true' }, 'AZ'), h('span', { class: 'brand-name', text: APP.name })),
     h(
       'nav',
       { class: 'lp-links', 'aria-label': 'Main' },
