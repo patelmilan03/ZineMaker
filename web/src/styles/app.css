@@ -50,9 +50,9 @@ html, body { height: 100%; margin: 0; }
 body {
   font: 16px/1.5 var(--font);
   color: var(--on-bg);
-  background-color: var(--lilac-500);
-  background-image: radial-gradient(rgba(27, 20, 100, 0.16) 2px, transparent 2px);
-  background-size: 24px 24px;
+  background-color: #f8f6f1;
+  background-image: radial-gradient(rgba(27, 20, 100, 0.10) 2px, transparent 2px);
+  background-size: 40px 40px;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
