@@ -354,7 +354,7 @@ function showEndCard(): void {
       'section',
       { class: 'tour-list' },
       h('p', { class: 'li-title', text: title }),
-      h('ul', {}, lines.map(([text, soon]) => h('li', {}, h('span', { text }), soon ? h('span', { class: 'tour-soon', text: 'Soon' }) : null))),
+      h('ul', {}, lines.map(([text, soon]) => h('li', {}, h('span', { text }), soon ? h('span', { class: 'tour-soon', text: 'Coming soon' }) : null))),
     );
   const done = h('button', { class: 'btn primary wide', type: 'button', text: 'Start making', onClick: () => sheet.close() });
   const pro = h('button', { class: 'btn secondary wide', type: 'button', text: 'See Pro', onClick: () => app.openUpgrade() });

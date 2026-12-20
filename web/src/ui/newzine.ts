@@ -82,7 +82,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
         { class: 'soon-card', 'aria-disabled': 'true' },
         h('div', { class: 'diagram', html: soonDiagram(k!) }),
         h('span', { class: 'soon-title', text: label }),
-        h('span', { class: 'tag soon', text: 'Soon' }),
+        h('span', { class: 'tag soon', text: 'Coming soon' }),
       ),
     ),
   );
