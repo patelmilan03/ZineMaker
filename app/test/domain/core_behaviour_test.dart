@@ -201,23 +201,11 @@ void main() {
   });
 
   group('tiers', () {
-    test('background features (from the demo test)', () {
-      expect(isAllowed('background.squares', false), isTrue);
-      expect(isAllowed('background.dots', false), isFalse);
-      expect(isAllowed('background.spacing', true), isTrue);
-    });
-
-    test('M1 changes: swap free; unlimited zines and exports are Pro', () {
-      expect(tiers['layout.swap'], Tier.free);
-      expect(isProFeature('zines.unlimited'), isTrue);
-      expect(isProFeature('exports.unlimited'), isTrue);
-      expect(freeZineLimit, 1);
-      expect(freeExportsPerMonth, 5);
-    });
-
-    test('unknown features stay locked, even for Pro', () {
-      expect(isAllowed('no.such.feature', true), isFalse);
-      expect(isProFeature('no.such.feature'), isFalse);
+    test('everything is free: nothing is locked or shown as Pro', () {
+      for (final key in [...tiers.keys, 'no.such.feature']) {
+        expect(isAllowed(key, false), isTrue);
+        expect(isProFeature(key), isFalse);
+      }
     });
   });
 }

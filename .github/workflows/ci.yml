@@ -104,7 +104,8 @@ jobs:
       - name: Install system deps only
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
-      - run: npm run e2e
+      # The config's CI default is 2; public-repo runners have 4 cores.
+      - run: npm run e2e -- --workers=4
       - name: Upload diffs and PDFs on failure
         if: failure()
         uses: actions/upload-artifact@v7
@@ -115,7 +116,9 @@ jobs:
             web/playwright-report/
           retention-days: 14
 
-  app:
+  # Two Flutter jobs side by side: generated files are committed, so the tests
+  # do not wait for build_runner or the analyzer.
+  app-analyze:
     needs: changes
     if: needs.changes.outputs.app == 'true' || needs.changes.outputs.shared == 'true'
     runs-on: ubuntu-latest
@@ -136,6 +139,23 @@ jobs:
           dart run build_runner build --delete-conflicting-outputs
           git diff --exit-code -- lib
       - run: flutter analyze
+
+  app:
+    needs: changes
+    if: needs.changes.outputs.app == 'true' || needs.changes.outputs.shared == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.2
+          channel: stable
+          cache: true
+          pub-cache: true
+      - run: flutter pub get
       - run: flutter test
 
   supabase:

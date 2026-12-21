@@ -94,13 +94,12 @@ const supabaseUrl = 'https://aajchmdnyeemjgdmjdjf.supabase.co';
 const supabasePublishableKey = 'sb_publishable_X677EXiOp1vO0EW8HdHbbg_yuuPQxZT';
 const googleWebClientId = '320113706930-ki0jsk8k4p535bfd30s42ogdacjvof5l.apps.googleusercontent.com';
 
-bool isAllowed(String featureKey, bool proUnlocked) {
-  final tier = tiers[featureKey];
-  if (tier == null) return false; // unknown features stay locked
-  return tier == Tier.free || proUnlocked;
-}
+// ZineMaker is fully free (Milan, 2026-12-16): nothing is locked and no
+// feature is shown as Pro. The tier map above is kept only for the Pro pass
+// and account code.
+bool isAllowed(String featureKey, bool proUnlocked) => true;
 
-bool isProFeature(String featureKey) => tiers[featureKey] == Tier.pro;
+bool isProFeature(String featureKey) => false;
 
 // ---------------------------------------------------------------------------
 // Formats and papers. Enums carry their JSON names (D13b).

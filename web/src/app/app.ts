@@ -2,13 +2,13 @@
 // Ported from the demo's app.js; routing (D16a) and photo clean-up (D16b) are new.
 import { h, icon, toast, openSheet, closeAllSheets, confirmDialog, promptDialog, reducedMotion } from '../ui/dom.ts';
 import * as store from './storage.ts';
-import { isAllowed, isProFeature, APP, FORMATS, TEXT_LIMITS, EMAIL_SIGN_IN, FREE_ZINE_LIMIT, FREE_EXPORTS_PER_MONTH, type FormatKey } from '../core/config.ts';
+import { isAllowed, isProFeature, APP, FORMATS, TEXT_LIMITS, type FormatKey } from '../core/config.ts';
 import { changeFormat, duplicateZine, imageIdsOf, formatLabel, type Zine } from '../core/model.ts';
 import { printableOnly } from '../core/charset.ts';
 import { copyImage, removeImage, useImageStore } from '../images/images.ts';
 import { ensureFonts } from '../render/fonts.ts';
 import { seedSamples, SAMPLE_NAMES } from './samples.ts';
-import { loadProStatus, redeemKey, savedProKey } from './pro.ts';
+import { loadProStatus } from './pro.ts';
 import * as account from './account.ts';
 import { openAccount, openSignIn, welcome } from '../ui/account.ts';
 import { formatProKey } from '../core/prokey.ts';
@@ -126,71 +126,9 @@ export const app = {
     else openSignIn(changed);
   },
 
-  openRedeem(): void {
-    const id = `k-${Math.random().toString(36).slice(2, 7)}`;
-    const input = h('input', { class: 'field', id, type: 'text', maxlength: 40, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'ZM-XXXX-XXXX-XXXX-XXXX' });
-    // Hyphens go in as the key is typed; pastes with or without them are reformatted.
-    input.addEventListener('input', () => {
-      const atEnd = input.selectionStart === input.value.length;
-      const v = formatProKey(input.value);
-      if (v !== input.value) {
-        input.value = v;
-        if (atEnd) input.setSelectionRange(v.length, v.length);
-      }
-    });
-    const msg = h('p', { class: 'note', role: 'status' });
-    const ok = h('button', { class: 'btn primary', type: 'submit' }, 'Unlock Pro');
-    const cancel = h('button', { class: 'btn secondary', type: 'button' }, 'Cancel');
-    const form = h(
-      'form',
-      { class: 'dialog-form' },
-      h('p', { class: 'sheet-lede', text: 'Got a Pro key from a friend? Enter it here. One key works on two devices.' }),
-      h('label', { class: 'field-label', for: id, text: 'Pro key' }),
-      input,
-      msg,
-      h('div', { class: 'dialog-actions' }, cancel, ok),
-    );
-    const sheet = openSheet({ title: 'Enter a Pro key', className: 'dialog', body: form });
-    cancel.addEventListener('click', () => sheet.close());
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!input.value.trim()) return input.focus();
-      ok.disabled = true;
-      msg.textContent = 'Checking…';
-      const r = await redeemKey(input.value);
-      ok.disabled = false;
-      if (!r.ok) {
-        msg.textContent = r.message;
-        return;
-      }
-      sheet.close();
-      app.setPro(true);
-      // Signed in already: link the new key to the account.
-      void account.loadAccount().then((a) => a && account.refreshEntitlement());
-      toast(`Pro unlocked (${r.devicesUsed} of ${r.maxDevices} devices used on this key)`);
-    });
-    input.focus();
-  },
-
-  /** True if another zine of the user's own may be made; otherwise says why. */
-  createOrUpgrade(): boolean {
-    if (app.isAllowed('zines.unlimited') || state.zinesCreated < FREE_ZINE_LIMIT) return true;
-    toast(`Free includes ${FREE_ZINE_LIMIT} zine of your own, and it’s been used. Pro makes as many as you like.`, 'error');
-    app.openUpgrade();
-    return false;
-  },
-
   /** The New buttons. */
   openNew(): void {
-    if (tourActive() || app.createOrUpgrade()) void app.go('new');
-  },
-
-  /** The samples keep their layout on the free tier (D19). */
-  sampleLayoutOrUpgrade(zine: Zine): boolean {
-    if (!zine.sample || state.pro) return true;
-    toast('Samples keep their layout on the free tier.');
-    app.openUpgrade();
-    return false;
+    void app.go('new');
   },
 
   /** Only what is missing, so there are never more than three samples. */
@@ -296,8 +234,7 @@ export const app = {
     const ok = await confirmDialog({
       title: `Delete “${zine.name}”?`,
       message:
-        'This removes the zine and its photos from this device. It can’t be undone.' +
-        (zine.sample || app.isAllowed('zines.unlimited') ? '' : ` Deleting doesn’t free your slot: free AmaaZine includes ${FREE_ZINE_LIMIT} zine of your own, ever.`),
+        'This removes the zine and its photos from this device. It can’t be undone.',
       confirmLabel: 'Delete',
       danger: true,
     });
@@ -317,7 +254,6 @@ export const app = {
   },
 
   async duplicateFlow(zine: Zine): Promise<void> {
-    if (!app.createOrUpgrade()) return;
     const map: Record<string, string> = {};
     for (const id of imageIdsOf(zine)) {
       const copy = await copyImage(id, 'pending');
@@ -380,7 +316,6 @@ export const app = {
         const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false' }, h('span', { text: `${n} pages` }));
         if (isProFeature(feature)) b.appendChild(h('span', { class: 'lock-ic' }, icon('lock', 14)));
         b.addEventListener('click', () => {
-          if (!app.isAllowed(feature)) return app.openUpgrade();
           pageCount = n;
           sync();
         });
@@ -433,7 +368,6 @@ export const app = {
 
   /** Change format from the library (not undoable; the sheet asks first). */
   async changeFormatFlow(zine: Zine): Promise<void> {
-    if (!app.sampleLayoutOrUpgrade(zine)) return;
     const choice = await app.pickFormat(zine);
     if (!choice) return;
     const next = changeFormat(zine, choice.format, choice.pageCount).zine;
@@ -466,71 +400,8 @@ export const app = {
   },
 
   // ---------------------------------------------------------- sheets
-  openUpgrade(): void {
-    const feat = (ic: string, title: string, text: string) =>
-      h(
-        'li',
-        { class: 'feat' },
-        h('span', { class: 'feat-ic' }, icon(ic, 20)),
-        h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: title }), h('span', { class: 'li-sub', text })),
-      );
-    const upgrade = h('button', { class: 'btn primary wide', type: 'button' }, icon('sparkle', 18), h('span', { text: 'Upgrade' }));
-    upgrade.addEventListener('click', () => toast('Buying Pro is coming soon'));
-    const haveKey = h('button', { class: 'btn secondary wide', type: 'button', text: 'I have a Pro key' });
-    haveKey.addEventListener('click', () => (sheet.close(), app.openRedeem()));
-    const later = h('button', { class: 'btn secondary wide', type: 'button', text: 'Not now' });
-    const sheet = openSheet({
-      title: `${APP.name} Pro`,
-      className: 'upgrade',
-      body: [
-        h('p', { class: 'sheet-lede', text: 'More room for bigger ideas.' }),
-        h(
-          'ul',
-          { class: 'feats' },
-          feat('plus', 'Unlimited zines and exports', `Free includes ${FREE_ZINE_LIMIT} zine of your own and ${FREE_EXPORTS_PER_MONTH} PDFs a month`),
-          feat('book', 'Longer booklets', '12, 16 and 20 pages'),
-          feat('layout', 'More layouts', 'Alternate photo and text arrangements (coming soon)'),
-          feat('custom', 'Custom layouts', 'Resize and move photo and text slots (coming soon)'),
-          feat('pages', 'A3 and A5 sheets', 'Big-format zines and pocket sizes'),
-          feat('dots', 'Dot grid and paper controls', 'Dot backgrounds, grid spacing, ink colour and strength'),
-        ),
-        h('div', { class: 'stack' }, upgrade, ...(state.pro ? [] : [haveKey]), later),
-      ],
-    });
-    later.addEventListener('click', () => sheet.close());
-  },
-
   openMenu(): void {
     const memory = store.storageMode() === 'memory';
-    // The redeemed friend key, with a copy button (filled in once read).
-    const keyRow = h('div', { class: 'list-item key-row', hidden: true });
-    if (state.pro) {
-      void savedProKey().then((key) => {
-        if (!key) return;
-        const copy = h('button', { class: 'btn secondary sm', type: 'button', 'aria-label': 'Copy Pro key' }, icon('copy', 16), h('span', { text: 'Copy' }));
-        copy.addEventListener('click', async () => {
-          try {
-            await navigator.clipboard.writeText(key);
-            toast('Pro key copied');
-          } catch {
-            toast('Couldn’t copy. Select the key and copy it instead.', 'error');
-          }
-        });
-        keyRow.append(
-          h('span', { class: 'li-ic' }, icon('lock', 20)),
-          h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: 'Your Pro key' }), h('span', { class: 'li-sub key-code', text: key })),
-          copy,
-        );
-        keyRow.hidden = false;
-      });
-    }
-    const acctTitle = h('span', { class: 'li-title', text: 'Sign in to your Pro account' });
-    const acctSub = h('span', { class: 'li-sub', text: `${EMAIL_SIGN_IN ? 'Email or Google' : 'With Google'}. Free use needs no account.` });
-    void account.loadAccount().then((a) => {
-      if (!a) return;
-      acctTitle.textContent = 'Your account';
-      acctSub.textContent = a.email;
-    });
     const restore = h(
       'button',
       { class: 'list-item', type: 'button' },
@@ -572,25 +443,6 @@ export const app = {
         h(
           'div',
           { class: 'list' },
-          h(
-            'button',
-            { class: 'list-item', type: 'button', onClick: () => (sheet.close(), app.openUpgrade()) },
-            h('span', { class: 'li-ic' }, icon('lock', 20)),
-            h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: 'What’s in Pro' })),
-          ),
-          h(
-            'button',
-            { class: 'list-item', type: 'button', onClick: () => (sheet.close(), app.openRedeem()) },
-            h('span', { class: 'li-ic' }, icon('sparkle', 20)),
-            h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: state.pro ? 'Pro is unlocked' : 'Enter a Pro key' }), h('span', { class: 'li-sub', text: state.pro ? 'Thanks for supporting AmaaZine' : 'Got one from a friend?' })),
-          ),
-          keyRow,
-          h(
-            'button',
-            { class: 'list-item', type: 'button', 'data-testid': 'account-row', onClick: () => (sheet.close(), void app.openAccount()) },
-            h('span', { class: 'li-ic' }, icon('shield', 20)),
-            h('span', { class: 'li-copy' }, acctTitle, acctSub),
-          ),
           replay,
           restore,
         ),
