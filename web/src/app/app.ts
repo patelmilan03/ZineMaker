@@ -21,6 +21,7 @@ import * as editor from '../ui/editor.ts';
 import * as preview from '../ui/preview.ts';
 import * as exporter from '../ui/export.ts';
 import { startTour, tourActive, tourWentTo } from '../ui/tour.ts';
+import { THEMES, applyTheme, currentTheme } from './theme.ts';
 
 export type ScreenName = Route['name'];
 
@@ -541,6 +542,28 @@ export const app = {
     const sheet = openSheet({
       title: 'Menu',
       body: [
+        h(
+          'div',
+          { class: 'theme-block' },
+          h('p', { class: 'li-title', text: 'Colour theme' }),
+          h(
+            'div',
+            { class: 'theme-grid', role: 'group', 'aria-label': 'Colour theme' },
+            ...THEMES.map((t) => {
+              const btn = h(
+                'button',
+                { class: 'theme-tile', type: 'button', 'aria-pressed': String(t.id === currentTheme().id), 'data-theme-id': t.id },
+                h('span', { class: 'theme-sw', 'aria-hidden': 'true' }, ...t.swatch.map((c) => h('i', { style: { background: c } }))),
+                h('span', { text: t.name }),
+              );
+              btn.addEventListener('click', () => {
+                applyTheme(t.id, true);
+                for (const b of document.querySelectorAll('.theme-tile')) b.setAttribute('aria-pressed', String(b === btn));
+              });
+              return btn;
+            }),
+          ),
+        ),
         h(
           'div',
           { class: 'list' },
