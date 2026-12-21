@@ -1943,7 +1943,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const page = pageAt(selected);
     if (photoCapable(selected)) {
       const ph = page.photo;
-      tbItems.append(tbButton(ph ? 'Replace photo' : 'Add photo', h('span', {}, icon('imagePlus', 16), ph ? ' Replace' : ' Add photo'), () => openPicker(selected)));
+      tbItems.append(tbButton(ph ? 'Quick: change photo' : 'Quick: add a photo', h('span', {}, icon('imagePlus', 16), ph ? ' Replace' : ' Add photo'), () => openPicker(selected)));
       if (ph) {
         const bleed = pageFullBleed(zine, selected);
         const setMode = (m: Photo['mode']) => {
@@ -1977,7 +1977,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           tbButton('Zoom in', icon('plus', 16), () => zoomBy(0.2)),
           tbButton('Rotate left 90°', icon('rotL', 16), () => quarter(-1)),
           tbButton('Rotate right 90°', icon('rotR', 16), () => quarter(1)),
-          tbButton('Remove photo', icon('trash', 16), removePhoto),
+          tbButton('Quick: remove photo', icon('trash', 16), removePhoto),
         );
       }
     }
