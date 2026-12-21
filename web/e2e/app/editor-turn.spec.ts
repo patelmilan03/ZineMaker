@@ -41,6 +41,7 @@ test('swiping the stage turns to the next and previous spread', async ({ page })
 test('a phone held sideways puts the stage left of the panel', async ({ page }) => {
   await page.setViewportSize({ width: 915, height: 412 });
   await openEditor(page);
+  await expect(page.locator('.screen-host')).toHaveCount(1); // the slide between screens has finished
   const stage = (await page.locator('.stage').boundingBox())!;
   const panel = (await page.locator('.panel').boundingBox())!;
   expect(stage.x + stage.width).toBeLessThanOrEqual(panel.x + 1);
