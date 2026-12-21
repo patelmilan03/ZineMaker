@@ -86,6 +86,19 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     ),
   );
 
+  const offline = h(
+    'section',
+    { class: 'lp-section lp-offline' },
+    h('div', { class: 'lp-offline-ic', 'aria-hidden': 'true' }, icon('shield', 28)),
+    h(
+      'div',
+      { class: 'lp-offline-copy' },
+      h('h2', { class: 'lp-h2', text: 'Also on your phone, no internet needed' }),
+      h('p', { class: 'lp-sub', text: 'The AmaaZine Android app is offline first. Open your zines, flip through them and export fold-ready PDFs anywhere, without connecting to the internet.' }),
+      h('a', { class: 'btn light', href: 'https://github.com/patelmilan03/ZineMaker/releases/latest', target: '_blank', rel: 'noopener', text: 'Get the Android app' }),
+    ),
+  );
+
   const pro = h(
     'section',
     { class: 'lp-section' },
@@ -108,7 +121,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
   );
 
   const foot = h('footer', { class: 'lp-foot', text: `${APP.name}. Made for zine makers.` });
-  const page = h('main', { class: 'landing' }, nav, hero, how, pro, finale, foot);
+  const page = h('main', { class: 'landing' }, nav, hero, how, offline, pro, finale, foot);
   host.appendChild(page);
   return { destroy: () => page.remove() };
 }

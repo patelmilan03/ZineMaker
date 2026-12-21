@@ -782,3 +782,9 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
 .bar-title, .name-btn { color: var(--ink-900); }
 .name-btn { font-family: var(--font-head); }
 .save-status[data-state=error] { color: var(--red-600); }
+.lp-offline { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; margin-block: 8px 40px; padding: 24px; background: var(--tangerine-100); border: var(--border-ink) solid var(--ink-900); border-radius: var(--radius-md); box-shadow: var(--shadow-md); }
+.landing > .lp-offline { max-width: 1080px; width: calc(100% - 40px); }
+.lp-offline-ic { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; background: var(--lime-400); border: var(--border-ink) solid var(--ink-900); flex: none; }
+.lp-offline .lp-sub { margin: 0 0 16px; max-width: 40em; }
+.lp-offline .btn { text-decoration: none; }
+@media (min-width: 760px) { .lp-offline { flex-direction: row; align-items: center; gap: 24px; } }
