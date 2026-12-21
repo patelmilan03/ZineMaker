@@ -17,3 +17,10 @@ describe('tiers', () => {
     }
   });
 });
+
+describe('app info', () => {
+  it('has the working title and version 0.5.0', () => {
+    expect(APP.name).toBe('AmaaZine');
+    expect(APP.version).toBe('0.5.0');
+  });
+});

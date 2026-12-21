@@ -28,4 +28,4 @@ jobs:
         if: failure() && env.DISCORD_WEBHOOK_URL != ''
         run: |
           curl -fsS -X POST "$DISCORD_WEBHOOK_URL" -H "Content-Type: application/json" \
-            -d "{\"content\":\"ZineMaker Supabase keepalive failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID\"}"
+            -d "{\"content\":\"AmaaZine Supabase keepalive failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID\"}"

@@ -158,7 +158,7 @@ async function signedIn(session: Session): Promise<Refreshed> {
 
 export type Outcome<T = object> = ({ ok: true } & T) | { ok: false; message: string };
 
-const UNREACHABLE = 'Couldn’t reach ZineMaker. Check your connection and try again.';
+const UNREACHABLE = 'Couldn’t reach AmaaZine. Check your connection and try again.';
 const TOO_MANY = 'Too many tries. Please wait a while and try again.';
 
 /** Plain words for what Supabase Auth reports. */

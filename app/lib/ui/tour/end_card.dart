@@ -15,7 +15,7 @@ void showTourEndCard(BuildContext context) {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            'ZineMaker is free: make as many zines as you like and export as often as you want.',
+            'AmaaZine is free: make as many zines as you like and export as often as you want.',
             style: zmNoteInk,
           ),
           const SizedBox(height: 14),

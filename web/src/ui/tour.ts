@@ -337,7 +337,7 @@ function showEndCard(): void {
     sheet = openSheet({
       title: 'That’s a zine',
       body: [
-        h('p', { class: 'sheet-lede', text: 'ZineMaker is free: make as many zines as you like and export as often as you want.' }),
+        h('p', { class: 'sheet-lede', text: 'AmaaZine is free: make as many zines as you like and export as often as you want.' }),
         h('div', { class: 'stack' }, done),
       ],
     });

@@ -88,7 +88,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('16 pages'));
     await settle(tester);
-    expect(find.text('ZineMaker Pro'), findsNothing);
+    expect(find.text('AmaaZine Pro'), findsNothing);
   });
 
   testWidgets('editor: a caption saves, undo and redo restore it', (tester) async {

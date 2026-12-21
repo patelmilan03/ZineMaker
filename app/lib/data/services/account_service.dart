@@ -71,7 +71,7 @@ Future<(int, String)> _httpPost(Uri url, Map<String, String> headers, String bod
   }
 }
 
-const unreachableMessage = 'Couldn’t reach ZineMaker. Check your connection and try again.';
+const unreachableMessage = 'Couldn’t reach AmaaZine. Check your connection and try again.';
 const tooManyMessage = 'Too many tries. Please wait a while and try again.';
 const deleteConfirmText = 'delete my account';
 
