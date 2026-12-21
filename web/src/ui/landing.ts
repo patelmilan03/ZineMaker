@@ -17,9 +17,9 @@ const STEPS: Array<[string, string]> = [
 ];
 
 const PRO: Array<[string, string, string]> = [
-  ['Cloud sync', 'Keep zines on every device', 'sparkle'],
-  ['No watermark', 'Clean exports of every page', 'download'],
-  ['Share a link', 'Send a 3D flipbook to friends', 'share'],
+  ['More formats', 'Single folio, accordion and poster zine', 'fold'],
+  ['Two photos on a page', 'Side by side or stacked, one photo across two pages', 'image'],
+  ['Free-form pages', 'Move, resize and turn photos and words anywhere', 'move'],
 ];
 
 function comingSoon(): HTMLElement {
@@ -102,13 +102,13 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
   const pro = h(
     'section',
     { class: 'lp-section' },
-    h('h2', { class: 'lp-h2', text: 'Coming with Pro' }),
-    h('p', { class: 'lp-sub', text: 'Pro is on its way. These stay visible so you know what is next.' }),
+    h('h2', { class: 'lp-h2', text: 'Free today, maybe Pro one day' }),
+    h('p', { class: 'lp-sub', text: 'Everything in AmaaZine is free right now. These are the extras that may move to Pro later, so you know what to expect.' }),
     h(
       'ul',
       { class: 'lp-pro' },
       ...PRO.map(([t, d, ic]) =>
-        h('li', { class: 'lp-pro-row', 'aria-disabled': 'true' }, h('span', { class: 'lp-pro-ic' }, icon(ic as 'sparkle', 22)), h('span', { class: 'lp-pro-copy' }, h('strong', { text: t }), h('span', { text: d })), comingSoon()),
+        h('li', { class: 'lp-pro-row' }, h('span', { class: 'lp-pro-ic' }, icon(ic as 'sparkle', 22)), h('span', { class: 'lp-pro-copy' }, h('strong', { text: t }), h('span', { text: d })), h('span', { class: 'free-today', text: 'Free today' })),
       ),
     ),
   );

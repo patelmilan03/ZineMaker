@@ -907,3 +907,6 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
   .stage.zoomed { overflow: auto; align-items: safe center; justify-content: flex-start; }
   .stage.zoomed .spread { flex: none; }
 }
+.lp-pro-row { background: var(--surface-raised); border-color: var(--border); color: var(--text-2); }
+.lp-pro-ic { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 12px; background: var(--action); color: var(--on-action); border: var(--border-thin) solid var(--border); }
+.free-today { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 9999px; border: var(--border-thin) solid var(--border); background: var(--action); color: var(--on-action); font: 800 10px/1 var(--font-head); letter-spacing: 0.06em; text-transform: uppercase; }
