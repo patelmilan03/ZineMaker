@@ -28,7 +28,12 @@ class RoundFab extends StatelessWidget {
             child: Container(
               width: size,
               height: size,
-              decoration: const BoxDecoration(shape: BoxShape.circle, color: Zm.fab, boxShadow: Zm.fabShadow),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Zm.fab,
+                border: Border.all(color: Zm.border, width: Zm.borderWidth),
+                boxShadow: Zm.shadowSm,
+              ),
               child: Material(
                 type: MaterialType.transparency,
                 shape: const CircleBorder(),
@@ -67,7 +72,8 @@ class ZmIconButton extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: ink ? Zm.surface2 : Zm.glass,
-                border: ink ? null : Border.all(color: Zm.glassLine),
+                border: Border.all(color: Zm.border, width: Zm.borderWidth),
+                boxShadow: ink || onPressed == null ? null : Zm.shadowSm,
               ),
               child: Material(
                 type: MaterialType.transparency,
@@ -107,58 +113,55 @@ class ZmButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = switch (kind) {
-      ZmButtonKind.primary => (Zm.ink, Colors.white),
-      ZmButtonKind.secondary => (Zm.surface2, Zm.ink),
-      ZmButtonKind.light => (Zm.fab, Zm.ink),
+      ZmButtonKind.primary => (Zm.action, Zm.onAction),
+      ZmButtonKind.secondary => (Zm.action2, Zm.onAction2),
+      ZmButtonKind.light => (Zm.fab, Zm.text),
       ZmButtonKind.danger => (Zm.danger, Colors.white),
-      ZmButtonKind.onDesk => (const Color(0xFFF6F5FA), Zm.ink),
+      ZmButtonKind.onDesk => (Zm.surface, Zm.text),
     };
+    final off = onPressed == null;
     final child = Row(
       mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (icon != null) ...[ZmIcon(icon!, size: 18, color: fg), const SizedBox(width: 8)],
+        if (icon != null) ...[ZmIcon(icon!, size: 18, color: off ? Zm.disabled : fg), const SizedBox(width: 8)],
         Flexible(
           child: Text(
             label,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: small ? 15 : 16, color: fg),
+            style: TextStyle(fontFamily: Zm.head, fontWeight: FontWeight.w700, fontSize: small ? 15 : 17, color: off ? Zm.disabled : fg),
           ),
         ),
       ],
     );
-    return Opacity(
-      opacity: onPressed == null ? 0.5 : 1,
-      child: Container(
-        constraints: BoxConstraints(minHeight: small ? 44 : 48),
+    return Container(
+        constraints: BoxConstraints(minHeight: small ? 44 : 58),
         decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: kind == ZmButtonKind.primary || kind == ZmButtonKind.light
-              ? const [BoxShadow(color: Color(0x47141226), blurRadius: 18, offset: Offset(0, 6))]
-              : null,
+          color: off ? Zm.surface2 : bg,
+          borderRadius: BorderRadius.circular(Zm.radius),
+          border: Border.all(color: off ? Zm.disabled : Zm.border, width: Zm.borderWidth),
+          boxShadow: off ? null : (small ? Zm.shadowSm : Zm.shadowMd),
         ),
         child: Material(
           type: MaterialType.transparency,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(13),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onPressed,
-            child: Padding(padding: EdgeInsets.symmetric(horizontal: small ? 16 : 20, vertical: 10), child: child),
+            child: Padding(padding: EdgeInsets.symmetric(horizontal: small ? 16 : 24, vertical: 10), child: child),
           ),
         ),
-      ),
-    );
+      );
   }
 }
 
 /// Underlined text button (`.link-btn`).
 class LinkButton extends StatelessWidget {
-  const LinkButton({super.key, required this.label, required this.onPressed, this.color = Zm.accent});
+  const LinkButton({super.key, required this.label, required this.onPressed, this.color});
 
   final String label;
   final VoidCallback onPressed;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => InkWell(
@@ -174,9 +177,9 @@ class LinkButton extends StatelessWidget {
               fontFamily: Zm.font,
               fontWeight: FontWeight.w800,
               fontSize: 15,
-              color: color,
+              color: color ?? Zm.accent,
               decoration: TextDecoration.underline,
-              decorationColor: color,
+              decorationColor: color ?? Zm.accent,
             ),
           ),
         ),
@@ -194,14 +197,14 @@ class ZmPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = primary ? Zm.ink : Zm.onBg;
+    final fg = primary ? Zm.onAction : Zm.onBg;
     return Container(
       constraints: const BoxConstraints(minHeight: 44),
       decoration: BoxDecoration(
-        color: primary ? Zm.fab : Zm.glass,
+        color: primary ? Zm.action : Zm.glass,
         borderRadius: BorderRadius.circular(22),
-        border: primary ? null : Border.all(color: Zm.glassLine),
-        boxShadow: primary ? Zm.fabShadow : null,
+        border: Border.all(color: Zm.border, width: Zm.borderWidth),
+        boxShadow: Zm.shadowSm,
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -248,13 +251,13 @@ class ZmChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected || onLight ? Zm.ink : Zm.onBg;
+    final fg = selected ? Zm.onAction : Zm.text;
     final bg = selected
-        ? const Color(0xFFF6F5FA)
+        ? Zm.action
         : onLight
             ? Zm.surface2
-            : Zm.glass;
-    final border = selected ? const Color(0xFFF6F5FA) : (onLight ? Colors.transparent : Zm.glassLine);
+            : Zm.raised;
+    final border = Zm.border;
     return Semantics(
       button: true,
       selected: selected,
@@ -267,8 +270,8 @@ class ZmChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(sub == null ? 22 : 16),
-            border: Border.all(color: border, width: 1.5),
-            boxShadow: selected ? Zm.fabShadow : null,
+            border: Border.all(color: border, width: Zm.borderWidth),
+            boxShadow: selected ? Zm.shadowSm : null,
           ),
           child: Material(
             type: MaterialType.transparency,
@@ -322,7 +325,11 @@ class Segmented<T> extends StatelessWidget {
         container: true,
         child: Container(
           padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(
+            color: Zm.surface2,
+            borderRadius: BorderRadius.circular(Zm.radius),
+            border: Border.all(color: Zm.border, width: Zm.borderWidth),
+          ),
           child: Row(children: [
             for (final o in options)
               Expanded(
@@ -341,15 +348,13 @@ class Segmented<T> extends StatelessWidget {
                       alignment: Alignment.center,
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       decoration: BoxDecoration(
-                        color: o.value == value ? Colors.white : Colors.transparent,
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: o.value == value
-                            ? const [BoxShadow(color: Color(0x261C1932), blurRadius: 6, offset: Offset(0, 2))]
-                            : null,
+                        color: o.value == value ? Zm.action : Colors.transparent,
+                        borderRadius: BorderRadius.circular(11),
+                        border: o.value == value ? Border.all(color: Zm.border, width: 2) : null,
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         if (o.icon != null) ...[
-                          ZmIcon(o.icon!, size: 18, color: o.value == value ? Zm.ink : Zm.ink2),
+                          ZmIcon(o.icon!, size: 18, color: o.value == value ? Zm.onAction : Zm.ink2),
                           const SizedBox(width: 6),
                         ],
                         Flexible(
@@ -360,11 +365,11 @@ class Segmented<T> extends StatelessWidget {
                               fontFamily: Zm.font,
                               fontWeight: FontWeight.w800,
                               fontSize: small ? 14 : 15,
-                              color: o.value == value ? Zm.ink : Zm.ink2,
+                              color: o.value == value ? Zm.onAction : Zm.ink2,
                             ),
                           ),
                         ),
-                        if (o.locked) ...[const SizedBox(width: 4), const ZmIcon('lock', size: 13, color: Zm.ink2)],
+                        if (o.locked) ...[const SizedBox(width: 4), ZmIcon('lock', size: 13, color: Zm.ink2)],
                       ]),
                     ),
                   ),
@@ -404,9 +409,9 @@ class LabeledSlider extends StatelessWidget {
         Expanded(
           child: SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              activeTrackColor: Zm.ink,
+              activeTrackColor: Zm.action,
               inactiveTrackColor: Zm.surface3,
-              thumbColor: Colors.white,
+              thumbColor: Zm.raised,
               overlayColor: Zm.ink.withValues(alpha: 0.08),
               trackHeight: 6,
               thumbShape: const _RingThumb(),
@@ -426,7 +431,7 @@ class LabeledSlider extends StatelessWidget {
           width: 56,
           child: Text(format(value),
               textAlign: TextAlign.right,
-              style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: Zm.ink2)),
+              style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: Zm.ink2)),
         ),
       ]);
 }
@@ -450,9 +455,9 @@ class _RingThumb extends SliderComponentShape {
       required double textScaleFactor,
       required Size sizeWithOverflow}) {
     final c = context.canvas;
-    c.drawCircle(center + const Offset(0, 1), 12, Paint()..color = const Color(0x33000000)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
-    c.drawCircle(center, 12, Paint()..color = Colors.white);
-    c.drawCircle(center, 11, Paint()..color = Zm.ink..style = PaintingStyle.stroke..strokeWidth = 2);
+    c.drawCircle(center + const Offset(2, 2), 12, Paint()..color = Zm.shadow);
+    c.drawCircle(center, 12, Paint()..color = Zm.raised);
+    c.drawCircle(center, 11, Paint()..color = Zm.border..style = PaintingStyle.stroke..strokeWidth = 3);
   }
 }
 
@@ -478,7 +483,11 @@ class ListItem extends StatelessWidget {
               Container(
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(
+                  color: Zm.surface2,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Zm.border, width: 2),
+                ),
                 child: Center(child: ZmIcon(icon, size: 20, color: Zm.ink)),
               ),
               const SizedBox(width: 14),
@@ -504,7 +513,10 @@ Future<T?> showZmSheet<T>(BuildContext context, {required String title, required
       backgroundColor: Zm.surface,
       showDragHandle: true,
       constraints: const BoxConstraints(maxWidth: 640),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: Zm.border, width: Zm.borderWidth),
+      ),
       builder: (ctx) => ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.9),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -513,7 +525,7 @@ Future<T?> showZmSheet<T>(BuildContext context, {required String title, required
             child: Row(children: [
               Expanded(
                 child: Text(title,
-                    style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 20, color: Zm.ink)),
+                    style: TextStyle(fontFamily: Zm.head, fontWeight: FontWeight.w700, fontSize: 22, color: Zm.ink)),
               ),
               ZmIconButton(icon: 'close', label: 'Close', ink: true, onPressed: () => Navigator.of(ctx).pop()),
             ]),
@@ -546,7 +558,7 @@ Future<bool> confirmDialog(BuildContext context,
     context: context,
     builder: (ctx) => AlertDialog(
       backgroundColor: Zm.surface,
-      title: Text(title, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Zm.ink)),
+      title: Text(title, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Zm.ink)),
       content: Text(message, style: zmItemSub.copyWith(fontSize: 15)),
       actions: [
         ZmButton(label: 'Cancel', kind: ZmButtonKind.secondary, small: true, onPressed: () => Navigator.pop(ctx, false)),
@@ -601,13 +613,13 @@ class _PromptDialogState extends State<_PromptDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         backgroundColor: Zm.surface,
-        title: Text(widget.title, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Zm.ink)),
+        title: Text(widget.title, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Zm.ink)),
         content: TextField(
           controller: _controller,
           autofocus: true,
           maxLength: widget.maxLength,
           onSubmitted: (_) => _done(),
-          style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, color: Zm.ink),
+          style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, color: Zm.ink),
           decoration: zmFieldDecoration(label: widget.label),
         ),
         actions: [
@@ -629,17 +641,17 @@ InputDecoration zmFieldDecoration({String? label, String? hint, bool onDesk = fa
       labelText: label,
       hintText: hint,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: Zm.raised,
       counterText: '',
-      hintStyle: const TextStyle(color: Color(0xFF8A88A0), fontWeight: FontWeight.w600),
+      hintStyle: TextStyle(color: Zm.disabled, fontWeight: FontWeight.w600),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: onDesk ? Colors.transparent : Zm.line, width: 1.5),
+        borderRadius: BorderRadius.circular(Zm.radius),
+        borderSide: BorderSide(color: Zm.border, width: Zm.borderWidth),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Zm.accent, width: 1.5),
+        borderRadius: BorderRadius.circular(Zm.radius),
+        borderSide: BorderSide(color: Zm.action2, width: Zm.borderWidth),
       ),
     );
 
@@ -653,12 +665,13 @@ class ZmTag extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
-          color: soon ? const Color(0x2EFFFFFF) : const Color(0xFFE1F0E4),
+          color: soon ? Zm.accentSoft : Zm.action,
           borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Zm.border, width: 2),
         ),
         child: Text(text,
             style: TextStyle(
-                fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 12, color: soon ? Zm.onBg : const Color(0xFF24572F))),
+                fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 12, color: soon ? Zm.accentInk : Zm.onAction)),
       );
 }
 

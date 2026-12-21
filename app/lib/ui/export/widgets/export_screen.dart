@@ -177,7 +177,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('Export', style: zmTitle),
+                      Text('Export', style: zmTitle),
                       Text(zine.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: zmSub),
                     ]),
                   ),
@@ -186,9 +186,9 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
               Expanded(
                 child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
                   Text('${formatLabelOf(zine)} · ${zine.pageCount} pages · $sheets ${sheets == 1 ? 'sheet' : 'sheets'}',
-                      style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 16, color: Zm.onBg)),
+                      style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 16, color: Zm.onBg)),
                   const SizedBox(height: 22),
-                  const Text('Paper', style: zmH2),
+                  Text('Paper', style: zmH2),
                   const SizedBox(height: 12),
                   Wrap(spacing: 10, runSpacing: 10, children: [
                     for (final p in papers.values)
@@ -202,9 +202,9 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                       ),
                   ]),
                   const SizedBox(height: 8),
-                  const Text('Pages change shape slightly between paper sizes; photos keep their framing.', style: zmNote),
+                  Text('Pages change shape slightly between paper sizes; photos keep their framing.', style: zmNote),
                   const SizedBox(height: 22),
-                  const Text('What prints', style: zmH2),
+                  Text('What prints', style: zmH2),
                   const SizedBox(height: 12),
                   LayoutBuilder(builder: (context, box) {
                     final single = plan.sides.length == 1;
@@ -232,13 +232,13 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                     ]);
                   }),
                   const SizedBox(height: 22),
-                  const Text('Printer settings', style: zmH2),
+                  Text('Printer settings', style: zmH2),
                   const SizedBox(height: 8),
                   for (var i = 0; i < steps.length; i++)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: Text('${i + 1}. ${steps[i]}',
-                          style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 15, color: Zm.onBg, height: 1.4)),
+                          style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 15, color: Zm.onBg, height: 1.4)),
                     ),
                   _Supplies(items: suppliesFor(zine.format)),
                   LinkButton(label: 'How to fold', color: Zm.onBg, onPressed: () => openFoldHelp(context, zine)),
@@ -281,7 +281,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                       onPressed: _running ? null : () => _run(zine, test: true),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'The test sheet has big page numbers instead of your content, so you can check the fold order on scrap paper first.',
                       style: zmNote,
                     ),
@@ -327,7 +327,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(color: Zm.surface, borderRadius: BorderRadius.circular(22)),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  const Text('Making your export', style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 18, color: Zm.ink)),
+                  Text('Making your export', style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 18, color: Zm.ink)),
                   const SizedBox(height: 14),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4),
@@ -336,7 +336,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                   const SizedBox(height: 10),
                   Text(_cancelled ? 'Stopping…' : _progLabel, style: zmItemTitle),
                   const SizedBox(height: 6),
-                  const Text('Rendering every page at 300 DPI on this device. Large zines take a few seconds.', style: zmNoteInk),
+                  Text('Rendering every page at 300 DPI on this device. Large zines take a few seconds.', style: zmNoteInk),
                   const SizedBox(height: 14),
                   Align(
                     child: ZmButton(
@@ -433,7 +433,7 @@ class _SuppliesState extends State<_Supplies> {
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 15, color: Zm.onBg, height: 1.4);
+    final style = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 15, color: Zm.onBg, height: 1.4);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       LinkButton(
         key: const Key('supplies-toggle'),

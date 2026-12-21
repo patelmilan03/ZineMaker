@@ -649,7 +649,7 @@ class _TourOverlayState extends State<TourOverlay>
                 TextButton(
                   key: const Key('tour-skip'),
                   onPressed: _tour.skip,
-                  child: const Text('Skip', style: zmNoteInk),
+                  child: Text('Skip', style: zmNoteInk),
                 ),
                 const Spacer(),
                 Text('${i + 1}/${tourSteps.length}', style: zmNoteInk),

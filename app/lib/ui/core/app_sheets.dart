@@ -15,7 +15,9 @@ import '../../routing/routes.dart';
 import '../fold/diagrams.dart';
 import '../tour/tour.dart';
 import 'app_providers.dart';
+import 'palette.dart';
 import 'theme.dart';
+import 'theme_controller.dart';
 import 'zm_icons.dart';
 import 'zm_widgets.dart';
 
@@ -27,6 +29,12 @@ void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId
     title: 'Menu',
     builder: (ctx) => Consumer(builder: (ctx, ref, _) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('THEME', style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 11, letterSpacing: 0.8, color: Zm.text2)),
+        const SizedBox(height: 8),
+        ThemePicker(onPick: (p) => setTheme(ref.read(appServicesProvider).repo, p)),
+        const SizedBox(height: 4),
+        Text('Changes the whole app straight away. Your zines keep their own cover colours.', style: zmNoteInk),
+        const SizedBox(height: 12),
         ListItem(
           icon: 'book',
           title: 'Replay the tour',
@@ -55,7 +63,7 @@ void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(16)),
-          child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ZmIcon('shield', size: 20, color: Zm.ink),
             SizedBox(width: 12),
             Expanded(
@@ -124,9 +132,9 @@ class _RedeemDialogState extends ConsumerState<_RedeemDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         backgroundColor: Zm.surface,
-        title: const Text('Enter a Pro key', style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Zm.ink)),
+        title: Text('Enter a Pro key', style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Zm.ink)),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Got a Pro key from a friend? Enter it here. One key works on two devices.', style: zmItemSub),
+          Text('Got a Pro key from a friend? Enter it here. One key works on two devices.', style: zmItemSub),
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('pro-key-field'),
@@ -145,7 +153,7 @@ class _RedeemDialogState extends ConsumerState<_RedeemDialog> {
               }),
             ],
             onSubmitted: (_) => _submit(),
-            style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, color: Zm.ink),
+            style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, color: Zm.ink),
             decoration: zmFieldDecoration(label: 'Pro key', hint: 'ZM-XXXX-XXXX-XXXX-XXXX'),
           ),
           if (_message != null) Text(_message!, style: zmNoteInk),
@@ -258,7 +266,7 @@ void openFoldSteps(BuildContext context, {required bool mini, String? note}) {
               Container(
                 width: 28,
                 height: 28,
-                decoration: const BoxDecoration(color: Zm.ink, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: Zm.ink, shape: BoxShape.circle),
                 child: Center(
                   child: Text('${i + 1}', style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Colors.white)),
                 ),
@@ -305,7 +313,7 @@ Future<({ZineFormat format, int pageCount})?> pickFormat(BuildContext context, W
           card(ZineFormat.mini, 'Mini-zine', 'One sheet, 8 small pages. Fold it, make one cut, no staples.'),
           card(ZineFormat.booklet, 'Stapled booklet', 'Sheets folded in half and stapled on the fold. Pages come in fours.'),
           if (format == ZineFormat.booklet) ...[
-            const Text('Pages', style: zmLabel),
+            Text('Pages', style: zmLabel),
             const SizedBox(height: 6),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final n in formats[ZineFormat.booklet]!.pageCounts)
@@ -322,7 +330,7 @@ Future<({ZineFormat format, int pageCount})?> pickFormat(BuildContext context, W
             ]),
           ],
           const SizedBox(height: 10),
-          const Text('The cover and back cover stay. Inner pages keep their order; extra pages are added blank before the back cover.',
+          Text('The cover and back cover stay. Inner pages keep their order; extra pages are added blank before the back cover.',
               style: zmNoteInk),
           const SizedBox(height: 14),
           ZmButton(
@@ -349,4 +357,71 @@ Future<({ZineFormat format, int pageCount})?> pickFormat(BuildContext context, W
     if (!ok) return null;
   }
   return picked;
+}
+
+/// The eight themes as tiles: four dots (paper, primary, secondary, accent)
+/// and the name. The one in use gets the primary colour and a hard shadow.
+class ThemePicker extends StatelessWidget {
+  const ThemePicker({super.key, required this.onPick});
+
+  final void Function(ZmPalette) onPick;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        const gap = 10.0;
+        final w = (c.maxWidth - gap) / 2;
+        return Wrap(spacing: gap, runSpacing: gap, children: [
+          for (final p in zmPalettes)
+            SizedBox(
+              width: w,
+              child: _ThemeTile(palette: p, selected: p.id == Zm.palette.id, onTap: () => onPick(p)),
+            ),
+        ]);
+      });
+}
+
+class _ThemeTile extends StatelessWidget {
+  const _ThemeTile({required this.palette, required this.selected, required this.onTap});
+
+  final ZmPalette palette;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: selected,
+        label: '${palette.name} theme${selected ? ', in use' : ''}',
+        excludeSemantics: true,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            key: ValueKey('theme-${palette.id}'),
+            constraints: const BoxConstraints(minHeight: 88),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: selected ? Zm.action : Zm.raised,
+              borderRadius: BorderRadius.circular(Zm.radius),
+              border: Border.all(color: Zm.border, width: Zm.borderWidth),
+              boxShadow: selected ? Zm.shadowMd : null,
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                for (final c in palette.swatch)
+                  Container(
+                    width: 20,
+                    height: 20,
+                    margin: const EdgeInsets.only(right: 6),
+                    decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Zm.border, width: 2)),
+                  ),
+              ]),
+              const SizedBox(height: 10),
+              Text(palette.name,
+                  style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: selected ? Zm.onAction : Zm.text)),
+              Text(selected ? 'In use' : 'Tap to switch',
+                  style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 11, color: selected ? Zm.onAction : Zm.text2)),
+            ]),
+          ),
+        ),
+      );
 }

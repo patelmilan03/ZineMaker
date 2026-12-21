@@ -1,90 +1,157 @@
-// Look and feel from the demo's app.css: a lavender-to-slate desk, near-white
-// ink on it, light paper surfaces for controls. Nunito for the UI, Courier
-// Prime for the zine itself.
+// AmaaZine look (Penpot file amaazine, DESIGN.md): off-white paper with a dot
+// grid, 3px ink outlines, hard offset shadows, Rubik for headlines and Plus
+// Jakarta Sans for text. Colours come from the current palette (palette.dart),
+// so every screen follows the theme the person picked. The old slot names
+// (onBg, glass, surface2 ...) are kept and mapped onto the palette, so screens
+// written for the first look still read correctly.
 
 import 'package:flutter/material.dart';
 
-abstract final class Zm {
-  static const bgA = Color(0xFF85839F);
-  static const bgB = Color(0xFF67657F);
-  static const bgC = Color(0xFF4E4C64);
-  static const onBg = Color(0xFFF6F5FA);
-  static const onBg2 = Color(0xFFE8E6F1);
-  static const glass = Color(0x21FFFFFF); // 13%
-  static const glassLine = Color(0x38FFFFFF); // 22%
-  static const surface = Color(0xFFF4F3F8);
-  static const surface2 = Color(0xFFE9E7F0);
-  static const surface3 = Color(0xFFDCD9E6);
-  static const ink = Color(0xFF23222B);
-  static const ink2 = Color(0xFF555368);
-  static const line = Color(0xFFD2CFDD);
-  static const warn = Color(0xFFF2B84B);
-  static const warnInk = Color(0xFF3A2904);
-  static const danger = Color(0xFFC4443C);
-  static const cut = Color(0xFFC8553D);
-  static const fab = Color(0xFFF1F0F6);
-  static const accent = Color(0xFF4D47A8);
-  static const near = Color(0xFF8A5A00);
+import 'palette.dart';
 
-  static const font = 'Nunito';
+abstract final class Zm {
+  /// The palette in use. Change it with [use]; never assign directly.
+  static ZmPalette palette = zmPaletteById('lime');
+
+  /// Notifies when the palette changes (the app root rebuilds on it).
+  static final ValueNotifier<ZmPalette> listenable = ValueNotifier<ZmPalette>(palette);
+
+  static void use(ZmPalette p) {
+    palette = p;
+    listenable.value = p;
+  }
+
+  // Theme slots.
+  static Color get paper => palette.paper;
+  static Color get dot => palette.dot;
+  static Color get panel => palette.surface;
+  static Color get raised => palette.surfaceRaised;
+  static Color get sunken => palette.sunken;
+  static Color get subtle => palette.subtle;
+  static Color get text => palette.text;
+  static Color get text2 => palette.text2;
+  static Color get border => palette.border;
+  static Color get disabled => palette.disabled;
+  static Color get shadow => palette.shadow;
+  static Color get action => palette.action;
+  static Color get onAction => palette.onAction;
+  static Color get action2 => palette.action2;
+  static Color get onAction2 => palette.onAction2;
+  static Color get accentColor => palette.accent;
+  static Color get accentSoft => palette.accentSoft;
+  static Color get accentInk => palette.accentInk;
+
+  // Names from the first look, mapped onto the slots above.
+  static Color get bgA => palette.paper;
+  static Color get bgB => palette.paper;
+  static Color get bgC => palette.paper;
+  static Color get onBg => palette.text;
+  static Color get onBg2 => palette.text2;
+  static Color get glass => palette.surface;
+  static Color get glassLine => palette.border;
+  static Color get surface => palette.surface;
+  static Color get surface2 => palette.sunken;
+  static Color get surface3 => palette.subtle;
+  static Color get ink => palette.text;
+  static Color get ink2 => palette.text2;
+  static Color get line => palette.subtle;
+  static Color get warn => palette.accent;
+  static Color get warnInk => palette.text;
+  static Color get fab => palette.surfaceRaised;
+  static Color get accent => palette.link;
+  static Color get near => palette.accentInk;
+
+  static const danger = Color(0xFFBA1A1A);
+  static const cut = Color(0xFFB7046C);
+
+  static const font = 'PlusJakartaSans';
+  static const head = 'Rubik';
   static const printFont = 'Courier Prime';
 
-  static const fabShadow = [
-    BoxShadow(color: Color(0x521C1932), blurRadius: 16, offset: Offset(0, 6)),
-    BoxShadow(color: Color(0x381C1932), blurRadius: 2, offset: Offset(0, 1)),
-  ];
+  static const borderWidth = 3.0;
+  static const radius = 16.0;
+
+  /// Hard offset shadows, no blur (2, 4 and 6 px).
+  static List<BoxShadow> get shadowSm => [BoxShadow(color: palette.shadow, offset: const Offset(2, 2))];
+  static List<BoxShadow> get shadowMd => [BoxShadow(color: palette.shadow, offset: const Offset(4, 4))];
+  static List<BoxShadow> get shadowLg => [BoxShadow(color: palette.shadow, offset: const Offset(6, 6))];
+  static List<BoxShadow> get fabShadow => shadowSm;
 
   static const motion = Duration(milliseconds: 220);
   static const ease = Cubic(0.3, 0.1, 0.2, 1);
 }
 
 ThemeData zmTheme() {
+  final p = Zm.palette;
   final base = ThemeData(
     useMaterial3: true,
+    brightness: p.dark ? Brightness.dark : Brightness.light,
     fontFamily: Zm.font,
-    colorScheme: ColorScheme.fromSeed(seedColor: Zm.bgB, primary: Zm.ink, surface: Zm.surface),
-    scaffoldBackgroundColor: Zm.bgB,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: p.action,
+      brightness: p.dark ? Brightness.dark : Brightness.light,
+      primary: p.action,
+      onPrimary: p.onAction,
+      surface: p.surface,
+    ),
+    scaffoldBackgroundColor: p.paper,
   );
   return base.copyWith(
-    textTheme: base.textTheme.apply(bodyColor: Zm.onBg, displayColor: Zm.onBg, fontFamily: Zm.font),
-    snackBarTheme: const SnackBarThemeData(
+    textTheme: base.textTheme.apply(bodyColor: p.text, displayColor: p.text, fontFamily: Zm.font),
+    snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: Zm.ink,
-      contentTextStyle: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, color: Colors.white, fontSize: 15),
-      shape: StadiumBorder(),
+      backgroundColor: p.text,
+      contentTextStyle: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, color: p.paper, fontSize: 15),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Zm.radius), side: BorderSide(color: p.border, width: 3)),
     ),
-    textSelectionTheme: const TextSelectionThemeData(cursorColor: Zm.accent, selectionHandleColor: Zm.accent),
+    dialogTheme: DialogThemeData(
+      backgroundColor: p.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Zm.radius), side: BorderSide(color: p.border, width: 3)),
+    ),
+    textSelectionTheme: TextSelectionThemeData(cursorColor: p.link, selectionHandleColor: p.link),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {TargetPlatform.android: FadeUpwardsPageTransitionsBuilder()},
     ),
   );
 }
 
-/// The desk: the demo's radial gradient behind every screen.
+/// The desk: off-white paper with a 40px dot grid (2px dots at 10% ink).
 class ZmBackground extends StatelessWidget {
   const ZmBackground({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(-0.7, -1),
-            radius: 1.4,
-            colors: [Zm.bgA, Zm.bgB, Zm.bgC],
-            stops: [0, 0.52, 1],
-          ),
-        ),
-        child: child,
+  Widget build(BuildContext context) => ColoredBox(
+        color: Zm.paper,
+        child: CustomPaint(painter: _DotPainter(Zm.dot), child: child),
       );
 }
 
-const zmTitle = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 20, color: Zm.onBg, height: 1.2);
-const zmSub = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: Zm.onBg2);
-const zmH2 = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 18, color: Zm.onBg);
-const zmNote = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 13, color: Zm.onBg2, height: 1.4);
-const zmNoteInk = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 13, color: Zm.ink2, height: 1.4);
-const zmLabel = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: Zm.ink);
-const zmItemTitle = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 15, color: Zm.ink);
-const zmItemSub = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 13, color: Zm.ink2, height: 1.35);
+class _DotPainter extends CustomPainter {
+  const _DotPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    for (var y = 20.0; y < size.height; y += 40) {
+      for (var x = 20.0; x < size.width; x += 40) {
+        canvas.drawCircle(Offset(x, y), 1, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotPainter old) => old.color != color;
+}
+
+TextStyle get zmTitle => TextStyle(fontFamily: Zm.head, fontWeight: FontWeight.w700, fontSize: 22, color: Zm.text, height: 1.2);
+TextStyle get zmSub => TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: Zm.text2);
+TextStyle get zmH2 => TextStyle(fontFamily: Zm.head, fontWeight: FontWeight.w700, fontSize: 18, color: Zm.text);
+TextStyle get zmNote => TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 13, color: Zm.text2, height: 1.4);
+TextStyle get zmNoteInk => TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 13, color: Zm.text2, height: 1.4);
+TextStyle get zmLabel => TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: Zm.text);
+TextStyle get zmItemTitle => TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 15, color: Zm.text);
+TextStyle get zmItemSub => TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 13, color: Zm.text2, height: 1.35);

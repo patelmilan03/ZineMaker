@@ -149,14 +149,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               width: 44,
               height: 44,
               decoration: const BoxDecoration(color: Color(0xFFDDDBE7), shape: BoxShape.circle),
-              child: const Center(child: ZmIcon('logo', color: Zm.ink)),
+              child: Center(child: ZmIcon('logo', color: Zm.ink)),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(app.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 17, color: Zm.onBg)),
+                  style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 17, color: Zm.onBg)),
             ),
             ZmIconButton(icon: 'search', label: 'Search', onPressed: () => setState(() => _searchOpen = true)),
           ] else
@@ -170,16 +170,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   border: Border.all(color: Zm.glassLine),
                 ),
                 child: Row(children: [
-                  const ZmIcon('search', size: 18, color: Zm.onBg),
+                  ZmIcon('search', size: 18, color: Zm.onBg),
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
                       controller: _search,
                       autofocus: true,
                       onChanged: (v) => ref.read(libraryProvider.notifier).setSearch(v),
-                      style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 16, color: Zm.onBg),
+                      style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 16, color: Zm.onBg),
                       cursorColor: Zm.onBg,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         border: InputBorder.none,
                         hintText: 'Search your zines',
                         hintStyle: TextStyle(color: Zm.onBg2),
@@ -194,7 +194,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ref.read(libraryProvider.notifier).setSearch('');
                       setState(() => _searchOpen = false);
                     },
-                    icon: const ZmIcon('close', color: Zm.onBg),
+                    icon: ZmIcon('close', color: Zm.onBg),
                   ),
                 ]),
               ),
@@ -222,11 +222,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               const SizedBox(height: 6),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                const ZmIcon('pages', size: 16, color: Zm.onBg2),
+                ZmIcon('pages', size: 16, color: Zm.onBg2),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(z == null ? 'Try another word' : '${z.pageCount} pages · ${formatLabelOf(z)}',
-                      style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 14, color: Zm.onBg2)),
+                      style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 14, color: Zm.onBg2)),
                 ),
                 if (z?.sample == true) ...[
                   const SizedBox(width: 8),
@@ -237,7 +237,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: Zm.glassLine),
                     ),
-                    child: const Text('Sample', style: TextStyle(fontFamily: Zm.font, fontSize: 12, fontWeight: FontWeight.w700, color: Zm.onBg)),
+                    child: Text('Sample', style: TextStyle(fontFamily: Zm.font, fontSize: 12, fontWeight: FontWeight.w700, color: Zm.onBg)),
                   ),
                 ],
               ]),
@@ -250,7 +250,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: hasAny
-              ? const Text('No zines match that search.', style: zmNote)
+              ? Text('No zines match that search.', style: zmNote)
               : Column(mainAxisSize: MainAxisSize.min, children: [
                   Container(
                     width: 120,
@@ -260,12 +260,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       border: Border.all(color: Zm.glassLine, width: 2),
                       color: Zm.glass,
                     ),
-                    child: const Center(child: ZmIcon('plus', size: 28, color: Zm.onBg)),
+                    child: Center(child: ZmIcon('plus', size: 28, color: Zm.onBg)),
                   ),
                   const SizedBox(height: 16),
-                  const Text('No zines yet', style: zmH2),
+                  Text('No zines yet', style: zmH2),
                   const SizedBox(height: 6),
-                  const Text('Pick a format, add photos and a few words, then print and fold.', textAlign: TextAlign.center, style: zmNote),
+                  Text('Pick a format, add photos and a few words, then print and fold.', textAlign: TextAlign.center, style: zmNote),
                   const SizedBox(height: 14),
                   ZmButton(label: 'Make a zine', icon: 'plus', kind: ZmButtonKind.light, onPressed: () => openNewZine(context, ref)),
                 ]),
@@ -378,7 +378,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             RoundFab(icon: icon, label: label, onPressed: onTap),
             if (!_short) const SizedBox(height: 6),
             if (!_short) ExcludeSemantics(
-              child: Text(label, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 12, color: Zm.onBg2)),
+              child: Text(label, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 12, color: Zm.onBg2)),
             ),
           ]),
         );
@@ -399,7 +399,7 @@ class _Boot extends StatelessWidget {
   const _Boot();
 
   @override
-  Widget build(BuildContext context) => const Center(
+  Widget build(BuildContext context) => Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           SizedBox(width: 28, height: 28, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3)),
           SizedBox(height: 14),
