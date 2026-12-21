@@ -12,7 +12,6 @@ import '../../domain/core/model.dart';
 import '../../domain/core/pro_key.dart';
 import '../../domain/core/model.dart' as core show changeFormat;
 import '../../routing/routes.dart';
-import '../account/widgets/account_sheets.dart';
 import '../fold/diagrams.dart';
 import '../tour/tour.dart';
 import 'app_providers.dart';
@@ -22,99 +21,12 @@ import 'zm_widgets.dart';
 
 String formatLabelOf(Zine z) => formatLabel(z.format, z.paper);
 
-void openUpgrade(BuildContext context, WidgetRef ref) {
-  final pro = ref.read(libraryProvider).value?.pro ?? false;
-  Widget feat(String icon, String title, String text) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(12)),
-            child: Center(child: ZmIcon(icon, size: 20, color: Zm.ink)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: zmItemTitle),
-              Text(text, style: zmItemSub),
-            ]),
-          ),
-        ]),
-      );
-  showZmSheet<void>(
-    context,
-    title: '${app.name} Pro',
-    builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('More room for bigger ideas.', style: TextStyle(fontFamily: Zm.font, fontSize: 16, fontWeight: FontWeight.w700, color: Zm.ink2)),
-      const SizedBox(height: 10),
-      feat('plus', 'Unlimited zines and exports', 'Free includes $freeZineLimit zine of your own and $freeExportsPerMonth PDFs a month'),
-      feat('book', 'Longer booklets', '12, 16 and 20 pages'),
-      feat('layout', 'More layouts', 'Alternate photo and text arrangements (coming soon)'),
-      feat('custom', 'Custom layouts', 'Resize and move photo and text slots (coming soon)'),
-      feat('pages', 'A3 and A5 sheets', 'Big-format zines and pocket sizes'),
-      feat('dots', 'Dot grid and paper controls', 'Dot backgrounds, grid spacing, ink colour and strength'),
-      if (pro)
-        const Padding(
-          padding: EdgeInsets.only(top: 8),
-          child: Text('Pro is unlocked on this device.', style: zmNoteInk),
-        ),
-      const SizedBox(height: 16),
-      ZmButton(label: 'Upgrade', icon: 'sparkle', wide: true, onPressed: () => toast(ctx, 'Buying Pro is coming soon')),
-      const SizedBox(height: 10),
-      if (!pro) ...[
-        ZmButton(
-          label: 'I have a Pro key',
-          kind: ZmButtonKind.secondary,
-          wide: true,
-          onPressed: () {
-            Navigator.pop(ctx);
-            openRedeem(context, ref);
-          },
-        ),
-        const SizedBox(height: 10),
-      ],
-      ZmButton(label: 'Not now', kind: ZmButtonKind.secondary, wide: true, onPressed: () => Navigator.pop(ctx)),
-    ]),
-  );
-}
-
-/// True if [feature] is allowed; otherwise shows the Pro sheet.
-bool allowOrUpgrade(BuildContext context, WidgetRef ref, String feature) {
-  final ok = ref.read(libraryProvider).value?.isAllowed(feature) ?? false;
-  if (!ok) openUpgrade(context, ref);
-  return ok;
-}
-
 void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId)? onSamplesAdded}) {
   showZmSheet<void>(
     context,
     title: 'Menu',
     builder: (ctx) => Consumer(builder: (ctx, ref, _) {
-      final pro = ref.watch(libraryProvider).value?.pro ?? false;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ListItem(
-          icon: 'lock',
-          title: 'What’s in Pro',
-          onTap: () {
-            Navigator.pop(ctx);
-            openUpgrade(context, ref);
-          },
-        ),
-        ListItem(
-          icon: 'sparkle',
-          title: pro ? 'Pro is unlocked' : 'Enter a Pro key',
-          sub: pro ? 'Thanks for supporting AmaaZine' : 'Got one from a friend?',
-          onTap: () {
-            Navigator.pop(ctx);
-            if (!pro) openRedeem(context, ref);
-          },
-        ),
-        if (pro) const _ProKeyRow(),
-        AccountRow(onTap: () {
-          Navigator.pop(ctx);
-          openAccount(context, ref);
-        }),
         ListItem(
           icon: 'book',
           title: 'Replay the tour',
@@ -245,39 +157,14 @@ class _RedeemDialogState extends ConsumerState<_RedeemDialog> {
       );
 }
 
-bool _losesSlot(WidgetRef ref, Zine zine) =>
-    zine.sample != true && !(ref.read(libraryProvider).value?.isAllowed('zines.unlimited') ?? false);
-
-/// The samples keep their layout on the free tier (D19).
-bool sampleLayoutOrUpgrade(BuildContext context, WidgetRef ref, Zine zine) {
-  if (zine.sample != true || (ref.read(libraryProvider).value?.pro ?? false)) return true;
-  toast(context, 'Samples keep their layout on the free tier.');
-  openUpgrade(context, ref);
-  return false;
-}
-
-/// True if another zine of the user's own may be made; otherwise says why and
-/// shows the Pro sheet.
-bool createOrUpgrade(BuildContext context, WidgetRef ref) {
-  final ok = ref.read(libraryProvider).value?.canCreate ?? false;
-  if (!ok) {
-    toast(context, 'Free includes $freeZineLimit zine of your own, and it’s been used. Pro makes as many as you like.', error: true);
-    openUpgrade(context, ref);
-  }
-  return ok;
-}
-
 /// The New buttons.
-void openNewZine(BuildContext context, WidgetRef ref) {
-  if (Tour.instance.active || createOrUpgrade(context, ref)) openNew(context);
-}
+void openNewZine(BuildContext context, WidgetRef ref) => openNew(context);
 
 Future<void> deleteZineFlow(BuildContext context, WidgetRef ref, Zine zine) async {
   final ok = await confirmDialog(
     context,
     title: 'Delete “${zine.name}”?',
-    message: 'This removes the zine and its photos from this device. It can’t be undone.'
-        '${_losesSlot(ref, zine) ? '\n\nDeleting doesn’t free your slot: free AmaaZine includes $freeZineLimit zine of your own, ever.' : ''}',
+    message: 'This removes the zine and its photos from this device. It can’t be undone.',
     confirmLabel: 'Delete',
     danger: true,
   );
@@ -287,7 +174,6 @@ Future<void> deleteZineFlow(BuildContext context, WidgetRef ref, Zine zine) asyn
 }
 
 Future<String?> duplicateFlow(BuildContext context, WidgetRef ref, Zine zine) async {
-  if (!createOrUpgrade(context, ref)) return null;
   final copy = await ref.read(libraryProvider.notifier).duplicate(zine);
   if (context.mounted) toast(context, 'Duplicated');
   return copy.id;
@@ -318,7 +204,6 @@ void openMore(BuildContext context, WidgetRef ref, Zine zine, {void Function(Str
           title: 'Change format',
           sub: '${zine.format == ZineFormat.mini ? 'Mini-zine' : 'Booklet'} · ${zine.pageCount} pages',
           onTap: () => go(() async {
-            if (!sampleLayoutOrUpgrade(context, ref, zine)) return;
             final choice = await pickFormat(context, ref, zine);
             if (choice != null) await ref.read(libraryProvider.notifier).changeFormat(zine, choice.format, choice.pageCount);
           }),
@@ -392,37 +277,6 @@ void openFoldSteps(BuildContext context, {required bool mini, String? note}) {
   );
 }
 
-/// The friend key redeemed on this device, with a copy button. Hidden when
-/// Pro came some other way (no key stored).
-class _ProKeyRow extends ConsumerWidget {
-  const _ProKeyRow();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => FutureBuilder<String?>(
-        future: ref.read(appServicesProvider).pro.savedKey(),
-        builder: (context, snap) {
-          final key = snap.data;
-          if (key == null) return const SizedBox.shrink();
-          return ListItem(
-            key: const ValueKey('pro-key-row'),
-            icon: 'lock',
-            title: 'Your Pro key',
-            sub: key,
-            trailing: ZmButton(
-              label: 'Copy',
-              icon: 'copy',
-              kind: ZmButtonKind.secondary,
-              small: true,
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: key));
-                if (context.mounted) toast(context, 'Pro key copied');
-              },
-            ),
-          );
-        },
-      );
-}
-
 /// Asks for a new format and page count for [zine]. When some pages with
 /// content would not fit, names them and asks to confirm. Returns null when
 /// cancelled or unchanged.
@@ -434,8 +288,6 @@ Future<({ZineFormat format, int pageCount})?> pickFormat(BuildContext context, W
     title: 'Change format',
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
-        final lib = ref.watch(libraryProvider).value;
-        bool allowed(String f) => lib?.isAllowed(f) ?? false;
         Widget card(ZineFormat f, String title, String text) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: ListItem(
@@ -462,9 +314,8 @@ Future<({ZineFormat format, int pageCount})?> pickFormat(BuildContext context, W
                   selected: n == pages,
                   onLight: true,
                   lockShown: isProFeature('pages.$n'),
-                  locked: !allowed('pages.$n'),
+                  locked: false,
                   onPressed: () {
-                    if (!allowOrUpgrade(ctx, ref, 'pages.$n')) return;
                     setState(() => pages = n);
                   },
                 ),

@@ -80,7 +80,7 @@ test('a first visit runs all 17 steps without using an export or the zine slot',
   await expect(page.getByTestId('tour-card')).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: 'Export', exact: true }).click();
-  await expect(page.locator('.quota-box')).toHaveText('5 exports left this month');
+  await expect(page.locator('.quota-box')).toHaveCount(0);
   await page.goto('/');
   await expect(page.locator('#home-title')).toBeVisible();
   await page.getByRole('button', { name: 'New', exact: true }).click();
@@ -88,7 +88,7 @@ test('a first visit runs all 17 steps without using an export or the zine slot',
   expect(errors).toEqual([]);
 });
 
-test('skip, replay from the menu, and one zine of your own', async ({ page }) => {
+test('skip, replay from the menu, and make as many zines as you like', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Skip' }).click({ timeout: 60_000 });
   await settled(page);
@@ -99,15 +99,15 @@ test('skip, replay from the menu, and one zine of your own', async ({ page }) =>
   await page.getByRole('button', { name: 'Skip' }).click();
   await settled(page);
 
-  // The one free creation, then no more, even after deleting it.
+  // No limit: duplicate, delete, then make a new one.
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: /Duplicate/ }).click();
   await expect(page.locator('.zine3d')).toHaveCount(4);
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByText('Deleting doesn’t free your slot')).toBeVisible();
+  await expect(page.getByText('Deleting doesn’t free your slot')).toHaveCount(0);
   await page.locator('.sheet').getByRole('button', { name: 'Delete' }).click();
   await expect(page.locator('.zine3d')).toHaveCount(3);
   await settled(page);
   await page.getByRole('button', { name: 'New', exact: true }).click();
-  await expect(page.getByText('AmaaZine Pro')).toBeVisible();
+  await expect(page).toHaveURL(/\/new$/);
 });

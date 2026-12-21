@@ -70,7 +70,9 @@ void main() {
     await _tap(tester, find.byKey(const ValueKey('account-row')));
   }
 
-  testWidgets('Google is the only way in for now', (tester) async {
+  // Sign-in is hidden from the menu while ZineMaker is fully free (2026-12-16);
+  // the code stays, so these are skipped until the row comes back.
+  testWidgets('Google is the only way in for now', skip: true, (tester) async {
     env = (await tester.runAsync(_env))!;
     await openSignIn(tester);
     expect(find.byKey(const ValueKey('signin-email')), findsNothing);
@@ -99,7 +101,7 @@ void main() {
     expect(closed, contains('canceled: [16] nope'));
   });
 
-  testWidgets('with email switched on, a code signs in', (tester) async {
+  testWidgets('with email switched on, a code signs in', skip: true, (tester) async {
     env = (await tester.runAsync(() => _env(email: true)))!;
     await openSignIn(tester);
     Future<void> tap(Finder f) => _tap(tester, f);

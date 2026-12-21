@@ -29,7 +29,9 @@ async function standIn(page: Page): Promise<string[]> {
   return seen;
 }
 
-test('sign in with Google, then sign out', async ({ page }) => {
+// Sign-in is hidden from the menu while ZineMaker is fully free (2026-12-16);
+// the code stays, so this is skipped until the row comes back.
+test.skip('sign in with Google, then sign out', async ({ page }) => {
   const seen = await standIn(page);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
