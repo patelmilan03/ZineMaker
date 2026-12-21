@@ -884,3 +884,26 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
   .btn, .fab, .icon-btn { transition-duration: 0.1s; }
 }
 @media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) and (max-width: 959.98px) { .page-toolbar { display: none; } }
+.tb-select { min-height: 34px; max-width: 120px; padding: 0 6px; border: var(--border-thin) solid var(--border); border-radius: 10px; background: var(--surface-raised); color: var(--text); font: 700 12px var(--font); }
+.film-strip { flex: none; display: flex; gap: 8px; align-items: center; overflow-x: auto; max-width: 100%; margin-top: 6px; padding: 8px 10px; background: var(--surface-raised); border: var(--border-ink) solid var(--border); border-radius: 18px; box-shadow: var(--shadow-sm); }
+.film-ph { flex: none; padding: 0; border: var(--border-ink) solid var(--border); border-radius: 8px; overflow: hidden; background: var(--sunken); }
+.film-ph:hover { border-color: var(--action-2); }
+.film-ph canvas { display: block; width: 60px; height: 45px; }
+.film-add { flex: none; min-height: 45px; padding: 0 12px; border: var(--border-ink) dashed var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: 800 13px var(--font); display: inline-flex; align-items: center; gap: 4px; }
+@media (max-width: 959.98px) { .film-strip { display: none; } }
+
+/* Phone controls: turn, zoom in on page, scrubber */
+.phone-bar { display: none; }
+@media (max-width: 759.98px) {
+  .phone-bar { display: grid; gap: 6px; width: 100%; padding: 4px 6px 4px; position: sticky; bottom: 0; left: 0; background: var(--paper); z-index: 7; }
+  .phone-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .pill-btn { min-height: 44px; padding: 0 14px; border: var(--border-thin) solid var(--border); border-radius: 9999px; background: var(--surface-raised); color: var(--text); font: 800 14px var(--font); }
+  .pill-btn:disabled { background: var(--sunken); border-color: var(--disabled); color: var(--disabled); }
+  .pill-btn[aria-pressed=true] { background: var(--action-2); color: var(--on-action-2); }
+  .phone-scrub { display: grid; gap: 2px; padding: 0 10px; }
+  .scrub-label { font: 700 12px var(--font); color: var(--text-2); }
+  .scrub { width: 100%; accent-color: var(--action-2); }
+  .stage-dots, .stage-arrow { display: none; }
+  .stage.zoomed { overflow: auto; align-items: safe center; justify-content: flex-start; }
+  .stage.zoomed .spread { flex: none; }
+}
