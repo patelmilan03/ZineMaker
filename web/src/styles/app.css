@@ -883,3 +883,4 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
   * { scroll-behavior: auto !important; }
   .btn, .fab, .icon-btn { transition-duration: 0.1s; }
 }
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) and (max-width: 959.98px) { .page-toolbar { display: none; } }
