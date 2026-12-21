@@ -4,7 +4,6 @@
 // steps the same. Targets are elements marked data-tour="<id>".
 import { h, icon, openSheet } from './dom.ts';
 import * as store from '../app/storage.ts';
-import { FREE_ZINE_LIMIT, FREE_EXPORTS_PER_MONTH } from '../core/config.ts';
 import type { App, Params, ScreenName } from '../app/app.ts';
 
 type Screen = 'home' | 'soft' | 'new' | 'editor' | 'preview' | 'export';
@@ -330,45 +329,16 @@ function scrollArea(el: HTMLElement): HTMLElement | null {
 let foldSeen = false;
 
 // ---------------------------------------------------------------- end card
-// Add to these lists as features arrive; `soon` marks what isn't built yet.
-const FREE: Array<[string, boolean?]> = [
-  ['Edit the 3 sample zines (their layout stays)'],
-  [`${FREE_ZINE_LIMIT} zine of your own`],
-  [`${FREE_EXPORTS_PER_MONTH} PDF exports a month`],
-  ['3 built-in layouts plus 1 custom layout', true],
-];
-const PRO: Array<[string, boolean?]> = [
-  ['Unlimited zines and exports'],
-  ['12, 16 and 20 page booklets'],
-  ['A3 and A5 paper'],
-  ['Pro fonts'],
-  ['Dot grid and paper controls'],
-  ['More layouts and free-form layout', true],
-  ['Saved templates, synced across devices', true],
-  ['No ads', true],
-];
-
 function showEndCard(): void {
-  const list = (title: string, lines: Array<[string, boolean?]>) =>
-    h(
-      'section',
-      { class: 'tour-list' },
-      h('p', { class: 'li-title', text: title }),
-      h('ul', {}, lines.map(([text, soon]) => h('li', {}, h('span', { text }), soon ? h('span', { class: 'tour-soon', text: 'Soon' }) : null))),
-    );
   const done = h('button', { class: 'btn primary wide', type: 'button', text: 'Start making', onClick: () => sheet.close() });
-  const pro = h('button', { class: 'btn secondary wide', type: 'button', text: 'See Pro', onClick: () => app.openUpgrade() });
   // Opened after the move home, which closes any open sheets.
   let sheet: ReturnType<typeof openSheet>;
   setTimeout(() => {
     sheet = openSheet({
       title: 'That’s a zine',
       body: [
-        list('Free', FREE),
-        list('Pro', PRO),
-        h('p', { class: 'note', text: 'Your own zine uses your one free slot, and deleting it doesn’t give the slot back.' }),
-        h('p', { class: 'note', text: 'Get Pro any time: Menu, then What’s in Pro. Buying is coming soon.' }),
-        h('div', { class: 'stack' }, done, pro),
+        h('p', { class: 'sheet-lede', text: 'ZineMaker is free: make as many zines as you like and export as often as you want.' }),
+        h('div', { class: 'stack' }, done),
       ],
     });
   }, 300);
