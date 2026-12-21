@@ -159,7 +159,10 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const prevBtn = fab('back', 'Turn back one spread', () => turnTo(spreadIdx - 1), 'fab stage-arrow prev');
   const nextBtn = fab('next', 'Turn to the next spread', () => turnTo(spreadIdx + 1), 'fab stage-arrow next');
   const dots = h('div', { class: 'stage-dots', role: 'group', 'aria-label': 'Spreads' });
-  const stage = h('section', { class: 'stage', 'aria-label': 'Current spread' }, spreadEl, stageHint, dots, prevBtn, nextBtn);
+  const grip = h('div', { class: 'tb-grip', title: 'Drag to move the toolbar. Double-click to put it back.', 'aria-label': 'Drag handle for the toolbar' }, h('span', { class: 'tb-dots' }));
+  const tbItems = h('div', { class: 'tb-items' });
+  const toolbar = h('div', { class: 'page-toolbar', role: 'toolbar', 'aria-label': 'Quick tools for the selected page', 'data-testid': 'page-toolbar' }, grip, tbItems);
+  const stage = h('section', { class: 'stage', 'aria-label': 'Current spread' }, toolbar, spreadEl, stageHint, dots, prevBtn, nextBtn);
   const panel = h('aside', { class: 'panel', 'aria-label': 'Page settings' });
   const strip = h('nav', { class: 'strip', 'aria-label': 'Pages', 'data-tour': 'strip' });
   const fileInput = h('input', { type: 'file', accept: IMAGES.acceptedTypes, class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true', 'data-testid': 'photo-input' });
@@ -344,11 +347,12 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function sizeSpread(): void {
     const r = stage.getBoundingClientRect();
     const hintH = window.innerWidth >= 960 ? 54 : 30;
+    const tbH = toolbar.offsetHeight ? toolbar.offsetHeight + 10 : 0;
     const pad = 12;
     const { widthMm: W, heightMm: H } = size();
     const aspect = W / H;
     const availW = Math.max(80, r.width - pad * 2);
-    const availH = Math.max(80, r.height - pad * 2 - hintH);
+    const availH = Math.max(80, r.height - pad * 2 - hintH - tbH);
     const single = views.length === 1;
     const pw = Math.floor(single ? Math.min(availW * 0.72, availH * aspect) : Math.min(availW / 2, availH * aspect));
     const ph = Math.floor(pw / aspect);
@@ -358,6 +362,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       v.wrap.style.height = `${ph}px`;
       draw(v);
     });
+    placeToolbar();
   }
 
   function draw(v: View): void {
@@ -1136,6 +1141,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const WORDS: Record<TextField, string> = { title: 'Cover title', caption: 'Caption', body: 'Page text', backText: 'Back cover line' };
 
   function setView(next: PanelView, nextTool = ''): void {
+    if (phoneLayout()) setPanelOpen(true);
     view = next;
     tool = nextTool;
     selItem = null;
@@ -1189,8 +1195,19 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     return h('button', { class: 'nav-row', type: 'button', 'data-testid': testid, onClick }, h('span', { class: 'nav-label', text: label }), h('span', { class: 'nav-value', text: value }), icon('next', 16));
   }
 
+  const phoneLayout = (): boolean => window.matchMedia('(max-width: 759.98px)').matches;
+  const panelHandle = h('button', { class: 'panel-handle', type: 'button', 'aria-label': 'Show or hide page tools', 'aria-expanded': 'true' });
+  panelHandle.addEventListener('click', () => setPanelOpen(panel.classList.contains('collapsed')));
+  /** Phones: the tools sit in a bottom sheet that tucks away so the book gets the room (Penpot: phone, tools collapsed). */
+  function setPanelOpen(open: boolean): void {
+    panel.classList.toggle('collapsed', !open);
+    panelHandle.setAttribute('aria-expanded', String(open));
+    if (views.length) requestAnimationFrame(() => sizeSpread());
+  }
+
   function buildPanel(): void {
     panel.textContent = '';
+    panel.appendChild(panelHandle);
     refs = {};
     const p = selected;
     const role = pageRole(zine, p);
@@ -1205,6 +1222,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     else pageView(role);
     const v = views.find((x) => x.p === p);
     if (v) draw(v);
+    syncToolbar();
   }
 
   function pageView(role: PageRole): void {
@@ -1906,6 +1924,120 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     });
     paintThumbs([...new Set([...thumbs.keys(), ...endThumbs.keys()])]);
     syncStrip();
+  }
+
+  // ------------------------------------------------------------ floating toolbar
+  // Quick tools above the book, 1.25 pages wide. It moves only by its grip
+  // (left edge), so dragging never fights the page gestures.
+  let tbPos: { x: number; y: number } | null = null;
+  let lastTbH = 0;
+
+  function tbButton(label: string, text: string | Node, onClick: () => void, pressed?: boolean): HTMLButtonElement {
+    const b = h('button', { class: 'tb-btn', type: 'button', 'aria-label': label, title: label, 'aria-pressed': pressed === undefined ? null : String(pressed) }, text);
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function syncToolbar(): void {
+    tbItems.textContent = '';
+    const page = pageAt(selected);
+    if (photoCapable(selected)) {
+      const ph = page.photo;
+      tbItems.append(tbButton(ph ? 'Replace photo' : 'Add photo', h('span', {}, icon('imagePlus', 16), ph ? ' Replace' : ' Add photo'), () => openPicker(selected)));
+      if (ph) {
+        const bleed = pageFullBleed(zine, selected);
+        const setMode = (m: Photo['mode']) => {
+          if (!page.photo) return;
+          page.photo.mode = m;
+          page.photo.panX = 0;
+          page.photo.panY = 0;
+          redraw(selected);
+          commit();
+          buildPanel();
+        };
+        if (!bleed) tbItems.append(tbButton('Fill the slot', 'Fill', () => setMode('fill'), ph.mode === 'fill'), tbButton('Fit the whole photo', 'Fit', () => setMode('fit'), ph.mode === 'fit'));
+        const zoomBy = (d: number) => {
+          if (!page.photo) return;
+          page.photo.zoom = clamp(page.photo.zoom + d, PHOTO.zoomMin, PHOTO.zoomMax);
+          clampPhoto(selected, page.photo);
+          redraw(selected);
+          refs.zoom?.setValue(page.photo.zoom);
+          commit();
+        };
+        const quarter = (dir: number) => {
+          if (!page.photo) return;
+          page.photo.quarter = (page.photo.quarter + dir + 4) % 4;
+          clampPhoto(selected, page.photo);
+          redraw(selected);
+          commit();
+        };
+        tbItems.append(
+          h('span', { class: 'tb-sep', 'aria-hidden': 'true' }),
+          tbButton('Zoom out', icon('zoom', 16), () => zoomBy(-0.2)),
+          tbButton('Zoom in', icon('plus', 16), () => zoomBy(0.2)),
+          tbButton('Rotate left 90°', icon('rotL', 16), () => quarter(-1)),
+          tbButton('Rotate right 90°', icon('rotR', 16), () => quarter(1)),
+          tbButton('Remove photo', icon('trash', 16), removePhoto),
+        );
+      }
+    }
+    tbItems.append(
+      h('span', { class: 'tb-sep', 'aria-hidden': 'true' }),
+      tbButton('Edit the words', h('span', {}, icon('text', 16), ' Text'), () => setView('text')),
+      tbButton('Page background', icon('palette', 16), () => setView('background')),
+    );
+    placeToolbar();
+    if (views.length && toolbar.offsetHeight !== lastTbH) {
+      lastTbH = toolbar.offsetHeight;
+      sizeSpread(); // the book makes room for a toolbar that wrapped to two rows
+    }
+  }
+
+  function placeToolbar(): void {
+    const pg = views[0]?.wrap;
+    if (!pg) return;
+    const pw = pg.offsetWidth;
+    toolbar.style.width = `${Math.round(pw * 1.25)}px`;
+    if (tbPos) {
+      const sr = stage.getBoundingClientRect();
+      const w = pw * 1.25;
+      tbPos.x = clamp(tbPos.x, 4, Math.max(4, sr.width - w - 4));
+      tbPos.y = clamp(tbPos.y, 4, Math.max(4, sr.height - toolbar.offsetHeight - 4));
+      toolbar.classList.add('free');
+      toolbar.style.left = `${tbPos.x}px`;
+      toolbar.style.top = `${tbPos.y}px`;
+    } else {
+      toolbar.classList.remove('free');
+      toolbar.style.left = '';
+      toolbar.style.top = '';
+    }
+  }
+
+  {
+    let drag: { dx: number; dy: number } | null = null;
+    grip.addEventListener('pointerdown', (e) => {
+      const r = toolbar.getBoundingClientRect();
+      const sr = stage.getBoundingClientRect();
+      drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+      tbPos = { x: r.left - sr.left, y: r.top - sr.top };
+      grip.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      e.stopPropagation();
+      placeToolbar();
+    });
+    grip.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const sr = stage.getBoundingClientRect();
+      tbPos = { x: e.clientX - sr.left - drag.dx, y: e.clientY - sr.top - drag.dy };
+      placeToolbar();
+    });
+    const end = () => (drag = null);
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+    grip.addEventListener('dblclick', () => {
+      tbPos = null;
+      placeToolbar();
+    });
   }
 
   function syncDots(): void {

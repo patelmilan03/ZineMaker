@@ -836,3 +836,26 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
 .lf-face::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(27, 20, 100, 0.16), transparent 45%); pointer-events: none; }
 .lf-face.back::after { background: linear-gradient(270deg, rgba(27, 20, 100, 0.16), transparent 45%); }
 @media (prefers-reduced-motion: reduce) { .lf-leaf { transition: none; } }
+.page-toolbar { flex: none; position: relative; z-index: 5; display: flex; align-items: stretch; margin: 0 0 10px; max-width: 100%; background: var(--surface-raised); border: var(--border-ink) solid var(--border); border-radius: 9999px; box-shadow: var(--shadow-sm); overflow: hidden; }
+.page-toolbar.free { position: absolute; margin: 0; }
+.tb-grip { flex: none; width: 34px; display: grid; place-items: center; background: var(--sunken); border-right: var(--border-ink) solid var(--border); cursor: grab; touch-action: none; user-select: none; }
+.tb-grip:hover { background: var(--accent-soft); }
+.tb-dots { display: block; width: 12px; height: 28px; background: radial-gradient(var(--text) 1.8px, transparent 2.2px) 0 0 / 6px 8px; }
+.tb-items { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; justify-content: center; padding: 3px 10px; flex: 1; min-width: 0; }
+.tb-btn { min-height: 36px; min-width: 36px; padding: 0 8px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: 800 13px var(--font); display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.tb-btn > span { display: inline-flex; align-items: center; gap: 4px; }
+.tb-btn:hover { background: var(--sunken); }
+.tb-btn[aria-pressed=true] { background: var(--action-2); color: var(--on-action-2); }
+.tb-sep { width: 2px; height: 20px; background: var(--subtle); border-radius: 2px; margin: 0 4px; }
+@media (max-width: 759.98px) { .page-toolbar { display: none; } }
+.panel-handle { display: none; }
+@media (max-width: 759.98px) {
+  .panel-handle { display: block; width: 100%; min-height: 24px; padding: 8px 0 4px; border: 0; background: transparent; }
+  .panel-handle::before { content: ''; display: block; width: 44px; height: 5px; border-radius: 3px; background: var(--border); margin: 0 auto; }
+  .panel { border-radius: 22px 22px 0 0; border-bottom: 0; margin: 8px 8px 0; transition: height 0.25s var(--ease); }
+  .panel.collapsed { height: 56px; overflow: hidden; }
+}
+@media (max-width: 759.98px) {
+  .panel.collapsed { padding-bottom: 0; }
+  .panel.collapsed > :not(.panel-handle) { display: none; }
+}
