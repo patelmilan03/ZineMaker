@@ -77,9 +77,17 @@ img, canvas { max-width: 100%; }
 .noscript { padding: 24px; }
 
 #app { position: fixed; inset: 0; }
-.screen-host { position: absolute; inset: 0; transition: opacity 0.22s var(--ease), transform 0.22s var(--ease); }
-.screen-host.enter { opacity: 0; transform: translateY(10px); }
+.screen-host { position: absolute; inset: 0; transition: opacity 0.25s ease-out, transform 0.25s ease-out; }
+.screen-host.enter { opacity: 0; }
+.screen-host.enter.is-fwd { transform: translateX(40px); }
+.screen-host.enter.is-back { transform: translateX(-24px); }
 .screen-host.leave { opacity: 0; pointer-events: none; }
+.screen-host.leave.to-right { transform: translateX(40px); }
+.screen-host.leave.to-left { transform: translateX(-24px); }
+@media (prefers-reduced-motion: reduce) {
+  .screen-host { transition: opacity 0.1s linear; }
+  .screen-host.enter.is-fwd, .screen-host.enter.is-back, .screen-host.leave.to-right, .screen-host.leave.to-left { transform: none; }
+}
 .screen {
   height: 100%;
   display: flex;
@@ -100,7 +108,7 @@ img, canvas { max-width: 100%; }
   box-shadow: var(--shadow-sm);
   transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease), background 0.15s;
 }
-.fab:active { transform: translate(2px, 2px); box-shadow: none; }
+.fab:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--shadow-color); transition-duration: 0.1s; }
 .fab:disabled { background: var(--sunken); border-color: var(--disabled); color: var(--disabled); box-shadow: none; }
 .icon-btn {
   width: 44px; height: 44px; border-radius: 50%;
@@ -109,7 +117,7 @@ img, canvas { max-width: 100%; }
   border: var(--border-ink) solid var(--border); box-shadow: var(--shadow-sm);
   transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease), background 0.15s;
 }
-.icon-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+.icon-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--shadow-color); transition-duration: 0.1s; }
 .icon-btn:disabled { background: var(--sunken); border-color: var(--disabled); color: var(--disabled); box-shadow: none; }
 .icon-btn.ink { background: var(--sunken); color: var(--text); }
 .btn {
@@ -120,7 +128,7 @@ img, canvas { max-width: 100%; }
   transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease), background 0.15s;
 }
 .btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--shadow-color); }
-.btn:active { transform: translate(4px, 4px); box-shadow: none; }
+.btn:active { transform: translate(2px, 2px); box-shadow: var(--shadow-sm); transition-duration: 0.1s; }
 .btn:disabled { background: var(--sunken); border-color: var(--disabled); color: var(--disabled); box-shadow: none; transform: none; }
 .btn.primary { background: var(--action); color: var(--on-action); }
 .btn.primary:hover:not(:disabled) { background: var(--action-hover); }
@@ -858,4 +866,20 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
 @media (max-width: 759.98px) {
   .panel.collapsed { padding-bottom: 0; }
   .panel.collapsed > :not(.panel-handle) { display: none; }
+}
+
+/* ---------------------------------------------------------------- motion (Penpot page 04) */
+.field, .chip, .format-card, .thumb, .list-item { transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, transform 0.15s ease; }
+.format-card:focus-visible, .chip:focus-visible { box-shadow: var(--shadow-focus); }
+/* Hero entrance: cards drop in with a 60ms stagger */
+@keyframes lp-drop { from { opacity: 0; transform: translateY(-28px) rotate(0deg); } to { opacity: 1; transform: translateY(0) rotate(var(--tilt, 0)); } }
+.lp-card { animation: lp-drop 0.6s ease-out both; }
+.lp-card:nth-child(2) { animation-delay: 60ms; } .lp-card:nth-child(3) { animation-delay: 120ms; }
+.lp-sticker { animation: lp-pop 0.3s ease-out 0.7s both; }
+@keyframes lp-pop { from { opacity: 0; transform: rotate(8deg) scale(0.6); } to { opacity: 1; transform: rotate(8deg) scale(1); } }
+.sheet { transition-duration: 0.25s; transition-timing-function: ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .lp-card, .lp-sticker { animation: none; }
+  * { scroll-behavior: auto !important; }
+  .btn, .fab, .icon-btn { transition-duration: 0.1s; }
 }

@@ -48,6 +48,9 @@ export interface GoOptions {
   fromPop?: boolean; // the browser already changed the URL (Back/Forward)
 }
 
+/** How deep a screen sits in the flow, to pick the slide direction. */
+const DEPTH: Record<ScreenName, number> = { landing: 0, home: 1, new: 2, editor: 2, preview: 3, export: 4 };
+
 const screens: Record<ScreenName, ScreenModule> = { landing, home, new: newZine, editor, preview, export: exporter };
 
 interface State {
@@ -237,7 +240,9 @@ export const app = {
       else if (url !== here) history.pushState(null, '', url);
     }
     const prev = current;
-    const host = h('div', { class: 'screen-host enter' });
+    // Forward slides in from the right; going back slides the old screen out to the right (Penpot: motion, screen forward).
+    const back = Boolean(prev) && DEPTH[name] < DEPTH[prev!.name];
+    const host = h('div', { class: `screen-host enter ${back ? 'is-back' : 'is-fwd'}` });
     root.appendChild(host);
     if (prev) {
       try {
@@ -245,8 +250,8 @@ export const app = {
       } catch (e) {
         console.error(e);
       }
-      prev.host.classList.add('leave');
-      setTimeout(() => prev.host.remove(), reducedMotion() ? 0 : 220);
+      prev.host.classList.add('leave', back ? 'to-right' : 'to-left');
+      setTimeout(() => prev.host.remove(), reducedMotion() ? 100 : 260);
     }
     current = { name, host, api: null };
     let api: ScreenApi | null = null;
