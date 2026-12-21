@@ -814,3 +814,25 @@ textarea.field { font-family: 'Courier Prime', 'Courier New', monospace; font-we
 .theme-sw { display: flex; width: 100%; height: 28px; border: var(--border-thin) solid var(--border); border-radius: 8px; overflow: hidden; }
 .theme-sw i { flex: 1; }
 @media (max-width: 480px) { .theme-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------------------------------------------------------------- open-book editor (Penpot page 08, FINAL D) */
+.spread { position: relative; }
+.pg.selected { outline: 6px solid var(--action-2); outline-offset: -6px; z-index: 2; }
+.pg.selected::before { border-color: transparent; }
+.spread:has(.pg.selected) .pg:not(.selected) { filter: brightness(0.96) saturate(0.85); }
+.pg-tag { display: none; position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 4; padding: 2px 12px 3px; border-radius: 0 0 10px 10px; background: var(--action-2); color: var(--on-action-2); font: 800 11px var(--font); white-space: nowrap; pointer-events: none; }
+.pg.selected .pg-tag { display: block; }
+.stage-arrow { position: absolute; top: 46%; z-index: 6; }
+.stage-arrow.prev { left: 10px; } .stage-arrow.next { right: 10px; }
+.stage-dots { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; padding: 6px 0 2px; }
+.stage-dot { width: 12px; height: 12px; padding: 0; border-radius: 50%; border: var(--border-thin) solid var(--border); background: var(--surface-raised); }
+.stage-dot.on { width: 16px; height: 16px; background: var(--action-2); }
+.spread.flipping { perspective: 1800px; }
+.lf-stay, .lf-leaf { position: absolute; pointer-events: none; }
+.lf-stay { overflow: hidden; z-index: 20; }
+.lf-leaf { z-index: 21; transform-style: preserve-3d; transition: transform 0.8s cubic-bezier(0.45, 0.05, 0.25, 1); }
+.lf-face { position: absolute; inset: 0; overflow: hidden; background: #fbfaf6; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.lf-face.back { transform: rotateY(180deg); }
+.lf-face::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(27, 20, 100, 0.16), transparent 45%); pointer-events: none; }
+.lf-face.back::after { background: linear-gradient(270deg, rgba(27, 20, 100, 0.16), transparent 45%); }
+@media (prefers-reduced-motion: reduce) { .lf-leaf { transition: none; } }

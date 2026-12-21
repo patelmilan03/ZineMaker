@@ -10,7 +10,7 @@ test('back cover has no swap, boxes snap to the centre, JPEG is one printable sh
   const shot = async (name: string) => {
     if (shots) await page.screenshot({ path: path.join(shots, `${info.project.name}-${name}.png`) });
   };
-  await page.goto('/');
+  await page.goto('/library');
   await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 30_000 });
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByRole('button', { name: 'Create mini-zine' }).click();
@@ -21,7 +21,8 @@ test('back cover has no swap, boxes snap to the centre, JPEG is one printable sh
   await page.getByRole('button', { name: 'Pages 2–3', exact: true }).click();
   await page.getByTestId('open-zine').click();
   await expect(swap).toHaveCount(2);
-  await page.getByRole('button', { name: 'Back cover', exact: true }).click();
+  await page.getByRole('button', { name: 'Cover sheet, back and front cover', exact: true }).click();
+  await page.locator('.pg[data-page="8"]').click();
   await page.locator('.panel').getByRole('radio', { name: 'Photo', exact: true }).click();
   await expect(page.locator('.panel-sub')).toHaveText('Page 8 · photo page');
   await page.getByTestId('open-zine').click();
@@ -69,7 +70,7 @@ test('back cover has no swap, boxes snap to the centre, JPEG is one printable sh
 });
 
 test('tap to edit: the panel shows what was tapped on the page (#122)', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/library');
   await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 30_000 });
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved');

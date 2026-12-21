@@ -91,15 +91,16 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     return { destroy() {} };
   }
   let zine: Zine = JSON.parse(JSON.stringify(source)) as Zine;
-  let spreads = spreadsOf(zine);
+  let spreads = bookSpreads(zine);
   let selected = clamp(params.page || 1, 1, zine.pageCount);
-  let spreadIdx = spreads.findIndex((s) => s.includes(selected));
+  let spreadIdx = spreadFor(selected);
   let views: View[] = [];
   let selItem: string | null = null; // the added text/photo being edited
   /** What the panel is about (#122). A selected box (`selItem`) takes over from `view`. */
   let view: PanelView = 'page';
   let tool = ''; // the open tool in the view's bottom row
   const thumbs = new Map<number, HTMLCanvasElement>();
+  const endThumbs = new Map<number, HTMLCanvasElement>(); // the cover sheet shown again at the end of the book
   let refs: { zoom?: Slider; dpi?: HTMLParagraphElement; pos?: () => void } = {};
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let thumbTimer: ReturnType<typeof setTimeout> | undefined;
@@ -107,6 +108,18 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   let destroyed = false;
   const dirtyThumbs = new Set<number>();
   const history = new UndoHistory<Zine>(zine);
+
+  /** Open-book spreads: the outer cover sheet [back, front] shows at the start and again at the end. */
+  function bookSpreads(z: Zine): number[][] {
+    const mid = spreadsOf(z).slice(1, -1);
+    const sheet = [z.pageCount, 1];
+    return [sheet, ...mid, [...sheet]];
+  }
+  /** Which spread shows a page. Covers live on the first sheet. */
+  function spreadFor(p: number): number {
+    return Math.max(0, spreads.findIndex((s) => s.includes(p)));
+  }
+  const isCoverSheet = (i: number): boolean => i === 0 || i === spreads.length - 1;
 
   const size = () => zinePageSize(zine);
   const pageAt = (p: number): Page => zine.pages[p - 1]!;
@@ -143,7 +156,10 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ layout
   const spreadEl = h('div', { class: 'spread', 'data-tour': 'spread' });
   const stageHint = h('p', { class: 'stage-hint' });
-  const stage = h('section', { class: 'stage', 'aria-label': 'Current spread' }, spreadEl, stageHint);
+  const prevBtn = fab('back', 'Turn back one spread', () => turnTo(spreadIdx - 1), 'fab stage-arrow prev');
+  const nextBtn = fab('next', 'Turn to the next spread', () => turnTo(spreadIdx + 1), 'fab stage-arrow next');
+  const dots = h('div', { class: 'stage-dots', role: 'group', 'aria-label': 'Spreads' });
+  const stage = h('section', { class: 'stage', 'aria-label': 'Current spread' }, spreadEl, stageHint, dots, prevBtn, nextBtn);
   const panel = h('aside', { class: 'panel', 'aria-label': 'Page settings' });
   const strip = h('nav', { class: 'strip', 'aria-label': 'Pages', 'data-tour': 'strip' });
   const fileInput = h('input', { type: 'file', accept: IMAGES.acceptedTypes, class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true', 'data-testid': 'photo-input' });
@@ -204,9 +220,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   /** Rebuild everything that depends on the page count. */
   function afterPageCountChange(oldCount: number): void {
-    spreads = spreadsOf(zine);
+    spreads = bookSpreads(zine);
     selected = mapPage(selected, oldCount, zine.pageCount);
-    spreadIdx = spreads.findIndex((s) => s.includes(selected));
+    spreadIdx = spreadFor(selected);
     buildStrip();
   }
 
@@ -304,14 +320,22 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     if (photoCapable(p)) {
       return pageAt(p).photo ? 'Drag to move the photo · pinch or scroll to zoom' : 'Tap the empty slot to add a photo, or drop one on it';
     }
-    return 'Tap a page to edit it';
+    return isCoverSheet(spreadIdx) ? 'Outer cover: back cover on the left, front cover on the right. One flat sheet; folded you only see one at a time.' : 'Tap a page to edit it';
   }
 
   function makeView(p: number): View {
     const canvas = h('canvas', { 'aria-hidden': 'true' });
     const badge = h('span', { class: 'dpi-badge', hidden: true });
     const busy = h('div', { class: 'pg-busy', hidden: true }, h('span', { class: 'spinner' }), h('span', { text: 'Adding photo…' }));
-    const wrap = h('div', { class: 'pg', tabindex: '0', role: 'button', 'data-page': p }, canvas, badge, busy, h('span', { class: 'pg-num', 'aria-hidden': 'true', text: pageLabel(p) }));
+    const wrap = h(
+      'div',
+      { class: 'pg', tabindex: '0', role: 'button', 'data-page': p },
+      canvas,
+      badge,
+      busy,
+      h('span', { class: 'pg-num', 'aria-hidden': 'true', text: pageLabel(p) }),
+      h('span', { class: 'pg-tag', 'aria-hidden': 'true', text: `Editing ${pageLabel(p).toLowerCase()}` }),
+    );
     const v: View = { p, wrap, canvas, badge, busy, cssW: 0 };
     wireView(v);
     return v;
@@ -999,7 +1023,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     }
     selected = p;
     history.breakMerge();
-    const si = spreads.findIndex((s) => s.includes(p));
+    const si = spreads[spreadIdx]?.includes(p) ? spreadIdx : spreadFor(p);
     if (si !== spreadIdx) {
       spreadIdx = si;
       buildSpread();
@@ -1040,30 +1064,43 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   stage.addEventListener('pointerup', (e) => endSwipe(e, false));
   stage.addEventListener('pointercancel', (e) => endSwipe(e, true));
 
+  /** A page copy for the turning leaf (canvases are drawn already; copy the pixels). */
+  function copyCanvas(src: HTMLCanvasElement): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = src.width;
+    c.height = src.height;
+    c.style.cssText = 'display:block;width:100%;height:100%';
+    c.getContext('2d')?.drawImage(src, 0, 0);
+    return c;
+  }
+
   function turnTo(i: number): void {
     if (i < 0 || i >= spreads.length || i === spreadIdx) return;
     const dir = i > spreadIdx ? 1 : -1;
-    if (!reducedMotion()) {
-      // Keep the old page views (their canvases are already drawn) in an
-      // overlay over the new spread and fold it away.
-      const r = spreadEl.getBoundingClientRect();
-      const sr = stage.getBoundingClientRect();
-      const old = h('div', { class: `spread turning${spreadEl.classList.contains('single') ? ' single' : ''}`, 'aria-hidden': 'true' });
-      old.append(...Array.from(spreadEl.children));
-      Object.assign(old.style, { left: `${r.left - sr.left}px`, top: `${r.top - sr.top}px`, width: `${r.width}px`, height: `${r.height}px`, transformOrigin: dir > 0 ? 'left center' : 'right center' });
-      stage.appendChild(old);
-      const a = old.animate(
-        [
-          { transform: 'perspective(1600px) rotateY(0deg)', filter: 'brightness(1)' },
-          { transform: `perspective(1600px) rotateY(${dir > 0 ? -90 : 90}deg)`, filter: 'brightness(0.7)' },
-        ],
-        { duration: 420, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' },
-      );
-      const done = () => old.remove();
-      a.addEventListener('finish', done);
-      a.addEventListener('cancel', done);
-    }
+    const old = reducedMotion() || views.length !== 2 ? null : views.map((v) => copyCanvas(v.canvas));
     goSpread(i);
+    if (old && views.length === 2) flipLeaf(old, dir);
+  }
+
+  /** The leaf turns about the spine in 0.8s (Penpot: page-turn animation). */
+  function flipLeaf(old: HTMLCanvasElement[], dir: number): void {
+    const [left, right] = views as [View, View];
+    const fwd = dir > 0;
+    const box = (pg: HTMLElement) => `left:${pg.offsetLeft}px;top:${pg.offsetTop}px;width:${pg.offsetWidth}px;height:${pg.offsetHeight}px;`;
+    const face = (c: HTMLCanvasElement, cls: string) => h('div', { class: `lf-face ${cls}` }, c);
+    const stay = h('div', { class: 'lf-stay', style: box(fwd ? left.wrap : right.wrap) }, face(old[fwd ? 0 : 1]!, 'st'));
+    const backCanvas = copyCanvas((fwd ? left : right).canvas);
+    const leaf = h('div', { class: 'lf-leaf', style: `${box(fwd ? right.wrap : left.wrap)}transform-origin:${fwd ? 'left' : 'right'} center;` }, face(old[fwd ? 1 : 0]!, 'front'), face(backCanvas, 'back'));
+    spreadEl.classList.add('flipping');
+    spreadEl.append(stay, leaf);
+    // Pixels of the new page may land a moment after the build; refresh the back face mid-turn.
+    setTimeout(() => backCanvas.getContext('2d')?.drawImage((fwd ? left : right).canvas, 0, 0), 300);
+    requestAnimationFrame(() => requestAnimationFrame(() => (leaf.style.transform = `rotateY(${fwd ? -180 : 180}deg)`)));
+    setTimeout(() => stay.remove(), 360);
+    setTimeout(() => {
+      leaf.remove();
+      spreadEl.classList.remove('flipping');
+    }, 820);
   }
 
   function goSpread(i: number): void {
@@ -1072,7 +1109,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     tool = '';
     spreadIdx = i;
     const pages = spreads[i]!;
-    selected = pages.find((p) => photoCapable(p)) || pages[0]!;
+    selected = pages.includes(1) ? 1 : pages.find((p) => photoCapable(p)) || pages[0]!;
     history.breakMerge();
     buildSpread();
     buildPanel();
@@ -1847,28 +1884,42 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function buildStrip(): void {
     strip.textContent = '';
     thumbs.clear();
+    endThumbs.clear();
     spreads.forEach((sp, i) => {
-      const label = sp.length === 1 ? (sp[0] === 1 ? 'Cover' : 'Back') : `${sp[0]}–${sp[1]}`;
+      const cover = isCoverSheet(i);
+      const label = cover ? 'Cover' : `${sp[0]}–${sp[1]}`;
       const pages = h('span', { class: 'thumb-pages' });
       sp.forEach((p) => {
         const c = h('canvas', { 'aria-hidden': 'true' });
-        thumbs.set(p, c);
+        if (i === spreads.length - 1) endThumbs.set(p, c);
+        else thumbs.set(p, c);
         pages.appendChild(c);
       });
       const b = h(
         'button',
-        { class: 'thumb', type: 'button', 'aria-label': sp.length === 1 ? (sp[0] === 1 ? 'Front cover' : 'Back cover') : `Pages ${label}` },
+        { class: 'thumb', type: 'button', 'aria-label': cover ? (i === 0 ? 'Cover sheet, back and front cover' : 'Cover sheet again, end of the book') : `Pages ${label}` },
         pages,
         h('span', { class: 'thumb-label', text: label }),
       );
       b.addEventListener('click', () => goSpread(i));
       strip.appendChild(b);
     });
-    paintThumbs([...thumbs.keys()]);
+    paintThumbs([...new Set([...thumbs.keys(), ...endThumbs.keys()])]);
     syncStrip();
   }
 
+  function syncDots(): void {
+    if (dots.children.length !== spreads.length) {
+      dots.textContent = '';
+      spreads.forEach((_, i) => dots.appendChild(h('button', { class: 'stage-dot', type: 'button', 'aria-label': `Spread ${i + 1} of ${spreads.length}`, onClick: () => turnTo(i) })));
+    }
+    [...dots.children].forEach((d, i) => d.classList.toggle('on', i === spreadIdx));
+    prevBtn.disabled = spreadIdx === 0;
+    nextBtn.disabled = spreadIdx === spreads.length - 1;
+  }
+
   function syncStrip(): void {
+    syncDots();
     [...strip.children].forEach((b, i) => {
       if (i === spreadIdx) b.setAttribute('aria-current', 'true');
       else b.removeAttribute('aria-current');
@@ -1881,11 +1932,12 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const thumbH = 54;
     const tw = Math.round(thumbH * (W / H));
     pages.forEach((p) => {
-      const c = thumbs.get(p);
-      if (!c) return;
-      c.style.width = `${tw}px`;
-      c.style.height = `${thumbH}px`;
-      renderPageToCanvas(zine, p, tw * dprNow(), { target: 'thumb', getImage: peekPreview }, c);
+      for (const c of [thumbs.get(p), endThumbs.get(p)]) {
+        if (!c) continue;
+        c.style.width = `${tw}px`;
+        c.style.height = `${thumbH}px`;
+        renderPageToCanvas(zine, p, tw * dprNow(), { target: 'thumb', getImage: peekPreview }, c);
+      }
     });
   }
 

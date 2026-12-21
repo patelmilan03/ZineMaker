@@ -9,7 +9,7 @@ const settled = (page: Page) => expect(page.locator('.screen-host')).toHaveCount
 test('a first visit runs all 17 steps without using an export or the zine slot', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('/');
+  await page.goto('/library');
   await expect(page.getByTestId('tour-card')).toBeVisible({ timeout: 60_000 });
   await count(page, 1);
   await expect(page.locator('.zine3d')).toHaveCount(2);
@@ -81,7 +81,7 @@ test('a first visit runs all 17 steps without using an export or the zine slot',
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(page.locator('.quota-box')).toHaveText('5 exports left this month');
-  await page.goto('/');
+  await page.goto('/library');
   await expect(page.locator('#home-title')).toBeVisible();
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(page).toHaveURL(/\/new$/);
@@ -89,7 +89,7 @@ test('a first visit runs all 17 steps without using an export or the zine slot',
 });
 
 test('skip, replay from the menu, and one zine of your own', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/library');
   await page.getByRole('button', { name: 'Skip' }).click({ timeout: 60_000 });
   await settled(page);
   await expect(page.locator('.zine3d')).toHaveCount(3);

@@ -712,7 +712,8 @@ export async function boot(el: HTMLElement): Promise<void> {
     const r = parseRoute(location.pathname, location.search);
     void app.go(r.name, paramsFor(r), { fromPop: true });
   });
-  const r = parseRoute(location.pathname, location.search);
+  let r = parseRoute(location.pathname, location.search);
+  if (returned && r.name === 'landing') r = { name: 'home' }; // back from Google: land in the library, not on the landing page
   await app.go(r.name, paramsFor(r), { replace: true });
   // First visit: the tour starts by itself (e2e tests switch it off).
   tourPending = firstRun && !localStorage.getItem('zm-no-tour');

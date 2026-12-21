@@ -33,7 +33,7 @@ test('sign in with Google, then sign out', async ({ page }) => {
   const seen = await standIn(page);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/');
+  await page.goto('/library');
   await page.getByRole('button', { name: 'Menu' }).click();
   expect(seen).toEqual([]); // free use never contacts Supabase
   await page.getByTestId('account-row').click();

@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 test.beforeEach(({ context }) => context.addInitScript(() => localStorage.setItem('zm-no-tour', '1')));
 
 async function openEditor(page: Page): Promise<void> {
-  await page.goto('/');
+  await page.goto('/library');
   await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 30_000 });
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved');
@@ -28,14 +28,14 @@ const current = (page: Page) => page.locator('.thumb[aria-current=true]');
 
 test('swiping the stage turns to the next and previous spread', async ({ page }) => {
   await openEditor(page);
-  await expect(current(page)).toHaveAttribute('aria-label', /Front cover/);
+  await expect(current(page)).toHaveAttribute('aria-label', /Cover sheet/);
   await swipe(page, -200);
   await expect(current(page)).toHaveAttribute('aria-label', /Pages 2/);
-  await expect(page.locator('.spread.turning')).toHaveCount(0, { timeout: 2000 }); // the fold finishes and is removed
+  await expect(page.locator('.spread.flipping')).toHaveCount(0, { timeout: 2000 }); // the fold finishes and is removed
   await swipe(page, 200);
-  await expect(current(page)).toHaveAttribute('aria-label', /Front cover/);
+  await expect(current(page)).toHaveAttribute('aria-label', /Cover sheet/);
   await swipe(page, 200); // nothing before the cover
-  await expect(current(page)).toHaveAttribute('aria-label', /Front cover/);
+  await expect(current(page)).toHaveAttribute('aria-label', /Cover sheet/);
 });
 
 test('a phone held sideways puts the stage left of the panel', async ({ page }) => {
