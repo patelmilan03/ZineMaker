@@ -6,14 +6,18 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'zm_icons.dart';
 
-/// White round button (the demo's `.fab`), 48 px.
+/// Which theme colour a round button takes: none, the primary or the secondary.
+enum RoundFabTone { plain, primary, secondary }
+
+/// Round button (the demo's `.fab`), 48 px.
 class RoundFab extends StatelessWidget {
-  const RoundFab({super.key, required this.icon, required this.label, this.onPressed, this.size = 48});
+  const RoundFab({super.key, required this.icon, required this.label, this.onPressed, this.size = 48, this.tone = RoundFabTone.plain});
 
   final String icon;
   final String label;
   final VoidCallback? onPressed;
   final double size;
+  final RoundFabTone tone;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -30,7 +34,11 @@ class RoundFab extends StatelessWidget {
               height: size,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Zm.fab,
+                color: switch (tone) {
+                  RoundFabTone.primary => Zm.action,
+                  RoundFabTone.secondary => Zm.action2,
+                  RoundFabTone.plain => Zm.fab,
+                },
                 border: Border.all(color: Zm.border, width: Zm.borderWidth),
                 boxShadow: Zm.shadowSm,
               ),
@@ -38,7 +46,17 @@ class RoundFab extends StatelessWidget {
                 type: MaterialType.transparency,
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
-                child: InkWell(onTap: onPressed, child: Center(child: ZmIcon(icon, color: Zm.ink))),
+                child: InkWell(
+                  onTap: onPressed,
+                  child: Center(
+                    child: ZmIcon(icon,
+                        color: switch (tone) {
+                          RoundFabTone.primary => Zm.onAction,
+                          RoundFabTone.secondary => Zm.onAction2,
+                          RoundFabTone.plain => Zm.ink,
+                        }),
+                  ),
+                ),
               ),
             ),
           ),
@@ -510,16 +528,24 @@ Future<T?> showZmSheet<T>(BuildContext context, {required String title, required
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Zm.surface,
-      showDragHandle: true,
+      backgroundColor: Colors.transparent,
       constraints: const BoxConstraints(maxWidth: 640),
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        side: BorderSide(color: Zm.border, width: Zm.borderWidth),
-      ),
-      builder: (ctx) => ConstrainedBox(
+      builder: (ctx) => Container(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.9),
+        decoration: BoxDecoration(
+          color: Zm.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: Zm.border, width: Zm.borderWidth),
+        ),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Center(
+            child: Container(
+              width: 44,
+              height: 5,
+              margin: const EdgeInsets.only(top: 10, bottom: 6),
+              decoration: BoxDecoration(color: Zm.border, borderRadius: BorderRadius.circular(3)),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 12, 4),
             child: Row(children: [

@@ -372,10 +372,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool get _short => MediaQuery.sizeOf(context).height < 640;
 
   Widget _actions(Zine? current) {
-    Widget action(String icon, String label, VoidCallback? onTap) => Padding(
+    Widget action(String icon, String label, VoidCallback? onTap, {RoundFabTone tone = RoundFabTone.plain}) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            RoundFab(icon: icon, label: label, onPressed: onTap),
+            RoundFab(icon: icon, label: label, onPressed: onTap, tone: tone),
             if (!_short) const SizedBox(height: 6),
             if (!_short) ExcludeSemantics(
               child: Text(label, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 12, color: Zm.onBg2)),
@@ -387,9 +387,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       padding: const EdgeInsets.only(top: 8),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         action('more', 'More', z == null ? null : () => openMore(context, ref, z, onFocus: focus)),
-        KeyedSubtree(key: const Key('edit-centre'), child: action('edit', 'Edit', z == null ? null : () => openEditor(context, z.id))),
+        KeyedSubtree(key: const Key('edit-centre'), child: action('edit', 'Edit', z == null ? null : () => openEditor(context, z.id), tone: RoundFabTone.secondary)),
         action('trash', 'Delete', z == null ? null : () => deleteZineFlow(context, ref, z)),
-        TourTarget(id: 'new', child: action('plus', 'New', () => openNewZine(context, ref))),
+        TourTarget(id: 'new', child: action('plus', 'New', () => openNewZine(context, ref), tone: RoundFabTone.primary)),
       ]),
     );
   }

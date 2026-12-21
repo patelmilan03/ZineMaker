@@ -8,6 +8,7 @@ import '../../../domain/core/model.dart';
 import '../../../platform/images/preview_cache.dart';
 import '../../../platform/render/render.dart';
 import '../../core/page_canvas.dart';
+import '../../core/theme.dart';
 
 /// Booklet spines take the cover photo's colour, deepened; minis are paper.
 Color spineColor(Zine zine, PreviewCache previews) {
@@ -31,18 +32,17 @@ class ZineObject extends StatelessWidget {
     final edge = mini ? 6.0 : 8.0;
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth;
-      final h = box.maxHeight;
       return Stack(clipBehavior: Clip.none, children: [
-        // soft shadow on the desk
+        // hard offset shadow, like the cards in the design file
         Positioned(
-          left: w * 0.06 + 14,
-          right: -w * 0.08 - 14,
-          top: h * 0.1 + 18,
-          bottom: -h * 0.06 - 18,
+          left: 6,
+          right: -6 - edge,
+          top: 6,
+          bottom: -6 - edge,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: const [BoxShadow(color: Color(0x80242040), blurRadius: 36)],
+              color: Zm.shadow,
+              borderRadius: const BorderRadius.horizontal(left: Radius.circular(3), right: Radius.circular(12)),
             ),
           ),
         ),
