@@ -17,6 +17,15 @@ export interface Box {
 
 export type PageRole = 'cover' | 'photo' | 'text' | 'back';
 
+/** Two photos on one page, side by side or one above the other. The second photo is a page item in the other half. */
+export type PhotoLayout = 'sideBySide' | 'stacked';
+/** One photo running across two facing pages: which half of it this page shows. */
+export type SpanSide = 'left' | 'right';
+export interface BoxOptions {
+  layout?: PhotoLayout;
+  span?: SpanSide;
+}
+
 export interface PageBoxes {
   photo?: Box;
   title?: Box;
@@ -58,11 +67,25 @@ export function pageMargin(pageWmm: number): number {
  * Boxes for every element a page role can hold, in mm from the page's
  * top-left corner.
  */
-export function pageBoxes(role: PageRole, pageWmm: number, pageHmm: number, fullBleed = false): PageBoxes {
+export function pageBoxes(role: PageRole, pageWmm: number, pageHmm: number, fullBleed = false, opts: BoxOptions = {}): PageBoxes {
   const W = pageWmm;
   const H = pageHmm;
   const m = pageMargin(W);
   const inset = m * 1.35;
+  if (role === 'photo' && opts.span) {
+    // One photo across both pages: the box is two pages wide; this page shows its half.
+    const edge = fullBleed ? 0 : m;
+    const w = 2 * W - 2 * edge;
+    const h = H - 2 * edge;
+    return { photo: { x: opts.span === 'left' ? edge : edge - W, y: edge, w, h } };
+  }
+  if (role === 'photo' && opts.layout) {
+    const gap = m / 2;
+    const iw = W - 2 * m;
+    const ih = H - 2 * m;
+    if (opts.layout === 'sideBySide') return { photo: { x: m, y: m, w: (iw - gap) / 2, h: ih } };
+    return { photo: { x: m, y: m, w: iw, h: (ih - gap) / 2 } };
+  }
   if (fullBleed && (role === 'cover' || role === 'photo')) {
     // Photo runs edge to edge. On the cover the title sits over its lower part.
     const photo = { x: 0, y: 0, w: W, h: H };

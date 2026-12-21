@@ -18,6 +18,12 @@ import {
   partnerPage,
   withFullBleed,
   imageIdsOf,
+  boxOptsOf,
+  setPhotoLayout,
+  setSpanSpread,
+  syncSpanPhotos,
+  isSpanSpread,
+  spreadLeft,
   pageFullBleed,
   setPageBleed,
   titleStyleOf,
@@ -200,6 +206,14 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ saving
   /** A committed edit: one undo step (merged with the last if `key` matches), then autosave. */
   function commit(key?: string): void {
+    // A photo that runs across two pages is kept the same on both.
+    const synced = syncSpanPhotos(zine, selected);
+    if (synced !== zine) {
+      zine = synced;
+      const left = spreadLeft(zine, selected);
+      redraw(left);
+      redraw(left + 1);
+    }
     history.record(zine, key);
     syncUndo();
     scheduleSave();
@@ -433,7 +447,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ gestures
   function slotFor(p: number): Box {
     const { widthMm: W, heightMm: H } = size();
-    return pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p)).photo!;
+    return pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p), boxOptsOf(zine, p)).photo!;
   }
 
   function clampPhoto(p: number, photo: Photo): void {
@@ -665,7 +679,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   /** What sits at a point of the page (given as fractions of its size). */
   function regionAt(p: number, fx: number, fy: number): 'page' | 'photo' | 'text' {
     const { widthMm: W, heightMm: H } = size();
-    const boxes = pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p));
+    const boxes = pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p), boxOptsOf(zine, p));
     const inside = (b?: Box) => Boolean(b && fx * W >= b.x && fx * W <= b.x + b.w && fy * H >= b.y && fy * H <= b.y + b.h);
     const field = wordsField(p);
     const words = field && { title: boxes.title, caption: boxes.caption, body: boxes.full, backText: boxes.back }[field];
@@ -1244,6 +1258,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const [headTitle, headSub] = p === zine.pageCount && role === 'photo' ? ['Back cover', `Page ${p} · photo page`] : titles[role];
     panel.appendChild(h('div', { class: 'panel-head' }, h('h2', { text: headTitle }), h('span', { class: 'panel-sub', text: headSub })));
     if (role !== 'cover') panel.appendChild(kindControls(role));
+    if (p > 1 && p < zine.pageCount) panel.appendChild(photoLayoutControls(role));
     if (role === 'cover') panel.appendChild(wordsGroup(page, false));
     if (photoCapable(p)) panel.append(photoRow(page), bleedControls(role === 'cover'));
     else if (role === 'text') panel.appendChild(textControls(page));
@@ -1269,6 +1284,45 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   }
 
   /** Any inner page can be a photo page or a text page, whatever the layout. */
+  /** Two photos on a page, or one photo across the two facing pages (free today, planned Pro). */
+  function photoLayoutControls(role: PageRole): HTMLDivElement {
+    const spanning = isSpanSpread(zine, selected);
+    const page = pageAt(selected);
+    const after = (key?: string) => {
+      buildSpread();
+      buildPanel();
+      const left = spreadLeft(zine, selected);
+      markThumb(left);
+      markThumb(left + 1);
+      commit(key);
+    };
+    const kids: HTMLElement[] = [];
+    if (role === 'photo' && !spanning) {
+      kids.push(
+        segmented({
+          label: 'Photos on this page',
+          options: [
+            { value: 'one', label: 'One' },
+            { value: 'sideBySide', label: 'Side by side' },
+            { value: 'stacked', label: 'Stacked' },
+          ],
+          value: page.photoLayout ?? 'one',
+          onChange: (val) => {
+            zine = setPhotoLayout(zine, selected, val === 'one' ? null : (val as 'sideBySide' | 'stacked'));
+            after();
+          },
+        }),
+      );
+    }
+    const span = h('button', { class: 'btn secondary sm', type: 'button', 'aria-pressed': String(spanning), 'data-testid': 'span-spread' }, icon('image', 18), h('span', { text: spanning ? 'Photo spans both pages: turn off' : 'One photo across both pages' }));
+    span.addEventListener('click', () => {
+      zine = setSpanSpread(zine, selected, !spanning);
+      after();
+    });
+    kids.push(span);
+    return h('div', { class: 'group', 'data-testid': 'photo-layout' }, ...kids);
+  }
+
   function kindControls(role: PageRole): HTMLDivElement {
     const last = selected === zine.pageCount;
     const seg = segmented({

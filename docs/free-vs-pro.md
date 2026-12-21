@@ -30,6 +30,18 @@ Today the free tier makes a complete 8-page zine on A4 or US Letter. Pro adds le
 
 The demo's test switch is gone (D18): Pro is unlocked by a friend Pro key until payments arrive.
 
+## Free today, planned Pro (record, 2026-12-21)
+
+Everything in AmaaZine is free today (`isAllowed()` returns true for every key). These features are listed as `'pro'` in the tier map (`web/src/core/config.ts`, `app/lib/domain/core/config.dart`) so they can move behind Pro one day without a redesign. Nothing is locked and none is shown as Pro.
+
+| Feature | Tier key | Status |
+|---|---|---|
+| Single folio (4-page sheet folded in half) | `format.folio` | Built on web |
+| Accordion (8 panels, zigzag strip) | `format.accordion` | Planned |
+| Poster zine (poster on one side, 8 pages on the other) | `format.poster` | Planned |
+| Two photos on a page, side by side or stacked | `layout.twoPhotos` | Built on web |
+| One photo across two facing pages | `layout.photoSpread` | Built on web |
+
 ## Brainstorm: what else could be free or Pro
 
 Other tools already give a basic 8-page zine away, so Pro has to sell new things (formats, looks, layouts, print-shop output), not the basics. [Dirty Little Zine](https://hackernews-dynamic.seasondane.workers.dev/news/48611896) is free with no ads or sign-up, on A4 or US Letter, with contain or cover fit, a caption per panel and 300 DPI JPG or PDF export. [EZZINE](https://mwm.ai/apps/ezzine/6758923332) also pitches no accounts. [ZINECORE](https://apps.apple.com/tr/app/zinecore/id6763522374) charges for templates and sticker packs: Pro at $4.99 a month, or $2.99 per pack.
