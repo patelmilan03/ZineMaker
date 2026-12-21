@@ -314,6 +314,16 @@ enum DpiStatus {
   String toJson() => key;
 }
 
+/// How far a photo can move each way, as a fraction of its visible box
+/// (0 when it has no room to move). Used by the advanced position sliders.
+({double x, double y}) panLimitFractions(Box slot, PhotoTransform photo, double imgW, double imgH) {
+  PhotoInput withPan(double px, double py) =>
+      PhotoInput(mode: photo.mode, zoom: photo.zoom, quarter: photo.quarter, fine: photo.fine, panX: px, panY: py);
+  final x = resolvePhoto(slot, withPan(1e6, 0), imgW, imgH).panX;
+  final y = resolvePhoto(slot, withPan(0, 1e6), imgW, imgH).panY;
+  return (x: x.abs(), y: y.abs());
+}
+
 /// Pixels a photo needs to fill a box of this size (mm) at a given print resolution.
 ({int w, int h}) pixelsFor(double wMm, double hMm, double dpi) => (w: (wMm / 25.4 * dpi).ceil(), h: (hMm / 25.4 * dpi).ceil());
 

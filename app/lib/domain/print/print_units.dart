@@ -83,5 +83,11 @@ String pdfFilename(String name, Paper paper, {required bool test}) {
   return '$base${test ? '-fold-test' : ''}-${paper.key}.pdf';
 }
 
+/// Sheet pictures: one side saves as `<name>-<paper>.jpg` / `.png`; several
+/// sides go in `<name>-<paper>-jpeg.zip` / `-png.zip`.
+String imagesFilename(String name, Paper paper, String format, {required bool zipped}) =>
+    pdfFilename(name, paper, test: false)
+        .replaceFirst(RegExp(r'\.pdf$'), zipped ? '-$format.zip' : (format == 'jpeg' ? '.jpg' : '.png'));
+
 /// Convenience for a whole zine.
 String zinePdfFilename(Zine zine, {required bool test}) => pdfFilename(zine.name, zine.paper, test: test);

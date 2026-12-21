@@ -275,6 +275,20 @@ class PrintInstructions {
   Map<String, Object?> toJson() => {'duplex': duplex.key, 'steps': steps};
 }
 
+/// Optional "what you'll need" list for putting a printed zine together.
+List<String> suppliesFor(ZineFormat format) {
+  const common = ['A printer and paper', 'A ruler, to crease the folds'];
+  return switch (format) {
+    ZineFormat.mini => [...common, 'Scissors, for the one cut', 'A glue stick, if a corner needs sticking down'],
+    ZineFormat.booklet => [
+        ...common,
+        'A stapler (a long-reach one is easiest)',
+        'Scissors or a paper trimmer, to tidy the edges',
+        'A glue stick, if a page needs sticking down',
+      ],
+  };
+}
+
 /// Plain-language print settings for a format.
 PrintInstructions printInstructions(ZineFormat format) => switch (format) {
       ZineFormat.mini => const PrintInstructions(

@@ -28,11 +28,16 @@ const steps: Step[] = [
       await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 60_000 });
       await settle(page, 1500);
     },
+    // Deliberate changes (#86, #88): Edit replaces Export in the button row, the
+    // cover has no edit button, and the privacy line says "your device".
+    mask: (page) => [page.locator('.home-actions'), page.locator('.z-edit'), page.locator('.privacy')],
   },
   {
     name: 'new',
     run: async (page) => {
       await page.getByRole('button', { name: 'New', exact: true }).click();
+      // Ours adds the template choice (#125); the demo has none.
+      await page.addStyleTag({ content: '.template-block { display: none !important; }' });
       await settle(page);
     },
   },
@@ -45,7 +50,7 @@ const steps: Step[] = [
       await page.keyboard.press('ArrowLeft');
       await expect(page.locator('#home-title')).toHaveText('Night Walks');
       await settle(page, 700);
-      await page.locator('.zine3d.is-center .z-edit').click();
+      await page.locator('.zine3d.is-center .z-edit, .home-actions button[aria-label="Edit"]').first().click();
       await expect(page.locator('.save-status')).toHaveText('Saved');
       // Ours adds a bold/italic/underline, alignment and font bar under each
       // text field (rich text); the demo has none, so it is hidden here and
@@ -54,7 +59,8 @@ const steps: Step[] = [
       await settle(page, 1200);
     },
     // Ours adds undo/redo buttons to the header (D16b), which also narrows the title on phones.
-    mask: (page) => [page.locator('.screen.editor > .bar')],
+    // The cover's Replace photo now sits above the title (#89) and has advanced controls (#90).
+    mask: (page) => [page.locator('.screen.editor > .bar'), page.locator('.screen.editor .panel')],
   },
   {
     name: 'preview',
@@ -67,17 +73,17 @@ const steps: Step[] = [
     name: 'export',
     run: async (page) => {
       await page.getByRole('button', { name: 'Export PDF' }).click();
+      // Ours adds the optional supplies list (#87); the demo has none.
+      await page.addStyleTag({ content: '.supplies { display: none !important; }' });
       await settle(page, 1200);
     },
   },
   {
     name: 'fold-tutorial',
     run: async (page) => {
-      // Ours shows free users an "exports left" box (2026-12-02) that the demo
-      // doesn't have; it makes the page taller, so scrolling to the link lands
-      // 40 px apart. Take it out of the flow so the screen behind the sheet lines up.
-      // Ours also warns there that zines live only in this browser (issue #98).
-      await page.locator('.quota-box, .storage-note').evaluateAll((els) => els.forEach((e) => ((e as HTMLElement).hidden = true)));
+      // Same for the file type choice (PDF / JPEG / PNG) the demo doesn't have.
+      await page.addStyleTag({ content: '[aria-label="File type"], [data-testid="format-note"] { display: none !important; }' });
+      await page.addStyleTag({ content: '.storage-note { display: none !important; }' });
       await page.getByRole('button', { name: 'How to fold' }).click();
       await expect(page.locator('.f3-chip')).toBeVisible({ timeout: 20_000 });
       await settle(page, 2500);

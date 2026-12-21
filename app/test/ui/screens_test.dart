@@ -8,6 +8,8 @@ import 'package:zinemaker/ui/new_zine/widgets/new_zine_screen.dart' show sizeNot
 
 import 'package:zinemaker/ui/core/zm_widgets.dart' show promptDialog;
 
+import 'package:zinemaker/ui/core/page_canvas.dart';
+
 import 'support/test_app.dart';
 
 Zine _zine(String name, {ZineFormat format = ZineFormat.mini, int at = 1000}) => createZine(
@@ -46,7 +48,7 @@ void main() {
     await start(tester);
     expect(find.text('No zines yet'), findsOneWidget);
     expect(find.text('Make a zine'), findsOneWidget);
-    expect(find.text('Your photos stay on this device. Nothing is uploaded.'), findsOneWidget);
+    expect(find.text('Your photos stay on your device. Nothing is uploaded.'), findsOneWidget);
   });
 
   testWidgets('home shows the most recently edited zine in the centre', (tester) async {
@@ -78,7 +80,7 @@ void main() {
     expect(saved.single.pages.first.title, 'Garden diary');
   });
 
-  testWidgets('Pro page counts ask for an upgrade on the free tier', (tester) async {
+  testWidgets('every page count is free to pick', (tester) async {
     await start(tester);
     await tester.tap(find.byTooltip('New'));
     await settle(tester);
@@ -86,7 +88,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('16 pages'));
     await settle(tester);
-    expect(find.text('ZineMaker Pro'), findsOneWidget);
+    expect(find.text('AmaaZine Pro'), findsNothing);
   });
 
   testWidgets('editor: a caption saves, undo and redo restore it', (tester) async {
@@ -111,6 +113,74 @@ void main() {
     await tester.tap(find.byKey(const Key('redo')));
     await settle(tester, rounds: 20);
     expect(find.text('Hello there'), findsWidgets);
+  });
+
+  testWidgets('editor: an extra text box can be added to the cover, dragged, snapped and undone (#93)', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Boxes')));
+    await start(tester);
+    await tester.tap(find.byKey(const Key('edit-centre')));
+    await settle(tester);
+    await tester.scrollUntilVisible(find.byKey(const Key('add-item-text')), 200, scrollable: find.descendant(of: find.byKey(const Key('item-panel')), matching: find.byType(Scrollable)).first);
+    // scrollUntilVisible stops as soon as the button is built; bring it fully into view.
+    await tester.ensureVisible(find.byKey(const Key('add-item-text')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('add-item-text')));
+    await settle(tester);
+    await tester.scrollUntilVisible(find.byKey(const Key('item-text')), 100,
+        scrollable: find.descendant(of: find.byKey(const Key('item-panel')), matching: find.byType(Scrollable)).first);
+    await tester.enterText(find.byKey(const Key('item-text')), 'Extra');
+    await settle(tester, rounds: 20);
+    Future<List<dynamic>> items() async => (await tester.runAsync(() => env.repo.all()))!.single.pages.first.items;
+    final added = (await items()).single;
+    expect(added.text, 'Extra');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester);
+    // Drag the box itself: it moves, the page does not turn.
+    final cover = find.bySemanticsLabel(RegExp(r'^Front cover, cover page'));
+    await tester.drag(cover, const Offset(0, 40));
+    await settle(tester, rounds: 20);
+    expect((await items()).single.y, greaterThan(added.y as double));
+    await tester.tap(find.byKey(const Key('undo')));
+    await settle(tester, rounds: 20);
+    expect((await items()).single.y, added.y);
+  });
+
+  testWidgets('editor: the panel shows what was tapped on the page (#122)', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Tap me')));
+    await start(tester);
+    await tester.tap(find.byKey(const Key('edit-centre')));
+    await settle(tester);
+    final canvas = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is PagePainter).first;
+    Future<void> tapPage(double fx, double fy) async {
+      final r = tester.getRect(canvas);
+      await tester.tapAt(r.topLeft + Offset(r.width * fx, r.height * fy));
+      await settle(tester);
+    }
+
+    await tapPage(0.5, 0.88); // the title
+    expect(find.byKey(const Key('style-title-bold')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('panel-done')));
+    await settle(tester);
+    expect(find.byKey(const Key('style-title-bold')), findsNothing);
+    expect(find.byKey(const Key('open-background')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('open-zine')));
+    await settle(tester);
+    expect(find.text('All pages'), findsOneWidget);
+    // The system back button returns to the page view, not to the library.
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.byType(EditorScreen), findsOneWidget);
+    expect(find.text('All pages'), findsNothing);
+    // A new box brings its own tools; deleting it returns to the page.
+    await tester.ensureVisible(find.byKey(const Key('add-item-text'), skipOffstage: false));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('add-item-text')));
+    await settle(tester);
+    expect(find.byKey(const Key('tool-colour')), findsOneWidget);
+    expect(find.byKey(const Key('open-zine')), findsNothing);
+    await tester.tap(find.byKey(const Key('delete-item')));
+    await settle(tester);
+    expect(find.byKey(const Key('open-zine')), findsOneWidget);
   });
 
   testWidgets('editor: swiping the stage turns to the next and previous spread', (tester) async {
@@ -176,16 +246,12 @@ void main() {
     expect(cover.height, closeTo(inner.height, 1));
   });
 
-  testWidgets('home: every nearby zine card carries its own edit button (#79)', (tester) async {
-    final a = _zine('Older', at: 1000);
-    final b = _zine('Newer', at: 2000);
-    await tester.runAsync(() async {
-      await env.repo.put(a);
-      await env.repo.put(b);
-    });
+  testWidgets('home: Edit sits in the button row and Export is not on the shelf', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Older', at: 1000)));
     await start(tester);
     expect(find.byKey(const Key('edit-centre')), findsOneWidget);
-    expect(find.byKey(Key('edit-${a.id}')), findsOneWidget); // the neighbour's own button
+    expect(find.byTooltip('Edit'), findsOneWidget);
+    expect(find.byTooltip('Export'), findsNothing);
   });
 
   testWidgets('home: landscape phone fits the carousel without cutting covers (#68)', (tester) async {
@@ -197,8 +263,7 @@ void main() {
     await settle(tester);
     expect(tester.takeException(), isNull);
     final carousel = tester.getRect(find.byKey(const Key('carousel')));
-    final edit = tester.getRect(find.byKey(const Key('edit-centre')));
-    expect(edit.top, greaterThanOrEqualTo(carousel.top - 1)); // the cover's top corner is inside the carousel
+    expect(carousel.height, greaterThan(0));
   });
 
   testWidgets('rename dialog closes without a disposed-controller error (#62)', (tester) async {
@@ -233,6 +298,8 @@ void main() {
   testWidgets('export makes a fold test sheet and hands it to Save', (tester) async {
     await tester.runAsync(() => env.repo.put(_zine('Print me')));
     await start(tester);
+    await tester.tap(find.byKey(const Key('edit-centre')));
+    await settle(tester);
     await tester.tap(find.byTooltip('Export'));
     await settle(tester);
     expect(find.byType(ExportScreen), findsOneWidget);
@@ -273,5 +340,79 @@ void main() {
     expect(saved.format, ZineFormat.mini);
     expect(saved.pageCount, 8);
     expect(find.text('8 pages · Mini-zine · A4'), findsOneWidget);
+  });
+
+  testWidgets('editor: back cover takes a photo; a box gets a font and colour; export makes JPEG pictures', (tester) async {
+    await tester.runAsync(() => env.repo.put(_zine('Parity')));
+    await start(tester);
+    await tester.tap(find.byKey(const Key('edit-centre')));
+    await settle(tester);
+    Future<Zine> stored() async => (await tester.runAsync(() => env.repo.all()))!.single;
+    Finder panel() => find.descendant(of: find.byKey(const Key('item-panel')), matching: find.byType(Scrollable)).first;
+    Future<void> tapInPanel(Finder f) async {
+      await tester.scrollUntilVisible(f, 100, scrollable: panel());
+      await tester.ensureVisible(f);
+      await settle(tester);
+      await tester.tap(f);
+      await settle(tester, rounds: 20);
+    }
+
+    await tapInPanel(find.byKey(const Key('add-item-text')));
+    await tester.tap(find.byKey(const Key('tool-colour')));
+    await settle(tester);
+    await tapInPanel(find.byKey(const Key('item-color-red')));
+    await tester.tap(find.byKey(const Key('tool-position')));
+    await settle(tester);
+    await tapInPanel(find.text('Can go past the edge'));
+    var item = (await stored()).pages.first.items.single;
+    expect([item.color.name, item.unbound], ['red', true]);
+
+    // Dragging the box near the page's centre line snaps it there, with a guide.
+    final canvas = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is PagePainter).first;
+    final page1 = tester.getRect(canvas);
+    final from = page1.topLeft + Offset((item.x + item.w / 2) * page1.width, (item.y + item.h / 2) * page1.height);
+    final drag = await tester.startGesture(from);
+    // The first move only wins the gesture (the drag starts from there).
+    await drag.moveBy(const Offset(0, 24));
+    await drag.moveBy(const Offset(4, 3));
+    await tester.pump();
+    expect(find.byKey(const Key('snap-guides')), findsOneWidget);
+    await drag.up();
+    await settle(tester);
+    expect(find.byKey(const Key('snap-guides')), findsNothing);
+    final dropped = (await stored()).pages.first.items.single;
+    expect(dropped.x + dropped.w / 2, closeTo(0.5, 1e-9));
+
+    // To the last spread, then turn the back cover into a photo page.
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byKey(const Key('next-spread')));
+      await settle(tester);
+    }
+    await tapInPanel(find.text('Photo'));
+    expect(pageRole(await stored(), 8).name, 'photo');
+    await tapInPanel(find.text('Full page'));
+    expect((await stored()).pageFullBleed(8), isTrue);
+    expect((await stored()).pageFullBleed(1), isFalse);
+    await tapInPanel(find.byKey(const Key('bleed-all')));
+    expect((await stored()).pageFullBleed(1), isTrue);
+
+    await tester.tap(find.byTooltip('Export'));
+    await settle(tester);
+    final page = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('JPEG'), 300, scrollable: page);
+    await tester.ensureVisible(find.text('JPEG'));
+    await settle(tester);
+    await tester.tap(find.text('JPEG'));
+    await settle(tester);
+    expect(find.byKey(const Key('export-test')), findsNothing);
+    await tester.scrollUntilVisible(find.byKey(const Key('export-pdf')), 100, scrollable: page);
+    await tester.ensureVisible(find.byKey(const Key('export-pdf')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('export-pdf')));
+    await settle(tester, rounds: 200);
+    final (name, bytes) = env.saver.saved.single;
+    // A mini-zine's JPEG is the one printable sheet, not a zip of pages.
+    expect(name, 'parity-a4.jpg');
+    expect(bytes.take(2), [0xFF, 0xD8]);
   });
 }

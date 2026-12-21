@@ -11,7 +11,6 @@ import '../../../domain/core/model.dart';
 import '../../../domain/editing/text_rules.dart';
 import '../../../routing/routes.dart';
 import '../../core/app_providers.dart';
-import '../../core/app_sheets.dart';
 import '../../core/background_widgets.dart';
 import '../../core/theme.dart';
 import '../../core/zm_icons.dart';
@@ -49,6 +48,7 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
   var _pageCount = 8;
   var _paper = defaultPaper;
   var _background = PatternKey.none;
+  var _photosOnly = false; // the "Full-screen photos" template
   final _name = TextEditingController();
   bool _creating = false;
 
@@ -73,16 +73,16 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
     // and the free zine slot stays free.
     final tourZine = Tour.instance.active ? Tour.instance.fieldId : null;
     if (tourZine != null) return openEditor(context, tourZine, replace: true);
-    if (!createOrUpgrade(context, ref)) return;
     setState(() => _creating = true);
     try {
-      final zine = createZine(CreateZineOptions(
+      final plain = createZine(CreateZineOptions(
         format: _format,
         pageCount: _pageCount,
         paper: _paper,
         name: filterPrintable(_name.text).text,
         background: _background,
       ));
+      final zine = _photosOnly ? photoTemplate(plain) : plain;
       await ref.read(libraryProvider.notifier).add(zine);
       if (mounted) await openEditor(context, zine.id, replace: true);
     } catch (e) {
@@ -95,8 +95,6 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(libraryProvider).value;
-    bool allowed(String f) => state?.isAllowed(f) ?? false;
     return Scaffold(
       body: ZmBackground(
         child: SafeArea(
@@ -128,10 +126,9 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                       ZmChip(
                         label: '$n pages',
                         selected: n == _pageCount,
-                        lockShown: !allowed('pages.$n'),
-                        locked: !allowed('pages.$n'),
+                        lockShown: false,
+                        locked: false,
                         onPressed: () {
-                          if (!allowOrUpgrade(context, ref, 'pages.$n')) return;
                           setState(() => _pageCount = n);
                         },
                       ),
@@ -146,6 +143,20 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                     Expanded(child: _soonCard(k, label)),
                 ]),
                 const SizedBox(height: 22),
+                const Text('Template', style: zmH2),
+                const SizedBox(height: 12),
+                Wrap(spacing: 10, runSpacing: 10, children: [
+                  for (final (photos, label) in const [(false, 'Photos and text'), (true, 'Full-screen photos')])
+                    ZmChip(label: label, selected: photos == _photosOnly, onPressed: () => setState(() => _photosOnly = photos)),
+                ]),
+                const SizedBox(height: 8),
+                Text(
+                  _photosOnly
+                      ? 'Every page is one photo, edge to edge, front and back covers included. Home printers leave a thin white edge; a print shop can trim it.'
+                      : 'Photo pages and text pages with margins. You can change any page later.',
+                  style: zmNote,
+                ),
+                const SizedBox(height: 22),
                 const Text('Paper', style: zmH2),
                 const SizedBox(height: 12),
                 Wrap(spacing: 10, runSpacing: 10, children: [
@@ -154,10 +165,9 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                       label: p.label,
                       sub: p.detail,
                       selected: p.key == _paper,
-                      lockShown: !allowed('paper.${p.key.key}'),
-                      locked: !allowed('paper.${p.key.key}'),
+                      lockShown: false,
+                      locked: false,
                       onPressed: () {
-                        if (!allowOrUpgrade(context, ref, 'paper.${p.key.key}')) return;
                         setState(() => _paper = p.key);
                       },
                     ),
@@ -173,10 +183,9 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                       label: pt.label,
                       leading: PatternSwatch(pt.key, selected: pt.key == _background),
                       selected: pt.key == _background,
-                      lockShown: pt.feature != null && !allowed(pt.feature!),
-                      locked: pt.feature != null && !allowed(pt.feature!),
+                      lockShown: false,
+                      locked: false,
                       onPressed: () {
-                        if (pt.feature != null && !allowOrUpgrade(context, ref, pt.feature!)) return;
                         setState(() => _background = pt.key);
                       },
                     ),

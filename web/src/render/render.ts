@@ -30,9 +30,10 @@ import {
   type PageRole,
   type ResolvedPhoto,
 } from '../core/layout.ts';
+import { contentBox, itemBox, itemColorHex, type PageItem } from '../core/items.ts';
 import { fitRichText, layoutRichAt, lineRuns, type RichTextLayout } from '../core/textfit.ts';
 import { normalizeMarks, styledCharEm, fontOf, type Mark, type TextField } from '../core/richtext.ts';
-import { pageRole, zinePageSize, pageBackground, isFullBleed, titleStyleOf, type Page, type Photo, type Zine } from '../core/model.ts';
+import { pageRole, zinePageSize, pageBackground, pageFullBleed, titleStyleOf, type Page, type Photo, type Zine } from '../core/model.ts';
 import { FONT_STACK } from './fonts.ts';
 
 export type RenderTarget = 'screen' | 'thumb' | 'print';
@@ -95,7 +96,7 @@ export function pageTextLayout(zine: Zine, pageNumber: number, overrides: Partia
   const page: Page = { ...zine.pages[pageNumber - 1]!, ...overrides };
   const role = pageRole(zine, pageNumber);
   const { widthMm: W, heightMm: H } = zinePageSize(zine);
-  const boxes = pageBoxes(role, W, H, isFullBleed(zine));
+  const boxes = pageBoxes(role, W, H, pageFullBleed(zine, pageNumber));
   const lh = TYPE.lineHeight;
   if (role === 'cover') {
     if (!page.title) return null;
@@ -355,6 +356,37 @@ function drawHint(
   ctx.restore();
 }
 
+// ---------------------------------------------------------------- added items
+/** Text layout for an added text item, in the item's own (unrotated) frame. */
+function itemTextLayout(item: PageItem, box: Box, pageW: number): PageTextLayout | null {
+  const text = item.text ?? '';
+  if (!text) return null;
+  const range = fullTextRangePt(pageW, item.size);
+  const align = item.align ?? 'center';
+  const font = item.font ?? DEFAULT_FONT;
+  const t = fitRichText(text, box, range.min, range.max, TYPE.lineHeight, styledCharEm(font, false, []));
+  return { ...t, box, bold: false, align, valign: 'middle', text, font, marks: [], plain: font === DEFAULT_FONT && (align === 'left' || align === 'center') };
+}
+
+function drawItem(ctx: CanvasRenderingContext2D, item: PageItem, W: number, H: number, k: number, opts: DrawOptions): void {
+  const target = opts.target ?? 'screen';
+  const b = itemBox(item, W, H);
+  const box = contentBox(item, W, H);
+  ctx.save();
+  ctx.translate((b.x + b.w / 2) * k, (b.y + b.h / 2) * k);
+  ctx.rotate((item.rotation * Math.PI) / 180);
+  if (item.kind === 'photo') {
+    const src = item.photo ? opts.getImage?.(item.photo.imageId) : null;
+    if (item.photo && src) drawPhoto(ctx, box, item.photo, src, k);
+    else if (target !== 'print') drawEmptySlot(ctx, box, k, target);
+  } else {
+    const t = itemTextLayout(item, box, W);
+    if (t) drawTextLayout(ctx, t, k, itemColorHex(item.color));
+    else if (target === 'screen') drawHint(ctx, 'Your text…', box, k, 'center', 'middle');
+  }
+  ctx.restore();
+}
+
 // ---------------------------------------------------------------- test page
 function drawTestPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: number, W: number, H: number, k: number): void {
   const role = pageRole(zine, pageNumber);
@@ -396,7 +428,7 @@ export function drawPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: 
   const { widthMm: W, heightMm: H } = zinePageSize(zine);
   const page = zine.pages[pageNumber - 1]!;
   const role = pageRole(zine, pageNumber);
-  const boxes = pageBoxes(role, W, H, isFullBleed(zine));
+  const boxes = pageBoxes(role, W, H, pageFullBleed(zine, pageNumber));
   const info: DrawInfo = { role, photo: null, text: null, missingImage: false };
 
   ctx.save();
@@ -431,7 +463,7 @@ export function drawPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: 
 
   const t = pageTextLayout(zine, pageNumber);
   info.text = t;
-  const bleedTitle = role === 'cover' && isFullBleed(zine);
+  const bleedTitle = role === 'cover' && pageFullBleed(zine, pageNumber);
   const titleStyle = titleStyleOf(zine);
   if (bleedTitle && t) {
     if (titleStyle !== 'none') drawTextLayout(ctx, t, k, '#ffffff', titleStyle === 'outline');
@@ -440,8 +472,10 @@ export function drawPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: 
     if (role === 'cover') drawHint(ctx, 'Title', boxes.title!, k, 'left', 'middle');
     if (role === 'text' && page.textMode === 'caption') drawHint(ctx, 'Caption…', boxes.caption!, k, 'left', 'bottom');
     if (role === 'text' && page.textMode === 'full') drawHint(ctx, 'Your text…', boxes.full!, k, 'left', 'top');
-    if (role === 'text' && page.textMode === 'blank') drawHint(ctx, 'Blank page', { x: 0, y: 0, w: W, h: H }, k, 'center', 'middle');
+    if (role === 'text' && page.textMode === 'blank' && !page.items?.length) drawHint(ctx, 'Blank page', { x: 0, y: 0, w: W, h: H }, k, 'center', 'middle');
   }
+
+  for (const item of page.items ?? []) drawItem(ctx, item, W, H, k, opts);
 
   ctx.restore();
   return info;

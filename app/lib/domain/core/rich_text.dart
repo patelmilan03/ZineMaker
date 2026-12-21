@@ -249,5 +249,6 @@ typedef CharEm = double Function(int codePoint, int index);
 /// Measure for a block: its font, its base weight (titles are bold) and its marks.
 CharEm styledCharEm(FontId font, bool baseBold, List<Mark>? marks) {
   if (marks == null || marks.isEmpty) return (cp, _) => fontCharEm(font, baseBold, cp);
-  return (cp, i) => fontCharEm(font, baseBold || styleAt(marks, i).bold, cp);
+  // A bold mark flips the base weight, so it can lighten a title.
+  return (cp, i) => fontCharEm(font, baseBold != styleAt(marks, i).bold, cp);
 }

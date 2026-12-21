@@ -8,10 +8,12 @@ import { impose } from '../core/imposition.ts';
 import { renderPageToCanvas, type ImageSource } from '../render/render.ts';
 import { ensureFonts } from '../render/fonts.ts';
 import { loadPrintSource, imageInfo } from '../images/images.ts';
-import { resolvePhoto, pageBoxes, PT_PER_MM } from '../core/layout.ts';
-import { pageRole, zinePageSize, type Zine } from '../core/model.ts';
+import { resolvePhoto, pageBoxes, PT_PER_MM, type Box, type PhotoTransform } from '../core/layout.ts';
+import { contentBox } from '../core/items.ts';
+import { pageRole, pageFullBleed, zinePageSize, type Zine } from '../core/model.ts';
 import { PRINT, APP } from '../core/config.ts';
 import { checkLine } from './testsheet.ts';
+import { zipStore } from './zip.ts';
 
 export { pdfFilename } from './filename.ts';
 
@@ -45,17 +47,30 @@ function canvasToBytes(canvas: HTMLCanvasElement, type: string, quality?: number
   });
 }
 
-/** Decode the original photo for one page at the size it prints. */
-async function printSourceFor(zine: Zine, pageNumber: number, k: number): Promise<ImageSource | null> {
+/** Decode the original photos for one page at the size they print. */
+async function printSourcesFor(zine: Zine, pageNumber: number, k: number): Promise<Map<string, ImageSource>> {
   const page = zine.pages[pageNumber - 1]!;
-  if (!page.photo) return null;
   const { widthMm: W, heightMm: H } = zinePageSize(zine);
-  const slot = pageBoxes(pageRole(zine, pageNumber), W, H, zine.fullBleed === true).photo;
-  if (!slot) return null;
-  const info = await imageInfo(page.photo.imageId);
-  if (!info) return null;
-  const r = resolvePhoto(slot, page.photo, info.w, info.h);
-  return loadPrintSource(page.photo.imageId, info.w * r.scale * k, info.h * r.scale * k);
+  const wanted: Array<{ slot: Box; photo: PhotoTransform & { imageId: string } }> = [];
+  const main = pageBoxes(pageRole(zine, pageNumber), W, H, pageFullBleed(zine, pageNumber)).photo;
+  if (main && page.photo) wanted.push({ slot: main, photo: page.photo });
+  for (const it of page.items ?? []) if (it.kind === 'photo' && it.photo) wanted.push({ slot: contentBox(it, W, H), photo: it.photo });
+  // One decode per image, at the largest size any use of it prints.
+  const sizes = new Map<string, { w: number; h: number }>();
+  for (const { slot, photo } of wanted) {
+    const info = await imageInfo(photo.imageId);
+    if (!info) continue;
+    const r = resolvePhoto(slot, photo, info.w, info.h);
+    const prev = sizes.get(photo.imageId);
+    const w = info.w * r.scale * k;
+    if (!prev || w > prev.w) sizes.set(photo.imageId, { w, h: info.h * r.scale * k });
+  }
+  const out = new Map<string, ImageSource>();
+  for (const [id, s] of sizes) {
+    const src = await loadPrintSource(id, s.w, s.h);
+    if (src) out.set(id, src);
+  }
+  return out;
 }
 
 export async function buildPdf(zine: Zine, { test = false, onProgress, isCancelled }: BuildPdfOptions = {}): Promise<BuiltPdf> {
@@ -81,24 +96,25 @@ export async function buildPdf(zine: Zine, { test = false, onProgress, isCancell
     if (isCancelled?.()) throw new ExportCancelled();
     onProgress?.(done / total, `Rendering page ${p} of ${zine.pageCount}`);
     await tick();
-    const src = test ? null : await printSourceFor(zine, p, k);
-    const imageId = zine.pages[p - 1]!.photo?.imageId;
-    const getImage = (id: string) => (src && id === imageId ? src : null);
+    const sources = test ? new Map<string, ImageSource>() : await printSourcesFor(zine, p, k);
+    const getImage = (id: string) => sources.get(id) ?? null;
     const { canvas } = renderPageToCanvas(zine, p, plan.pageWidthMm * k, {
       target: 'print',
       getImage,
       test,
       rotate180: rotation.get(p) === 180,
     });
-    const photo = Boolean(src);
+    const photo = sources.size > 0;
     const bytes = await canvasToBytes(canvas, photo ? 'image/jpeg' : 'image/png', PRINT.jpegQuality);
     embedded.set(p, photo ? await doc.embedJpg(bytes) : await doc.embedPng(bytes));
     canvas.width = 0;
     canvas.height = 0;
-    try {
-      (src?.img as ImageBitmap | undefined)?.close?.();
-    } catch {
-      // ignore
+    for (const src of sources.values()) {
+      try {
+        (src.img as ImageBitmap | undefined)?.close?.();
+      } catch {
+        // ignore
+      }
     }
     done++;
   }
@@ -163,6 +179,89 @@ export async function buildPdf(zine: Zine, { test = false, onProgress, isCancell
     sheets: plan.sides.length / (plan.format === 'mini' ? 1 : 2),
     sides: plan.sides.length,
   };
+}
+
+export type ImageFormat = 'jpeg' | 'png';
+
+export interface BuiltImages {
+  blob: Blob;
+  /** Sheet sides drawn; more than one are bundled in a zip. */
+  sides: number;
+  zipped: boolean;
+}
+
+/** iOS Safari refuses canvases over this many pixels; only A3 gets near it. */
+const MAX_CANVAS_PIXELS = 16_700_000;
+
+/**
+ * The printed sheets as pictures: the same imposed layout as the PDF, cut line
+ * included, one picture per sheet side. A mini-zine is a single picture.
+ */
+export async function buildImages(
+  zine: Zine,
+  format: ImageFormat,
+  { onProgress, isCancelled }: Pick<BuildPdfOptions, 'onProgress' | 'isCancelled'> = {},
+): Promise<BuiltImages> {
+  onProgress?.(0, 'Preparing…');
+  await ensureFonts();
+  const plan = impose(zine.format, zine.pageCount, zine.paper);
+  const k = Math.min(PRINT.dpi / 25.4, Math.sqrt(MAX_CANVAS_PIXELS / (plan.sheetWidthMm * plan.sheetHeightMm)));
+  const ext = format === 'jpeg' ? 'jpg' : 'png';
+  const type = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+  const entries: Array<{ name: string; bytes: Uint8Array }> = [];
+  let done = 0;
+  for (const side of plan.sides) {
+    const sheet = document.createElement('canvas');
+    sheet.width = Math.floor(plan.sheetWidthMm * k);
+    sheet.height = Math.floor(plan.sheetHeightMm * k);
+    const ctx = sheet.getContext('2d');
+    if (!ctx) throw new Error('Couldn’t draw the sheet (it may be too large for this device).');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, sheet.width, sheet.height);
+    for (const cell of side.cells) {
+      if (isCancelled?.()) throw new ExportCancelled();
+      onProgress?.(done / zine.pageCount, `Rendering page ${cell.page}`);
+      await tick();
+      const sources = await printSourcesFor(zine, cell.page, k);
+      const { canvas } = renderPageToCanvas(zine, cell.page, cell.widthMm * k, {
+        target: 'print',
+        getImage: (id) => sources.get(id) ?? null,
+        rotate180: cell.rotation === 180,
+      });
+      ctx.drawImage(canvas, cell.xMm * k, cell.yMm * k, cell.widthMm * k, cell.heightMm * k);
+      canvas.width = 0;
+      canvas.height = 0;
+      for (const src of sources.values()) {
+        try {
+          (src.img as ImageBitmap | undefined)?.close?.();
+        } catch {
+          // ignore
+        }
+      }
+      done++;
+    }
+    const pxPerPt = k / PT_PER_MM;
+    for (const m of side.marks) {
+      if (m.kind !== 'cut') continue;
+      const g = Math.round(PRINT.cutLine.gray * 255);
+      ctx.strokeStyle = `rgb(${g}, ${g}, ${g})`;
+      ctx.lineWidth = PRINT.cutLine.width * pxPerPt;
+      ctx.setLineDash(PRINT.cutLine.dash.map((d) => d * pxPerPt));
+      ctx.beginPath();
+      ctx.moveTo(m.x1Mm * k, m.y1Mm * k);
+      ctx.lineTo(m.x2Mm * k, m.y2Mm * k);
+      ctx.stroke();
+    }
+    entries.push({ name: `sheet-${side.sheetIndex + 1}-${side.side}.${ext}`, bytes: await canvasToBytes(sheet, type, PRINT.jpegQuality) });
+    sheet.width = 0;
+    sheet.height = 0;
+  }
+  onProgress?.(0.98, 'Saving…');
+  await tick();
+  const zipped = entries.length > 1;
+  const blob = zipped ? new Blob([zipStore(entries) as BlobPart], { type: 'application/zip' }) : new Blob([entries[0]!.bytes as BlobPart], { type });
+  onProgress?.(1, 'Done');
+  return { blob, sides: entries.length, zipped };
 }
 
 /** Save a file with a normal download link (the demo's Claude-only path is gone, HANDOFF §3). */

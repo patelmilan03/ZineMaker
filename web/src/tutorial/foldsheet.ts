@@ -3,7 +3,7 @@
 import { h, openSheet } from '../ui/dom.ts';
 import { renderPageToCanvas } from '../render/render.ts';
 import { peekPreview, preloadPreviews } from '../images/images.ts';
-import { zinePageSize, filledPageCount, type Zine } from '../core/model.ts';
+import { zinePageSize, filledPageCount, pageImageIds, type Zine } from '../core/model.ts';
 import { mountFoldTutorial, type FoldTutorial, type TutorialMode } from './scene.ts';
 import type { App } from '../app/app.ts';
 
@@ -21,7 +21,7 @@ export async function openFoldTutorial(app: App, zine: Zine): Promise<void> {
     onClose: () => tutorial?.destroy(),
   });
 
-  await preloadPreviews(zine.pages.map((p) => p.photo?.imageId));
+  await preloadPreviews(zine.pages.flatMap(pageImageIds));
   if (!sheet.el.isConnected) return; // closed while loading
   const draw = (test: boolean) => PAGES.map((p) => renderPageToCanvas(zine, p, 420, { target: 'print', getImage: peekPreview, test }).canvas);
   const { widthMm, heightMm } = zinePageSize(zine);

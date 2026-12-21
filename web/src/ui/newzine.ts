@@ -4,7 +4,7 @@ import { miniCardDiagram, bookletCardDiagram, soonDiagram } from './diagrams.ts'
 import { FORMATS, PAPERS, DEFAULT_PAPER, TEXT_LIMITS, BACKGROUND, isProFeature, type FormatKey, type PaperKey, type PatternKey } from '../core/config.ts';
 import { patternSwatch, canUsePattern } from './background.ts';
 import { pageSize, sheetSize, sheetCount } from '../core/imposition.ts';
-import { createZine } from '../core/model.ts';
+import { createZine, photoTemplate } from '../core/model.ts';
 import { printableOnly } from '../core/charset.ts';
 import { tourCreateTarget } from './tour.ts';
 import type { App, Params, ScreenApi } from '../app/app.ts';
@@ -18,6 +18,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     paper: DEFAULT_PAPER,
     background: 'none',
   };
+  let photosOnly = false; // the "Full-screen photos" template
 
   const back = fab('back', 'Back', () => app.go('home'), 'icon-btn');
   const header = h('header', { class: 'bar' }, back, h('h1', { class: 'bar-title', text: 'New zine' }));
@@ -53,7 +54,6 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false' }, h('span', { text: `${n} pages` }));
     if (isProFeature(feature)) b.appendChild(h('span', { class: 'lock-ic' }, icon('lock', 14)));
     b.addEventListener('click', () => {
-      if (!app.isAllowed(feature)) return app.openUpgrade();
       choice.pageCount = n;
       sync();
     });
@@ -86,13 +86,23 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     ),
   );
 
+  // ---------------------------------------------------------- template
+  const templateChips = ([['standard', 'Photos and text'], ['photos', 'Full-screen photos']] as const).map(([key, label]) => {
+    const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false', 'data-template': key }, h('span', { text: label }));
+    b.addEventListener('click', () => {
+      photosOnly = key === 'photos';
+      sync();
+    });
+    return b;
+  });
+  const templateNote = h('p', { class: 'note' });
+
   // ---------------------------------------------------------- paper
   const paperChips = Object.values(PAPERS).map((p) => {
     const feature = `paper.${p.key}`;
     const b = h('button', { class: 'chip paper', type: 'button', 'aria-pressed': 'false' }, h('span', { class: 'chip-main', text: p.label }), h('span', { class: 'chip-sub', text: p.detail }));
     if (isProFeature(feature)) b.appendChild(h('span', { class: 'lock-ic' }, icon('lock', 14)));
     b.addEventListener('click', () => {
-      if (!app.isAllowed(feature)) return app.openUpgrade();
       choice.paper = p.key;
       sync();
     });
@@ -141,10 +151,10 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     // and the free zine slot stays free.
     const tourZine = tourCreateTarget();
     if (tourZine) return void app.go('editor', { id: tourZine });
-    if (!app.createOrUpgrade()) return;
     create.disabled = true;
     try {
-      const zine = createZine({ ...choice, name: nameInput.value });
+      const plain = createZine({ ...choice, name: nameInput.value });
+      const zine = photosOnly ? photoTemplate(plain) : plain;
       await app.addZine(zine);
       await app.go('editor', { id: zine.id }, { replace: true });
     } catch (e) {
@@ -167,6 +177,13 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
         countRow,
         h('h3', { class: 'sub', text: 'More formats coming soon' }),
         soon,
+      ),
+      h(
+        'section',
+        { class: 'block template-block', 'aria-labelledby': 'tpl-h' },
+        h('h2', { id: 'tpl-h', text: 'Template' }),
+        h('div', { class: 'chips wrap', role: 'group', 'aria-labelledby': 'tpl-h' }, templateChips),
+        templateNote,
       ),
       h(
         'section',
@@ -201,6 +218,10 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
       c.setAttribute('aria-pressed', String(c.dataset.paper === choice.paper));
       c.classList.toggle('locked', !app.isAllowed(c.dataset.feature!));
     });
+    templateChips.forEach((c) => c.setAttribute('aria-pressed', String((c.dataset.template === 'photos') === photosOnly)));
+    templateNote.textContent = photosOnly
+      ? 'Every page is one photo, edge to edge, front and back covers included. Home printers leave a thin white edge; a print shop can trim it.'
+      : 'Photo pages and text pages with margins. You can change any page later.';
     bgChips.forEach((c) => {
       c.setAttribute('aria-pressed', String(c.dataset.pattern === choice.background));
       c.classList.toggle('locked', Boolean(c.dataset.feature) && !app.isAllowed(c.dataset.feature!));

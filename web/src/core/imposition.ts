@@ -234,6 +234,13 @@ export function leaves(pageCount: number): Array<{ front: number; back: number }
 }
 
 /** Plain-language print settings for a format. */
+/** Optional "what you'll need" list for putting a printed zine together. */
+export function suppliesFor(format: FormatKey): string[] {
+  const common = ['A printer and paper', 'A ruler, to crease the folds'];
+  if (format === FORMAT_MINI) return [...common, 'Scissors, for the one cut', 'A glue stick, if a corner needs sticking down'];
+  return [...common, 'A stapler (a long-reach one is easiest)', 'Scissors or a paper trimmer, to tidy the edges', 'A glue stick, if a page needs sticking down'];
+}
+
 export function printInstructions(format: FormatKey): { duplex: Duplex; steps: string[] } {
   if (format === FORMAT_MINI) {
     return {

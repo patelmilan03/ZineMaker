@@ -9,6 +9,7 @@
 
 import 'dart:io' show ZLibCodec;
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -25,9 +26,11 @@ import 'package:pdf/src/pdf/obj/xobject.dart' as pdf_xobject;
 
 import '../../domain/core/config.dart';
 import '../../domain/core/imposition.dart';
+import '../../domain/core/items.dart';
 import '../../domain/core/layout.dart';
 import '../../domain/core/model.dart';
 import '../../domain/print/print_units.dart';
+import '../../domain/print/zip.dart';
 import '../images/images.dart';
 import '../jpeg/jpeg_encoder.dart';
 import '../render/render.dart';
@@ -53,6 +56,14 @@ class BuiltPdf {
 }
 
 typedef OnProgress = void Function(double fraction, String label);
+
+enum ImageFormat {
+  jpeg('jpg'),
+  png('png');
+
+  const ImageFormat(this.ext);
+  final String ext;
+}
 
 /// An image XObject whose bytes are already compressed (JPEG or Flate), so
 /// nothing large is kept uncompressed until the PDF is saved.
@@ -95,17 +106,113 @@ class PdfBuilder {
   final PrintImages images;
   final JpegEncoder encoder;
 
-  /// Decode the original photo for one page at the size it prints.
-  Future<ImageSource?> _printSourceFor(Zine zine, int pageNumber, double k) async {
-    final photo = zine.pages[pageNumber - 1].photo;
-    if (photo == null) return null;
+  /// Decode the original photos for one page at the size they print.
+  Future<Map<String, ImageSource>> _printSourcesFor(Zine zine, int pageNumber, double k) async {
+    final page = zine.pages[pageNumber - 1];
     final size = zinePageSize(zine);
-    final slot = pageBoxes(pageRole(zine, pageNumber), size.widthMm, size.heightMm, fullBleed: zine.isFullBleed).photo;
-    if (slot == null) return null;
-    final info = await images.imageInfo(photo.imageId);
-    if (info == null) return null;
-    final r = resolvePhoto(slot, photo, info.w.toDouble(), info.h.toDouble());
-    return images.loadPrintSource(photo.imageId, info.w * r.scale * k, info.h * r.scale * k);
+    final slot = pageBoxes(pageRole(zine, pageNumber), size.widthMm, size.heightMm, fullBleed: zine.pageFullBleed(pageNumber)).photo;
+    final wanted = <(Box, Photo)>[
+      if (slot != null && page.photo != null) (slot, page.photo!),
+      for (final it in page.items)
+        if (it.kind == ItemKind.photo && it.photo != null) (contentBox(it, size.widthMm, size.heightMm), it.photo!),
+    ];
+    // One decode per image, at the largest size any use of it prints.
+    final sizes = <String, (double, double)>{};
+    for (final (box, photo) in wanted) {
+      final info = await images.imageInfo(photo.imageId);
+      if (info == null) continue;
+      final r = resolvePhoto(box, photo, info.w.toDouble(), info.h.toDouble());
+      final w = info.w * r.scale * k;
+      final prev = sizes[photo.imageId];
+      if (prev == null || w > prev.$1) sizes[photo.imageId] = (w, info.h * r.scale * k);
+    }
+    final out = <String, ImageSource>{};
+    for (final e in sizes.entries) {
+      final src = await images.loadPrintSource(e.key, e.value.$1, e.value.$2);
+      if (src != null) out[e.key] = src;
+    }
+    return out;
+  }
+
+  /// The printed sheets as pictures: the same imposed layout as the PDF, cut
+  /// line included, one picture per sheet side. A single side (a mini-zine) is
+  /// returned as the picture itself; several are bundled in a zip.
+  Future<({Uint8List bytes, bool zipped})> buildImages(Zine zine, ImageFormat format, {OnProgress? onProgress, bool Function()? isCancelled}) async {
+    onProgress?.call(0, 'Preparing…');
+    final plan = impose(zine.format, zine.pageCount, zine.paper);
+    final k = printSettings.dpi / 25.4;
+    final sheetW = (plan.sheetWidthMm * k).floor();
+    final sheetH = (plan.sheetHeightMm * k).floor();
+    final quality = (printSettings.jpegQuality * 100).round();
+    final entries = <({String name, Uint8List bytes})>[];
+    var done = 0;
+    for (final side in plan.sides) {
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      canvas.drawColor(const ui.Color(0xFFFFFFFF), ui.BlendMode.src);
+      final pages = <ui.Image>[];
+      for (final cell in side.cells) {
+        if (isCancelled?.call() ?? false) throw const ExportCancelled();
+        onProgress?.call(done / zine.pageCount, 'Rendering page ${cell.page}');
+        final sources = await _printSourcesFor(zine, cell.page, k);
+        final rendered = await renderPageToImage(zine, cell.page, cell.widthMm * k,
+            target: RenderTarget.print, getImage: (id) => sources[id], rotate180: cell.rotation == 180);
+        for (final src in sources.values) {
+          src.img.dispose();
+        }
+        final img = rendered.image;
+        pages.add(img);
+        canvas.drawImageRect(
+          img,
+          ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+          ui.Rect.fromLTWH(cell.xMm * k, cell.yMm * k, cell.widthMm * k, cell.heightMm * k),
+          ui.Paint()..filterQuality = ui.FilterQuality.high,
+        );
+        done++;
+      }
+      _drawCutMarks(canvas, side, k);
+      final picture = recorder.endRecording();
+      final sheet = await picture.toImage(sheetW, sheetH);
+      picture.dispose();
+      for (final img in pages) {
+        img.dispose();
+      }
+      final data = await sheet.toByteData(format: format == ImageFormat.png ? ui.ImageByteFormat.png : ui.ImageByteFormat.rawRgba);
+      sheet.dispose();
+      if (data == null) throw const ExportFailed('Couldn’t draw the sheet (it may be too large for this device).');
+      var bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      if (format == ImageFormat.jpeg) bytes = (await encoder.encode(bytes, sheetW, sheetH, quality: quality)).bytes;
+      entries.add((name: 'sheet-${side.sheetIndex + 1}-${side.side.key}.${format.ext}', bytes: bytes));
+    }
+    onProgress?.call(0.98, 'Saving…');
+    final zipped = entries.length > 1;
+    final out = zipped ? zipStore(entries) : entries.single.bytes;
+    onProgress?.call(1, 'Done');
+    return (bytes: out, zipped: zipped);
+  }
+
+  /// The PDF's dashed cut line, drawn on a sheet picture ([k] = px per mm).
+  void _drawCutMarks(ui.Canvas canvas, Side side, double k) {
+    final cut = printSettings.cutLine;
+    final pxPerPt = k / ptPerMm;
+    final g = (cut.gray * 255).round();
+    final paint = ui.Paint()
+      ..color = ui.Color.fromARGB(255, g, g, g)
+      ..strokeWidth = cut.width * pxPerPt;
+    final dash = [for (final d in cut.dash) d * pxPerPt];
+    for (final m in side.marks) {
+      final from = ui.Offset(m.x1Mm * k, m.y1Mm * k);
+      final line = ui.Offset(m.x2Mm * k, m.y2Mm * k) - from;
+      final length = line.distance;
+      if (length == 0 || dash.isEmpty) continue;
+      final dir = line / length;
+      var at = 0.0;
+      for (var i = 0; at < length; i++) {
+        final step = dash[i % dash.length];
+        if (i.isEven) canvas.drawLine(from + dir * at, from + dir * math.min(at + step, length), paint);
+        at += step;
+      }
+    }
   }
 
   Future<BuiltPdf> build(Zine zine, {bool test = false, OnProgress? onProgress, bool Function()? isCancelled}) async {
@@ -137,18 +244,19 @@ class PdfBuilder {
     for (var p = 1; p <= zine.pageCount; p++) {
       if (isCancelled?.call() ?? false) throw const ExportCancelled();
       onProgress?.call(done / total, 'Rendering page $p of ${zine.pageCount}');
-      final src = test ? null : await _printSourceFor(zine, p, k);
-      final imageId = zine.pages[p - 1].photo?.imageId;
-      ImageSource? getImage(String id) => src != null && id == imageId ? src : null;
+      final sources = test ? const <String, ImageSource>{} : await _printSourcesFor(zine, p, k);
+      ImageSource? getImage(String id) => sources[id];
       final rendered = await renderPageToImage(zine, p, plan.pageWidthMm * k,
           target: RenderTarget.print, getImage: getImage, test: test, rotate180: rotation[p] == 180);
-      src?.img.dispose();
+      for (final src in sources.values) {
+        src.img.dispose();
+      }
       final w = rendered.image.width, h = rendered.image.height;
       final data = await rendered.image.toByteData(format: ui.ImageByteFormat.rawRgba);
       rendered.image.dispose();
       if (data == null) throw const ExportFailed('Couldn’t draw a page (the image may be too large for this device).');
       final rgba = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-      if (src != null) {
+      if (sources.isNotEmpty) {
         final jpeg = await encoder.encode(rgba, w, h, quality: quality);
         embedded[p] = _ImageXObject(doc, width: w, height: h, filter: '/DCTDecode', data: jpeg.bytes);
       } else {

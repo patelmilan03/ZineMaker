@@ -42,6 +42,13 @@ async function selectPage(page: Page, spread: string, p: number): Promise<void> 
   await page.locator(`.pg[data-page="${p}"]`).click();
 }
 
+/** A tap on a text page's words opens their style view (#122). */
+async function tapWords(page: Page, p: number): Promise<void> {
+  const box = (await page.locator(`.pg[data-page="${p}"]`).boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.8);
+  await expect(page.locator('.style-bar')).toBeVisible();
+}
+
 test('create, add a photo, edit text, undo/redo, reload, preview, export', async ({ page }, info) => {
   const errors = watchErrors(page);
   await openHome(page);
@@ -66,7 +73,9 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   await page.locator('.pg[data-page="1"]').click();
   await (await chooser).setFiles(photo);
   await expect(page.getByRole('button', { name: 'Replace photo' })).toBeVisible();
+  await page.getByTestId('open-photo').click();
   await expect(page.locator('.dpi-line')).toContainText('DPI');
+  await page.getByTestId('panel-back').click();
 
   // ---------------------------------------------------------------- text
   await selectPage(page, 'Pages 2–3', 3);
@@ -172,7 +181,7 @@ test('change format: a booklet becomes a mini-zine, and back in the editor with 
   await page.getByTestId('apply-format').click();
   await expect(page.locator('.home-meta')).toContainText('8 pages · Mini-zine · A4');
   // Editor: back to a booklet from the format line, then undo.
-  await page.getByRole('button', { name: 'Edit Soft Geometry copy' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved');
   await page.getByTestId('format-label').click();
   await page.locator('.sheet [data-format="booklet"]').click();
@@ -225,7 +234,7 @@ test('standalone fold tutorial bundle (D4c) reports ready and steps', async ({ p
   expect(errors).toEqual([]);
 });
 
-test('rich text: bold a word, align, pick a font; Pro fonts are locked; fonts measure like the tables', async ({ page }) => {
+test('rich text: bold a word, align, pick a font; every font is free; fonts measure like the tables', async ({ page }) => {
   const errors = watchErrors(page);
   await openHome(page);
   await page.getByRole('button', { name: 'New', exact: true }).click();
@@ -235,24 +244,25 @@ test('rich text: bold a word, align, pick a font; Pro fonts are locked; fonts me
   const caption = page.locator('#ctl-caption');
   await caption.click();
   await page.keyboard.type('Hello zine');
+  await tapWords(page, 3);
   await caption.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(2, 2));
   const bar = page.locator('.style-bar');
   await bar.getByRole('button', { name: 'Bold' }).click();
   await expect(bar.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true');
-  await bar.getByLabel('Alignment').selectOption('right');
+  await bar.getByRole('radio', { name: 'Right' }).click();
   await bar.getByLabel('Font').selectOption('serif');
   // Characters still count as plain text.
   await expect(page.locator('.counter')).toHaveText('10 / 140');
-  // A Pro font opens the upgrade sheet and is not applied.
+  // Every font is free: the handwritten one is applied with no sheet.
   await bar.getByLabel('Font').selectOption('hand');
-  await expect(page.getByText('What’s in Pro').or(page.locator('.sheet')).first()).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(bar.getByLabel('Font')).toHaveValue('serif');
+  await expect(bar.getByLabel('Font')).toHaveValue('hand');
+  await expect(page.locator('.sheet')).toHaveCount(0);
   await expect(page.locator('.save-status')).toHaveText('Saved');
   await page.reload();
   await selectPage(page, 'Pages 2–3', 3);
-  await expect(page.locator('.style-bar').getByLabel('Font')).toHaveValue('serif');
-  await expect(page.locator('.style-bar').getByLabel('Alignment')).toHaveValue('right');
+  await tapWords(page, 3);
+  await expect(page.locator('.style-bar').getByLabel('Font')).toHaveValue('hand');
+  await expect(page.locator('.style-bar').getByRole('radio', { name: 'Right' })).toHaveAttribute('aria-checked', 'true');
 
   // The browser draws each bundled font as wide as the shared advance tables say.
   const { FONTS, FONT_IDS } = await import('../../src/core/config.ts');

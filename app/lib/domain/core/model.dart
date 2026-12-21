@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'config.dart';
 import 'imposition.dart';
+import 'items.dart';
 import 'layout.dart';
 import 'rich_text.dart';
 
@@ -139,6 +140,9 @@ class Page {
     required this.background,
     this.textSize = TextSize.medium,
     this.textStyle,
+    this.items = const [],
+    this.kind,
+    this.bleed,
   });
 
   factory Page.fromJson(Map<String, dynamic> json) => Page(
@@ -152,6 +156,9 @@ class Page {
         background: PageBackground.parse(json['background'] as String),
         textSize: TextSize.parse(json['textSize'] as String?),
         textStyle: json['textStyle'] == null ? null : TextBlockStyle.fromJson((json['textStyle'] as Map).cast<String, dynamic>()),
+        items: [for (final i in (json['items'] as List?) ?? const []) PageItem.fromJson((i as Map).cast<String, dynamic>())],
+        kind: json['kind'] == null ? null : PageRole.parse(json['kind'] as String),
+        bleed: json['bleed'] as bool?,
       );
 
   final Photo? photo; // photo + cover pages
@@ -164,6 +171,9 @@ class Page {
   final PageBackground background; // page override
   final TextSize textSize; // full-page text size; stored only when not medium
   final TextBlockStyle? textStyle; // alignment, font, bold/italic/underline; null = plain
+  final List<PageItem> items; // extra text and photos on top of the page (#93)
+  final PageRole? kind; // page chosen as photo or text; null = as the layout says
+  final bool? bleed; // photo edge to edge on this page; null = the zine's setting
 
   Page copyWith({
     Photo? photo,
@@ -178,6 +188,11 @@ class Page {
     TextSize? textSize,
     TextBlockStyle? textStyle,
     bool clearTextStyle = false,
+    List<PageItem>? items,
+    PageRole? kind,
+    bool clearKind = false,
+    bool? bleed,
+    bool clearBleed = false,
   }) =>
       Page(
         photo: clearPhoto ? null : (photo ?? this.photo),
@@ -190,6 +205,9 @@ class Page {
         background: background ?? this.background,
         textSize: textSize ?? this.textSize,
         textStyle: clearTextStyle ? null : (textStyle ?? this.textStyle),
+        items: items ?? this.items,
+        kind: clearKind ? null : (kind ?? this.kind),
+        bleed: clearBleed ? null : (bleed ?? this.bleed),
       );
 
   Map<String, Object?> toJson() => {
@@ -203,6 +221,9 @@ class Page {
         'background': background.key,
         if (textSize != TextSize.medium) 'textSize': textSize.key,
         if (textStyle != null) 'textStyle': textStyle!.toJson(),
+        if (items.isNotEmpty) 'items': [for (final i in items) i.toJson()],
+        if (kind != null) 'kind': kind!.key,
+        if (bleed != null) 'bleed': bleed,
       };
 }
 
@@ -253,6 +274,7 @@ class Zine {
     this.sample,
     this.fullBleed,
     this.titleStyle,
+    this.swappedSpreads,
   });
 
   factory Zine.fromJson(Map<String, dynamic> json) => Zine(
@@ -271,6 +293,7 @@ class Zine {
         sample: json['sample'] as bool?,
         fullBleed: json['fullBleed'] as bool?,
         titleStyle: json['titleStyle'] == null ? null : TitleStyle.parse(json['titleStyle'] as String),
+        swappedSpreads: (json['swappedSpreads'] as List?)?.cast<int>(),
       );
 
   final String id;
@@ -287,22 +310,32 @@ class Zine {
   final bool? sample;
   final bool? fullBleed; // photos run edge to edge, no margins; null = false
   final TitleStyle? titleStyle; // cover title over a full-bleed photo; null = outline
+  final List<int>? swappedSpreads; // left page numbers of spreads with photo/text sides flipped
 
   bool get isFullBleed => fullBleed == true;
   TitleStyle get titleStyleOrDefault => titleStyle ?? TitleStyle.outline;
 
-  /// Turn full-bleed on or off. Full-bleed photos always fill the page, so Fit goes back to Fill.
+  /// True when page [pageNumber]'s photo runs edge to edge: its own choice, else the zine's.
+  bool pageFullBleed(int pageNumber) =>
+      (pageNumber >= 1 && pageNumber <= pages.length ? pages[pageNumber - 1].bleed : null) ?? isFullBleed;
+
+  static Page _filled(Page p) => p.photo?.mode == PhotoMode.fit
+      ? p.copyWith(photo: p.photo!.copyWith(mode: PhotoMode.fill, panX: 0, panY: 0))
+      : p;
+
+  /// Edge to edge or margins for one page. Edge to edge always fills, so Fit goes back to Fill.
+  Zine withPageBleed(int pageNumber, bool on) {
+    final next = List<Page>.of(pages);
+    final page = next[pageNumber - 1].copyWith(bleed: on);
+    next[pageNumber - 1] = on ? _filled(page) : page;
+    return copyWith(pages: next);
+  }
+
+  /// Turn full-bleed on or off for the whole zine, clearing every page's own choice.
   Zine withFullBleed(bool on) {
-    if (!on) return copyWith(clearFullBleed: true);
-    return copyWith(
-      fullBleed: true,
-      pages: [
-        for (final p in pages)
-          (p.photo != null && p.photo!.mode == PhotoMode.fit)
-              ? p.copyWith(photo: p.photo!.copyWith(mode: PhotoMode.fill, panX: 0, panY: 0))
-              : p,
-      ],
-    );
+    final cleared = [for (final p in pages) p.copyWith(clearBleed: true)];
+    if (!on) return copyWith(clearFullBleed: true, pages: cleared);
+    return copyWith(fullBleed: true, pages: [for (final p in cleared) _filled(p)]);
   }
 
   Zine copyWith({
@@ -322,6 +355,7 @@ class Zine {
     TitleStyle? titleStyle,
     bool clearTitleStyle = false,
     bool clearFullBleed = false,
+    List<int>? swappedSpreads,
   }) =>
       Zine(
         id: id ?? this.id,
@@ -338,6 +372,8 @@ class Zine {
         sample: sample,
         fullBleed: clearFullBleed ? null : (fullBleed ?? this.fullBleed),
         titleStyle: (clearFullBleed || clearTitleStyle) ? null : (titleStyle ?? this.titleStyle),
+        // An empty list clears it.
+        swappedSpreads: swappedSpreads == null ? this.swappedSpreads : (swappedSpreads.isEmpty ? null : swappedSpreads),
       );
 
   Map<String, Object?> toJson() => {
@@ -355,6 +391,7 @@ class Zine {
         if (sample != null) 'sample': sample,
         if (fullBleed != null) 'fullBleed': fullBleed,
         if (titleStyle != null) 'titleStyle': titleStyle!.key,
+        if (swappedSpreads != null) 'swappedSpreads': swappedSpreads,
       };
 }
 
@@ -431,16 +468,51 @@ Zine createZine(CreateZineOptions options, [ModelDeps deps = const ModelDeps()])
 }
 
 /// Role of a 1-based page number for a page count and layout.
-PageRole pageRoleOf(int pageCount, ZineLayout layout, int pageNumber) {
+PageRole pageRoleOf(int pageCount, ZineLayout layout, int pageNumber, [List<int>? swappedSpreads]) {
   if (pageNumber == 1) return PageRole.cover;
   if (pageNumber == pageCount) return PageRole.back;
   final isLeft = pageNumber % 2 == 0;
   final photoLeft = layout != ZineLayout.textLeft;
-  return isLeft == photoLeft ? PageRole.photo : PageRole.text;
+  final flipped = swappedSpreads?.contains(pageNumber - pageNumber % 2) ?? false;
+  return (isLeft == photoLeft) != flipped ? PageRole.photo : PageRole.text;
 }
 
 /// Role of a 1-based page number: cover | photo | text | back.
-PageRole pageRole(Zine zine, int pageNumber) => pageRoleOf(zine.pageCount, zine.layout, pageNumber);
+PageRole pageRole(Zine zine, int pageNumber) {
+  final chosen = pageNumber > 1 && pageNumber <= zine.pageCount && pageNumber <= zine.pages.length;
+  var own = chosen ? zine.pages[pageNumber - 1].kind : null;
+  // The last page is the back cover unless it was made a photo page.
+  if (pageNumber == zine.pageCount && own != PageRole.photo) own = null;
+  return own ?? pageRoleOf(zine.pageCount, zine.layout, pageNumber, zine.swappedSpreads);
+}
+
+/// The "Full-screen photos" template: every page, both covers included, is an edge-to-edge photo.
+Zine photoTemplate(Zine zine) {
+  var next = zine.withFullBleed(true);
+  for (var p = 2; p <= next.pageCount; p++) {
+    next = setPageKind(next, p, PageRole.photo);
+  }
+  return next;
+}
+
+/// Make one inner page a photo or a text page, whatever the layout. The last
+/// page can become a photo page; anything else makes it the back cover again.
+/// Nothing on the page is thrown away, so switching back brings it all back.
+Zine setPageKind(Zine zine, int pageNumber, PageRole kind) {
+  if (pageNumber <= 1 || pageNumber > zine.pageCount) return zine;
+  if (pageNumber == zine.pageCount) {
+    final pages = List<Page>.of(zine.pages);
+    final photo = kind == PageRole.photo;
+    if (!photo && zine.pages[pageNumber - 1].kind == null) return zine;
+    pages[pageNumber - 1] = pages[pageNumber - 1].copyWith(kind: photo ? PageRole.photo : null, clearKind: !photo);
+    return zine.copyWith(pages: pages);
+  }
+  if (kind != PageRole.photo && kind != PageRole.text) return zine;
+  final usual = pageRoleOf(zine.pageCount, zine.layout, pageNumber, zine.swappedSpreads);
+  final pages = List<Page>.of(zine.pages);
+  pages[pageNumber - 1] = pages[pageNumber - 1].copyWith(kind: kind, clearKind: kind == usual);
+  return zine.copyWith(pages: pages);
+}
 
 Size zinePageSize(Zine zine) => pageSize(zine.format, zine.paper);
 
@@ -455,16 +527,22 @@ String formatLabel(ZineFormat format, Paper paper) {
 List<String> imageIdsOf(Zine zine) {
   final ids = <String>{}; // insertion-ordered, like a JS Set
   for (final p in zine.pages) {
-    final id = p.photo?.imageId;
-    if (id != null && id.isNotEmpty) ids.add(id);
+    ids.addAll(pageImageIds(p));
   }
   return ids.toList();
 }
+
+/// Every photo a page uses: its own and those of added items.
+Iterable<String> pageImageIds(Page p) => [
+      p.photo?.imageId,
+      for (final it in p.items) it.photo?.imageId,
+    ].whereType<String>().where((id) => id.isNotEmpty);
 
 /// True if page [pageNumber] (1-based) holds something that would print.
 bool pageHasContent(Zine zine, int pageNumber) {
   if (pageNumber < 1 || pageNumber > zine.pages.length) return false;
   final p = zine.pages[pageNumber - 1];
+  if (p.items.any((it) => it.kind == ItemKind.text ? it.text.isNotEmpty : it.photo != null)) return true;
   return switch (pageRole(zine, pageNumber)) {
     PageRole.cover => p.photo != null || p.title.isNotEmpty,
     PageRole.photo => p.photo != null,
@@ -511,7 +589,9 @@ FormatChange changeFormat(Zine zine, ZineFormat format, int pageCount) {
     for (var i = innerNew; i < innerOld.length; i++)
       if (pageHasContent(zine, i + 2)) i + 2,
   ];
-  return FormatChange(zine.copyWith(format: format, pageCount: count, pages: [old.first, ...inner, old.last]), lost);
+  final swapped = [for (final left in zine.swappedSpreads ?? const <int>[]) if (left < count - 1) left];
+  return FormatChange(
+      zine.copyWith(format: format, pageCount: count, pages: [old.first, ...inner, old.last], swappedSpreads: swapped), lost);
 }
 
 /// Swap photo/text sides: flips the layout and moves page content along.
@@ -527,6 +607,25 @@ Zine swapLayout(Zine zine) {
   return zine.copyWith(pages: pages, layout: zine.layout == ZineLayout.textLeft ? ZineLayout.photoLeft : ZineLayout.textLeft);
 }
 
+/// The other page of an inner spread (2 and 3, 4 and 5…); covers have none.
+int partnerPage(Zine zine, int pageNumber) {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return pageNumber;
+  return pageNumber.isEven ? pageNumber + 1 : pageNumber - 1;
+}
+
+/// Swap photo/text sides for the one spread holding this page; content moves with its side.
+Zine swapSpread(Zine zine, int pageNumber) {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return zine;
+  final left = pageNumber - pageNumber % 2;
+  final pages = List<Page>.of(zine.pages);
+  final t = pages[left - 1];
+  pages[left - 1] = pages[left];
+  pages[left] = t;
+  final old = zine.swappedSpreads ?? const <int>[];
+  final next = old.contains(left) ? [for (final n in old) if (n != left) n] : ([...old, left]..sort());
+  return zine.copyWith(pages: pages, swappedSpreads: next);
+}
+
 /// Copy with a new id; imageIdMap renames photo references.
 /// The name is cut to 60 UTF-16 code units, as on the web.
 Zine duplicateZine(Zine zine, Map<String, String> imageIdMap, [ModelDeps deps = const ModelDeps()]) {
@@ -539,13 +638,20 @@ Zine duplicateZine(Zine zine, Map<String, String> imageIdMap, [ModelDeps deps = 
     createdAt: now,
     updatedAt: now,
     pages: [
-      for (final p in zine.pages)
-        switch (p.photo) {
-          final photo? when photo.imageId.isNotEmpty && (imageIdMap[photo.imageId]?.isNotEmpty ?? false) =>
-            p.copyWith(photo: photo.copyWith(imageId: imageIdMap[photo.imageId])),
-          _ => p,
-        },
+      for (final p in zine.pages) _renamePhotos(p, imageIdMap),
     ],
+  );
+}
+
+Page _renamePhotos(Page p, Map<String, String> map) {
+  Photo? renamed(Photo? photo) {
+    final to = photo == null ? null : map[photo.imageId];
+    return to == null || to.isEmpty ? photo : photo!.copyWith(imageId: to);
+  }
+
+  return p.copyWith(
+    photo: renamed(p.photo),
+    items: [for (final it in p.items) it.copyWith(photo: renamed(it.photo))],
   );
 }
 

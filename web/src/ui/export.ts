@@ -1,14 +1,13 @@
 // Export: paper choice, a preview of the printed sheets, PDF + test sheet.
 // Ported from the demo's ui/export.js; the PDF comes from M3's pipeline.
-import { h, icon, fab, toast } from './dom.ts';
+import { h, icon, fab, toast, segmented } from './dom.ts';
 import { impose, printInstructions, type Imposition } from '../core/imposition.ts';
-import { PAPERS, isProFeature, FREE_EXPORTS_PER_MONTH } from '../core/config.ts';
-import { resetDate } from '../core/quota.ts';
-import { countExport, exportsLeftThisMonth } from '../app/pro.ts';
-import { formatLabel, type Zine } from '../core/model.ts';
+import { PAPERS, isProFeature } from '../core/config.ts';
+import { suppliesFor } from '../core/imposition.ts';
+import { formatLabel, pageImageIds, type Zine } from '../core/model.ts';
 import { renderPageToCanvas } from '../render/render.ts';
 import { peekPreview, preloadPreviews } from '../images/images.ts';
-import { pdfFilename } from '../pdf/filename.ts';
+import { pdfFilename, imagesFilename } from '../pdf/filename.ts';
 
 // pdf-lib is about 400 kB, so the PDF builder loads when this screen opens.
 const loadPdf = () => import('../pdf/pdf.ts');
@@ -24,7 +23,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     return { destroy() {} };
   }
   let zine: Zine = found;
-  let lastResult: { blob: Blob; name: string; test: boolean } | null = null;
+  let lastResult: { blob: Blob; name: string; test: boolean; kind: 'pdf' | 'jpeg' | 'png'; zipped?: boolean } | null = null;
+  let fmt: 'pdf' | 'jpeg' | 'png' = 'pdf';
   let cancelled = false;
   let running = false;
   void loadPdf().catch(() => {}); // warm up while the user reads
@@ -48,7 +48,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     b.dataset.feature = feature;
     b.addEventListener('click', async () => {
       if (running) return;
-      if (!app.isAllowed(feature)) return app.openUpgrade();
       if (zine.paper === p.key) return;
       zine = { ...zine, paper: p.key, updatedAt: Date.now() };
       await app.saveZine(zine);
@@ -63,25 +62,47 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ sheets preview
   const sheetsGrid = h('div', { class: 'sheets-grid' });
   const steps = h('ol', { class: 'print-steps' });
+  // Optional: closed by default, so it only shows for people who want it.
+  const suppliesList = h('ul', { class: 'supplies-list' });
+  const supplies = h('details', { class: 'supplies' }, h('summary', { text: 'What you’ll need (optional)' }), suppliesList);
 
   // ------------------------------------------------------------ actions
-  const exportBtn = h('button', { class: 'btn primary wide', type: 'button' }, icon('download', 18), h('span', { text: 'Export PDF' }));
-  const testBtn = h('button', { class: 'btn secondary wide', type: 'button' }, icon('fold', 18), h('span', { text: 'Print test sheet' }));
-  exportBtn.addEventListener('click', () => run(false));
-  // Free users see how many PDFs are left this month; hidden for Pro.
-  const quotaBox = h('p', { class: 'quota-box', hidden: true, 'aria-live': 'polite' });
-  async function syncQuota(): Promise<void> {
-    if (app.state.pro) {
-      quotaBox.hidden = true;
-      return;
-    }
-    const left = Math.max(0, await exportsLeftThisMonth(FREE_EXPORTS_PER_MONTH));
-    if (app.state.pro) return;
-    quotaBox.textContent = `${left} ${left === 1 ? 'export' : 'exports'} left this month`;
-    quotaBox.hidden = false;
+  const exportLabel = h('span', { text: 'Export PDF' });
+  const exportBtn = h('button', { class: 'btn primary wide', type: 'button' }, icon('download', 18), exportLabel);
+  const fmtSeg = segmented({
+    label: 'File type',
+    options: [
+      { value: 'pdf', label: 'PDF to print' },
+      { value: 'jpeg', label: 'JPEG picture' },
+      { value: 'png', label: 'PNG picture' },
+    ],
+    value: 'pdf',
+    onChange: (val) => {
+      if (running) return;
+      fmt = val as typeof fmt;
+      fmtSeg.setValue(val);
+      syncFormat();
+    },
+  });
+  const fmtNote = h('p', { class: 'note', 'data-testid': 'format-note' });
+  function syncFormat(): void {
+    exportLabel.textContent = fmt === 'pdf' ? 'Export PDF' : fmt === 'jpeg' ? 'Export JPEG' : 'Export PNG';
+    testBtn.hidden = fmt !== 'pdf';
+    testNote.hidden = fmt !== 'pdf';
+    fmtNote.textContent =
+      fmt === 'pdf'
+        ? 'Print-ready sheets, folded and cut as shown above.'
+        : impose(zine.format, zine.pageCount, zine.paper).sides.length === 1
+          ? `The same printable sheet as the PDF, saved as one ${fmt.toUpperCase()} picture.`
+          : `The same sheets as the PDF, one ${fmt.toUpperCase()} picture per side, saved together in a zip.`;
   }
+
+  const testBtn = h('button', { class: 'btn secondary wide', type: 'button' }, icon('fold', 18), h('span', { text: 'Print test sheet' }));
+  const testNote = h('p', { class: 'note', text: 'The test sheet has big page numbers instead of your content, so you can check the fold order on scrap paper first.' });
+  exportBtn.addEventListener('click', () => run(false));
   testBtn.addEventListener('click', () => run(true));
   exportBtn.dataset.tour = 'export-pdf';
+  fmtSeg.dataset.tour = 'file-type';
   const result = h('div', { class: 'result', hidden: true, 'aria-live': 'polite' });
 
   // progress overlay
@@ -99,7 +120,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     h(
       'div',
       { class: 'progress-card' },
-      h('h2', { id: 'prog-title', text: 'Making your PDF' }),
+      h('h2', { id: 'prog-title', text: 'Making your export' }),
       progress,
       progLabel,
       h('p', { class: 'note', text: 'Rendering every page at 300 DPI on this device. Large zines take a few seconds.' }),
@@ -122,17 +143,18 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         paperNote,
       ),
       h('section', { class: 'block', 'aria-labelledby': 'sheets-h' }, h('h2', { id: 'sheets-h', text: 'What prints' }), sheetsGrid),
-      h('section', { class: 'block', 'aria-labelledby': 'print-h' }, h('h2', { id: 'print-h', text: 'Printer settings' }), steps),
+      h('section', { class: 'block', 'aria-labelledby': 'print-h' }, h('h2', { id: 'print-h', text: 'Printer settings' }), steps, supplies),
       h(
         'section',
         { class: 'block actions-block' },
-        quotaBox,
+        fmtSeg,
+        fmtNote,
         exportBtn,
         testBtn,
-        h('p', { class: 'note', text: 'The test sheet has big page numbers instead of your content, so you can check the fold order on scrap paper first.' }),
+        testNote,
         result,
         h('p', { class: 'note storage-note', text: 'Your zine is saved only in this browser, and clearing its data deletes it. Keep the PDF as your copy.' }),
-        h('p', { class: 'privacy dark' }, icon('shield', 16), h('span', { text: 'The PDF is made on this device. Your photos are never uploaded.' })),
+        h('p', { class: 'privacy dark' }, icon('shield', 16), h('span', { text: 'Your export is made on this device. Your photos are never uploaded.' })),
       ),
     ),
   );
@@ -148,8 +170,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       c.setAttribute('aria-pressed', String(c.dataset.paper === zine.paper));
       c.classList.toggle('locked', !app.isAllowed(c.dataset.feature!));
     });
-    void syncQuota();
     steps.textContent = '';
+    suppliesList.textContent = '';
+    suppliesFor(zine.format).forEach((s) => suppliesList.appendChild(h('li', { text: s })));
     printInstructions(zine.format).steps.forEach((s) => steps.appendChild(h('li', { text: s })));
     if (zine.format === 'mini') steps.appendChild(h('li', { text: 'Cut only the dashed line in the middle, then fold (see How to fold).' }));
     else steps.appendChild(h('li', { text: 'Fold the stack in half and staple twice along the fold.' }));
@@ -229,14 +252,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       free = await takeFreeExport();
       if (!free) return finish();
     }
-    if (!test && !app.state.pro && !free) {
-      const left = await exportsLeftThisMonth(FREE_EXPORTS_PER_MONTH);
-      if (left <= 0) {
-        const back = resetDate(Date.now()).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
-        toast(`You’ve used your ${FREE_EXPORTS_PER_MONTH} free PDFs this month. They come back on ${back}, or unlock Pro.`, 'error');
-        return app.openUpgrade();
-      }
-    }
     running = true;
     cancelled = false;
     overlay.hidden = false;
@@ -247,21 +262,20 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     let pdf: Awaited<ReturnType<typeof loadPdf>> | null = null;
     try {
       pdf = await loadPdf();
-      const out = await pdf.buildPdf(zine, {
-        test,
+      const hooks = {
         isCancelled: () => cancelled,
-        onProgress: (f, text) => {
+        onProgress: (f: number, text: string) => {
           const pct = Math.round(f * 100);
           bar.style.width = `${pct}%`;
           progress.setAttribute('aria-valuenow', String(pct));
           if (text && !cancelled) progLabel.textContent = text;
         },
-      });
-      if (!test && !app.state.pro && !free) {
-        await countExport();
-        void syncQuota();
-      }
-      lastResult = { blob: out.blob, name: pdfFilename(zine, test), test };
+      };
+      const kind = test ? 'pdf' : fmt;
+      const images = kind === 'pdf' ? null : await pdf.buildImages(zine, kind, hooks);
+      const out = images ?? (await pdf.buildPdf(zine, { test, ...hooks }));
+      const name = kind === 'pdf' ? pdfFilename(zine, test) : imagesFilename(zine, kind, images!.zipped);
+      lastResult = { blob: out.blob, name, test, kind, zipped: images?.zipped };
       overlay.hidden = true;
       running = false;
       save(pdf.saveFile);
@@ -272,7 +286,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       if (pdf && err instanceof pdf.ExportCancelled) toast('Export cancelled');
       else {
         console.error(err);
-        toast((err as Error)?.message || 'Couldn’t make the PDF.', 'error');
+        toast((err as Error)?.message || 'Couldn’t make the export.', 'error');
       }
     }
   }
@@ -283,7 +297,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     if (!lastResult || !saveFile) return;
     saveFile(lastResult.blob, lastResult.name);
     renderResult();
-    toast(lastResult.test ? 'Test sheet saved' : 'PDF saved');
+    toast(lastResult.test ? 'Test sheet saved' : lastResult.kind === 'pdf' ? 'PDF saved' : lastResult.zipped ? 'Pictures saved' : 'Picture saved');
   }
 
   function renderResult(): void {
@@ -293,7 +307,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       return;
     }
     result.hidden = false;
-    const what = lastResult.test ? 'Fold test sheet' : 'Print-ready PDF';
+    const pictures = `${lastResult.kind.toUpperCase()} ${lastResult.zipped ? 'sheets (zip)' : 'sheet'}`;
+    const what = lastResult.test ? 'Fold test sheet' : lastResult.kind === 'pdf' ? 'Print-ready PDF' : pictures;
     const again = h('button', { class: 'btn secondary sm', type: 'button' }, icon('download', 16), h('span', { text: 'Save again' }));
     again.addEventListener('click', () => save());
     result.append(
@@ -303,7 +318,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     );
   }
 
-  await preloadPreviews(zine.pages.map((p) => p.photo?.imageId));
+  await preloadPreviews(zine.pages.flatMap(pageImageIds));
+  syncFormat();
   sync();
   let roT: ReturnType<typeof setTimeout> | undefined;
   const ro = new ResizeObserver(() => {

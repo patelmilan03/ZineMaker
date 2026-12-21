@@ -15,6 +15,7 @@ import {
 } from './config.ts';
 import type { PageRole, PhotoTransform } from './layout.ts';
 import type { TextStyle } from './richtext.ts';
+import type { PageItem } from './items.ts';
 
 export type ZineLayout = 'photo-left' | 'text-left';
 export type TextMode = 'caption' | 'full' | 'blank';
@@ -31,6 +32,9 @@ export interface Photo extends PhotoTransform {
   panY: number;
 }
 
+/** What an inner page holds. */
+export type PageKind = 'photo' | 'text';
+
 export interface Page {
   photo: Photo | null; // photo + cover pages
   title: string; // cover
@@ -42,6 +46,9 @@ export interface Page {
   background: PageBackground; // page override
   textSize?: TextSize; // full-page text size; missing = medium
   textStyle?: TextStyle; // alignment, font, bold/italic/underline; missing = plain
+  items?: PageItem[]; // extra text and photos on top of the page (#93)
+  bleed?: boolean; // photo runs edge to edge on this page (true) or keeps margins (false); missing = the zine's setting
+  kind?: PageKind; // inner page chosen as photo or text; missing = as the layout says
 }
 
 export interface Zine {
@@ -55,6 +62,7 @@ export interface Zine {
   background?: Partial<BackgroundSettings>; // missing on zines made before backgrounds existed
   fullBleed?: boolean; // photos run edge to edge, no margins; missing = false
   titleStyle?: TitleStyle; // cover title over a full-bleed photo; missing = outline
+  swappedSpreads?: number[]; // left page numbers of spreads with photo/text sides flipped
   pages: Page[];
   createdAt: number;
   updatedAt: number;
@@ -128,12 +136,46 @@ export function createZine(
 }
 
 /** Role of a 1-based page number: 'cover' | 'photo' | 'text' | 'back'. */
-export function pageRole(zine: Pick<Zine, 'pageCount' | 'layout'>, pageNumber: number): PageRole {
+export function pageRole(zine: Pick<Zine, 'pageCount' | 'layout' | 'swappedSpreads'> & { pages?: readonly Page[] }, pageNumber: number): PageRole {
   if (pageNumber === 1) return 'cover';
-  if (pageNumber === zine.pageCount) return 'back';
+  const own = zine.pages?.[pageNumber - 1]?.kind;
+  // The last page is the back cover unless it was made a photo page.
+  if (pageNumber === zine.pageCount) return own === 'photo' ? 'photo' : 'back';
+  if (own) return own;
   const isLeft = pageNumber % 2 === 0;
   const photoLeft = zine.layout !== 'text-left';
-  return isLeft === photoLeft ? 'photo' : 'text';
+  const flipped = zine.swappedSpreads?.includes(pageNumber - (pageNumber % 2)) ?? false;
+  return (isLeft === photoLeft) !== flipped ? 'photo' : 'text';
+}
+
+/**
+ * Make one inner page a photo or a text page, whatever the layout. Nothing on
+ * the page is thrown away, so switching back brings it all back.
+ */
+export function setPageKind(zine: Zine, pageNumber: number, kind: PageKind): Zine {
+  if (pageNumber <= 1 || pageNumber > zine.pageCount) return zine;
+  if (pageNumber === zine.pageCount) {
+    // The back cover can only become a photo page; anything else puts it back.
+    const pages = zine.pages.slice();
+    const page: Page = { ...pages[pageNumber - 1]! };
+    if (kind === 'photo') page.kind = 'photo';
+    else delete page.kind;
+    pages[pageNumber - 1] = page;
+    return { ...zine, pages };
+  }
+  const usual = pageRole({ ...zine, pages: undefined }, pageNumber);
+  const pages = zine.pages.slice();
+  const page: Page = { ...pages[pageNumber - 1]!, kind };
+  if (kind === usual) delete page.kind;
+  pages[pageNumber - 1] = page;
+  return { ...zine, pages };
+}
+
+/** The "Full-screen photos" template: every page, both covers included, is an edge-to-edge photo. */
+export function photoTemplate(zine: Zine): Zine {
+  let next = withFullBleed(zine, true);
+  for (let p = 2; p <= next.pageCount; p++) next = setPageKind(next, p, 'photo');
+  return next;
 }
 
 /** True when the zine's photos run edge to edge. */
@@ -141,9 +183,23 @@ export const isFullBleed = (zine: Pick<Zine, 'fullBleed'>): boolean => zine.full
 
 export const titleStyleOf = (zine: Pick<Zine, 'titleStyle'>): TitleStyle => zine.titleStyle ?? 'outline';
 
-/** Turn full-bleed on or off. Full-bleed photos always fill the page, so Fit goes back to Fill. */
+/** True when page [pageNumber]'s photo runs edge to edge: its own choice, else the zine's. */
+export const pageFullBleed = (zine: Pick<Zine, 'fullBleed' | 'pages'>, pageNumber: number): boolean =>
+  zine.pages?.[pageNumber - 1]?.bleed ?? zine.fullBleed === true;
+
+/** Choose edge to edge or margins for one page. Edge to edge always fills, so Fit goes back to Fill. */
+export function setPageBleed(zine: Zine, pageNumber: number, on: boolean): Zine {
+  const pages = zine.pages.slice();
+  const page: Page = { ...pages[pageNumber - 1]!, bleed: on };
+  if (on && page.photo?.mode === 'fit') page.photo = { ...page.photo, mode: 'fill', panX: 0, panY: 0 };
+  pages[pageNumber - 1] = page;
+  return { ...zine, pages };
+}
+
+/** Turn full-bleed on or off for the whole zine (clears every page's own choice). Full-bleed photos always fill the page, so Fit goes back to Fill. */
 export function withFullBleed(zine: Zine, on: boolean): Zine {
   const next: Zine = { ...zine, pages: zine.pages.map((p) => ({ ...p })) };
+  for (const p of next.pages) delete p.bleed;
   if (on) {
     next.fullBleed = true;
     for (const p of next.pages) if (p.photo?.mode === 'fit') p.photo = { ...p.photo, mode: 'fill', panX: 0, panY: 0 };
@@ -170,14 +226,24 @@ export function formatLabel(zine: Pick<Zine, 'format' | 'paper'>): string {
 
 export function imageIdsOf(zine: Zine): string[] {
   const ids = new Set<string>();
-  for (const p of zine.pages) if (p.photo?.imageId) ids.add(p.photo.imageId);
+  for (const p of zine.pages) for (const id of pageImageIds(p)) ids.add(id);
   return [...ids];
+}
+
+/** Every photo a page uses: its own and those of added items. */
+export function pageImageIds(p: Page | undefined): string[] {
+  if (!p) return [];
+  const ids: string[] = [];
+  if (p.photo?.imageId) ids.push(p.photo.imageId);
+  for (const it of p.items ?? []) if (it.photo?.imageId) ids.push(it.photo.imageId);
+  return ids;
 }
 
 /** True if page [pageNumber] (1-based) holds something that would print. */
 export function pageHasContent(zine: Zine, pageNumber: number): boolean {
   const p = zine.pages[pageNumber - 1];
   if (!p) return false;
+  if (p.items?.some((it) => (it.kind === 'text' ? Boolean(it.text) : Boolean(it.photo)))) return true;
   const role = pageRole(zine, pageNumber);
   if (role === 'cover') return Boolean(p.photo || p.title);
   if (role === 'photo') return Boolean(p.photo);
@@ -215,7 +281,11 @@ export function changeFormat(zine: Zine, format: FormatKey, pageCount: number): 
   const lostPages: number[] = [];
   for (let i = innerNew; i < innerOld.length; i++) if (pageHasContent(zine, i + 2)) lostPages.push(i + 2);
   const pages = [old[0]!, ...inner, old[old.length - 1]!].map((p) => JSON.parse(JSON.stringify(p)) as Page);
-  return { zine: { ...zine, format, pageCount: count, pages }, lostPages };
+  const next: Zine = { ...zine, format, pageCount: count, pages };
+  const swapped = zine.swappedSpreads?.filter((left) => left < count - 1) ?? [];
+  if (swapped.length) next.swappedSpreads = swapped;
+  else delete next.swappedSpreads;
+  return { zine: next, lostPages };
 }
 
 /** Swap photo/text sides: flips the layout and moves page content along. */
@@ -229,6 +299,25 @@ export function swapLayout(zine: Zine): Zine {
   return { ...zine, pages, layout: zine.layout === 'text-left' ? 'photo-left' : 'text-left' };
 }
 
+/** The other page of an inner spread (2 and 3, 4 and 5…); covers have none. */
+export function partnerPage(zine: Pick<Zine, 'pageCount'>, pageNumber: number): number {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return pageNumber;
+  return pageNumber % 2 === 0 ? pageNumber + 1 : pageNumber - 1;
+}
+
+/** Swap photo/text sides for the one spread holding this page; content moves with its side. */
+export function swapSpread(zine: Zine, pageNumber: number): Zine {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return zine;
+  const left = pageNumber - (pageNumber % 2);
+  const pages = zine.pages.slice();
+  [pages[left - 1], pages[left]] = [pages[left]!, pages[left - 1]!];
+  const old = zine.swappedSpreads ?? [];
+  const next = old.includes(left) ? old.filter((n) => n !== left) : [...old, left].sort((a, b) => a - b);
+  const out: Zine = { ...zine, pages, swappedSpreads: next };
+  if (!next.length) delete out.swappedSpreads;
+  return out;
+}
+
 /** Deep copy with a new id; imageIdMap renames photo references. */
 export function duplicateZine(zine: Zine, imageIdMap: Readonly<Record<string, string>>, deps: ModelDeps = {}): Zine {
   const copy: Zine = JSON.parse(JSON.stringify(zine));
@@ -238,7 +327,9 @@ export function duplicateZine(zine: Zine, imageIdMap: Readonly<Record<string, st
   copy.createdAt = nowOf(deps);
   copy.updatedAt = copy.createdAt;
   for (const p of copy.pages) {
-    if (p.photo?.imageId && imageIdMap[p.photo.imageId]) p.photo.imageId = imageIdMap[p.photo.imageId]!;
+    for (const ph of [p.photo, ...(p.items ?? []).map((it) => it.photo)]) {
+      if (ph?.imageId && imageIdMap[ph.imageId]) ph.imageId = imageIdMap[ph.imageId]!;
+    }
   }
   return copy;
 }

@@ -1,10 +1,10 @@
-// ZineMaker — app-wide configuration.
+// AmaaZine — app-wide configuration.
 // Ported from zinemaker-handoff/app/js/config.js (M1). Everything a product
 // decision might change lives here: the name, tier rules, text limits, print
 // settings. Pure: no DOM, so it ports 1:1 to a Dart `const` config (M2).
 
 export const APP = {
-  name: 'ZineMaker', // working title, rename here only
+  name: 'AmaaZine',
   version: '0.5.0', // SemVer, kept in sync with app/pubspec.yaml (D12)
 } as const;
 
@@ -85,14 +85,15 @@ export const SUPABASE = {
  */
 export const EMAIL_SIGN_IN: boolean = false;
 
-export function isAllowed(featureKey: string, proUnlocked: boolean): boolean {
-  const tier = TIERS[featureKey];
-  if (tier === undefined) return false; // unknown features stay locked
-  return tier === 'free' || Boolean(proUnlocked);
+// ZineMaker is fully free (Milan, 2026-12-16): nothing is locked. The tier map
+// above stays only so the Pro pass and account code keep compiling; every
+// feature is allowed and none is shown as Pro.
+export function isAllowed(_featureKey: string, _proUnlocked: boolean): boolean {
+  return true;
 }
 
-export function isProFeature(featureKey: string): boolean {
-  return TIERS[featureKey] === 'pro';
+export function isProFeature(_featureKey: string): boolean {
+  return false;
 }
 
 // Formats offered on the New Zine screen.

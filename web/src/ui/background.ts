@@ -1,6 +1,6 @@
 // Background (paper style) controls: pattern pickers and the zine-wide sheet.
 // Ported from the demo's ui/background.js.
-import { h, icon, openSheet, segmented, slider, type SegOption } from './dom.ts';
+import { h, icon, segmented, slider, type SegOption } from './dom.ts';
 import { BACKGROUND, type BackgroundSettings, type InkKey, type PatternKey, type PhotoMat } from '../core/config.ts';
 import { zineBackground, type Zine } from '../core/model.ts';
 import type { App } from '../app/app.ts';
@@ -21,35 +21,30 @@ export function patternOptions(app: App, { withDefault = false, icons = true } =
   return withDefault ? [{ value: 'inherit', label: 'Same as zine' }, ...opts] : opts;
 }
 
-/** True if the pattern can be chosen; otherwise opens the upgrade sheet. */
-export function canUsePattern(app: App, pattern: string): boolean {
-  const feature = patterns().find((p) => p.key === pattern)?.feature;
-  if (!feature || app.isAllowed(feature)) return true;
-  app.openUpgrade();
-  return false;
+/** Every pattern is free now. */
+export function canUsePattern(_app: App, _pattern: string): boolean {
+  return true;
 }
 
-export interface BackgroundSheetOptions {
+export interface BackgroundControlsOptions {
   app: App;
   zine: Zine;
   /** Called with the full new background after every change; `live` while a slider moves. */
   onChange: (bg: BackgroundSettings, live?: boolean) => void;
   onResetPages?: () => void;
   hasOverrides?: () => boolean;
-  drawPreview?: (canvas: HTMLCanvasElement, bg: BackgroundSettings) => void;
 }
 
-/** Zine-wide background sheet. */
-export function openBackgroundSheet({ app, zine, onChange, onResetPages, hasOverrides, drawPreview }: BackgroundSheetOptions): void {
+/**
+ * The zine-wide background controls, shown in the editor panel so the page
+ * stays in view while they are adjusted (#38).
+ */
+export function backgroundSettingsControls({ app, zine, onChange, onResetPages, hasOverrides }: BackgroundControlsOptions): HTMLElement[] {
   let bg = zineBackground(zine);
   const set = (patch: Partial<BackgroundSettings>, live = false) => {
     bg = { ...bg, ...patch };
     onChange(bg, live);
-    paint();
   };
-
-  const previewCanvas = h('canvas', { class: 'bg-preview', 'aria-hidden': 'true' });
-  const paint = () => drawPreview?.(previewCanvas, bg);
 
   // pattern for every page
   const pattern = segmented({
@@ -77,8 +72,6 @@ export function openBackgroundSheet({ app, zine, onChange, onResetPages, hasOver
     },
   });
 
-  // Pro fine-tune
-  const fineLocked = !(app.isAllowed('background.spacing') && app.isAllowed('background.color') && app.isAllowed('background.opacity'));
   const spacingChips = BACKGROUND.spacingOptionsMm.map((mm) => {
     const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(mm === bg.spacingMm), text: `${mm} mm` });
     b.addEventListener('click', () => {
@@ -112,7 +105,7 @@ export function openBackgroundSheet({ app, zine, onChange, onResetPages, hasOver
   });
   const fineFields = h(
     'fieldset',
-    { class: 'controls', disabled: fineLocked },
+    { class: 'controls' },
     h('legend', { class: 'sr-only', text: 'Spacing, ink colour and strength' }),
     h('p', { class: 'field-label', text: 'Spacing' }),
     h('div', { class: 'chips wrap' }, spacingChips),
@@ -122,18 +115,9 @@ export function openBackgroundSheet({ app, zine, onChange, onResetPages, hasOver
   );
   const fine = h(
     'div',
-    { class: `fine${fineLocked ? ' is-locked' : ''}` },
-    h('div', { class: 'fine-head' }, h('p', { class: 'li-title', text: 'Fine-tune' }), h('span', { class: 'pro-badge' }, icon(fineLocked ? 'lock' : 'sparkle', 14), 'Pro')),
-    fineLocked ? h('p', { class: 'note', text: 'Free zines print a 5 mm grid in light grey. Pro lets you change the spacing, ink colour and strength.' }) : null,
+    { class: 'fine' },
+    h('div', { class: 'fine-head' }, h('p', { class: 'li-title', text: 'Fine-tune' })),
     fineFields,
-    fineLocked
-      ? h('button', {
-          class: 'lock-cover',
-          type: 'button',
-          'aria-label': 'Spacing, ink colour and strength are Pro features. See what’s in Pro',
-          onClick: () => app.openUpgrade(),
-        })
-      : null,
   );
 
   const reset = h('button', { class: 'link-btn', type: 'button', text: 'Set every page back to this default' });
@@ -143,28 +127,18 @@ export function openBackgroundSheet({ app, zine, onChange, onResetPages, hasOver
   });
   reset.hidden = !hasOverrides?.();
 
-  openSheet({
-    title: 'Zine background',
-    className: 'bg-sheet',
-    body: [
-      h(
-        'div',
-        { class: 'bg-top' },
-        previewCanvas,
-        h(
-          'div',
-          { class: 'group' },
-          h('p', { class: 'field-label', text: 'All pages' }),
-          pattern,
-          h('p', { class: 'note', text: 'Any page can still pick its own background in the editor.' }),
-          reset,
-        ),
-      ),
-      h('div', { class: 'group' }, h('p', { class: 'field-label', text: 'Around photos in Fit mode' }), mat),
-      fine,
-    ],
-  });
-  paint();
+  return [
+    h(
+      'div',
+      { class: 'group' },
+      h('p', { class: 'field-label', text: 'All pages' }),
+      pattern,
+      h('p', { class: 'note', text: 'Any page can still pick its own background.' }),
+      reset,
+    ),
+    h('div', { class: 'group' }, h('p', { class: 'field-label', text: 'Around photos in Fit mode' }), mat),
+    fine,
+  ];
 }
 
 /** A small CSS swatch that looks like the pattern, for chips. */

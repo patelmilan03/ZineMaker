@@ -11,7 +11,7 @@
         "name": "APP"
       },
       "expected": {
-        "name": "ZineMaker",
+        "name": "AmaaZine",
         "version": "0.5.0"
       }
     },
@@ -395,7 +395,7 @@
         "featureKey": "pages.12",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed pages.12 pro=true",
@@ -412,7 +412,7 @@
       "input": {
         "featureKey": "pages.12"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed pages.16 pro=false",
@@ -421,7 +421,7 @@
         "featureKey": "pages.16",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed pages.16 pro=true",
@@ -438,7 +438,7 @@
       "input": {
         "featureKey": "pages.16"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed pages.20 pro=false",
@@ -447,7 +447,7 @@
         "featureKey": "pages.20",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed pages.20 pro=true",
@@ -464,7 +464,7 @@
       "input": {
         "featureKey": "pages.20"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed paper.a4 pro=false",
@@ -525,7 +525,7 @@
         "featureKey": "paper.a3",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed paper.a3 pro=true",
@@ -542,7 +542,7 @@
       "input": {
         "featureKey": "paper.a3"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed paper.a5 pro=false",
@@ -551,7 +551,7 @@
         "featureKey": "paper.a5",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed paper.a5 pro=true",
@@ -568,7 +568,7 @@
       "input": {
         "featureKey": "paper.a5"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed photo.fillFit pro=false",
@@ -629,7 +629,7 @@
         "featureKey": "layout.change",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed layout.change pro=true",
@@ -646,7 +646,7 @@
       "input": {
         "featureKey": "layout.change"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed layout.swap pro=false",
@@ -681,7 +681,7 @@
         "featureKey": "layout.custom",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed layout.custom pro=true",
@@ -698,7 +698,7 @@
       "input": {
         "featureKey": "layout.custom"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed background.squares pro=false",
@@ -733,7 +733,7 @@
         "featureKey": "background.dots",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed background.dots pro=true",
@@ -750,7 +750,7 @@
       "input": {
         "featureKey": "background.dots"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed background.photoMat pro=false",
@@ -785,7 +785,7 @@
         "featureKey": "background.spacing",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed background.spacing pro=true",
@@ -802,7 +802,7 @@
       "input": {
         "featureKey": "background.spacing"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed background.color pro=false",
@@ -811,7 +811,7 @@
         "featureKey": "background.color",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed background.color pro=true",
@@ -828,7 +828,7 @@
       "input": {
         "featureKey": "background.color"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed background.opacity pro=false",
@@ -837,7 +837,7 @@
         "featureKey": "background.opacity",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed background.opacity pro=true",
@@ -854,7 +854,7 @@
       "input": {
         "featureKey": "background.opacity"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed text.align pro=false",
@@ -915,7 +915,7 @@
         "featureKey": "font.mono",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed font.mono pro=true",
@@ -932,7 +932,7 @@
       "input": {
         "featureKey": "font.mono"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed font.sans pro=false",
@@ -993,7 +993,7 @@
         "featureKey": "font.hand",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed font.hand pro=true",
@@ -1010,7 +1010,7 @@
       "input": {
         "featureKey": "font.hand"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed font.display pro=false",
@@ -1019,7 +1019,7 @@
         "featureKey": "font.display",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed font.display pro=true",
@@ -1036,7 +1036,7 @@
       "input": {
         "featureKey": "font.display"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed font.condensed pro=false",
@@ -1045,7 +1045,7 @@
         "featureKey": "font.condensed",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed font.condensed pro=true",
@@ -1062,7 +1062,7 @@
       "input": {
         "featureKey": "font.condensed"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed zines.unlimited pro=false",
@@ -1071,7 +1071,7 @@
         "featureKey": "zines.unlimited",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed zines.unlimited pro=true",
@@ -1088,7 +1088,7 @@
       "input": {
         "featureKey": "zines.unlimited"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed exports.unlimited pro=false",
@@ -1097,7 +1097,7 @@
         "featureKey": "exports.unlimited",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed exports.unlimited pro=true",
@@ -1114,7 +1114,7 @@
       "input": {
         "featureKey": "exports.unlimited"
       },
-      "expected": true
+      "expected": false
     },
     {
       "name": "isAllowed no.such.feature pro=false",
@@ -1123,7 +1123,7 @@
         "featureKey": "no.such.feature",
         "proUnlocked": false
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isAllowed no.such.feature pro=true",
@@ -1132,7 +1132,7 @@
         "featureKey": "no.such.feature",
         "proUnlocked": true
       },
-      "expected": false
+      "expected": true
     },
     {
       "name": "isProFeature no.such.feature",

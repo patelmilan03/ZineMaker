@@ -390,7 +390,7 @@ List<TextRun> lineRuns(
       final sw = charEm(32, si) * sizeMm + gapExtra;
       final st = styleAt(marks, si);
       if (st.underline && styleAt(marks, a).underline) {
-        runs.add(TextRun(text: ' ', x: cx, w: sw, bold: baseBold || st.bold, italic: st.italic, underline: true));
+        runs.add(TextRun(text: ' ', x: cx, w: sw, bold: baseBold != st.bold, italic: st.italic, underline: true));
       }
       cx += sw;
     }
@@ -398,7 +398,7 @@ List<TextRun> lineRuns(
     for (final c in codePointsOf(text, a, b)) {
       if (c.cp == 13) continue;
       final st = styleAt(marks, c.i);
-      final bold = baseBold || st.bold;
+      final bold = baseBold != st.bold;
       final cw = charEm(c.cp, c.i) * sizeMm;
       final ch = String.fromCharCode(c.cp);
       if (run != null && run.bold == bold && run.italic == st.italic && run.underline == st.underline) {

@@ -224,6 +224,16 @@ export function resolvePhoto(slot: Box, photo: PhotoTransform, imgW: number, img
   };
 }
 
+/**
+ * How far a photo can move each way, as a fraction of its visible box
+ * (0 when it has no room to move). Used by the advanced position sliders.
+ */
+export function panLimitFractions(slot: Box, photo: PhotoTransform, imgW: number, imgH: number): { x: number; y: number } {
+  const x = resolvePhoto(slot, { ...photo, panX: 1e6, panY: 0 }, imgW, imgH).panX;
+  const y = resolvePhoto(slot, { ...photo, panX: 0, panY: 1e6 }, imgW, imgH).panY;
+  return { x: Math.abs(x), y: Math.abs(y) };
+}
+
 /** Pixels a photo needs to fill a box of this size (mm) at a given print resolution. */
 export function pixelsFor(wMm: number, hMm: number, dpi: number): { w: number; h: number } {
   return { w: Math.ceil((wMm / 25.4) * dpi), h: Math.ceil((hMm / 25.4) * dpi) };

@@ -28,8 +28,6 @@ class LibraryState {
   /// True on the load that seeded the library: a first install.
   final bool firstRun;
 
-  /// Free users get [freeZineLimit] zines of their own, ever.
-  bool get canCreate => isAllowed('zines.unlimited') || zinesCreated < freeZineLimit;
 
   /// Oldest first, the carousel's order.
   final List<Zine> zines;
@@ -49,7 +47,7 @@ class LibraryState {
     return null;
   }
 
-  bool isAllowed(String feature) => isAllowedFeature(feature, pro);
+  bool isAllowed(String feature) => true;
 
   List<Zine> get filtered {
     final q = search.trim().toLowerCase();

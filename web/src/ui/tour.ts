@@ -1,10 +1,9 @@
-// The first-run tour (D19): a spotlight over the real screens, 12 steps from
+// The first-run tour (D19): a spotlight over the real screens, 17 steps from
 // the library to the exported PDF. Tapping the highlighted spot or "Next" does
 // the same thing. The Android twin is app/lib/ui/tour/tour.dart: keep the
 // steps the same. Targets are elements marked data-tour="<id>".
 import { h, icon, openSheet } from './dom.ts';
 import * as store from '../app/storage.ts';
-import { FREE_ZINE_LIMIT, FREE_EXPORTS_PER_MONTH } from '../core/config.ts';
 import type { App, Params, ScreenName } from '../app/app.ts';
 
 type Screen = 'home' | 'soft' | 'new' | 'editor' | 'preview' | 'export';
@@ -24,17 +23,23 @@ export const TOUR_STEPS: readonly Step[] = [
   { screen: 'home', target: 'new', title: 'Start a zine', text: 'Press New. We’ll make a third one together.' },
   { screen: 'new', target: 'format', title: 'Format and paper', text: 'A mini-zine is one sheet, 8 pages and one cut. The form is filled in for you.' },
   { screen: 'new', target: 'create', title: 'Create it', text: 'Press Create. It opens Field Notes, already filled in.' },
-  { screen: 'editor', target: 'photo', title: 'The cover photo', text: 'Replace or adjust the photo here. This is optional.' },
+  { screen: 'editor', target: 'photo', title: 'The cover photo', text: 'Replace the photo here. This is optional.' },
   { screen: 'editor', target: 'cover-title', title: 'The cover title', text: 'Type here to change the words on the cover.' },
+  { screen: 'editor', target: 'spread', title: 'Tap to edit', text: 'Tap the photo, the title or a box on the page and its tools show up in the settings. Done brings you back.' },
   { screen: 'editor', target: 'strip', title: 'Other pages', text: 'Pick a page in this strip to add photos and words to it.', page: 5 },
-  { screen: 'editor', target: 'editor-preview', title: 'Preview it', text: 'Press the book to flip through your zine.', page: 5 },
+  { screen: 'editor', target: 'page-kind', title: 'Photo or text', text: 'Any inside page can hold a photo or words. The back cover can take a photo too.', page: 5 },
+  { screen: 'editor', target: 'full-bleed', title: 'Margins or full page', text: 'Choose for each page, or use one choice on every page.', page: 4 },
+  { screen: 'editor', target: 'add-box', title: 'Add your own boxes', text: 'Put extra text or photo boxes on any page, and give text its own font and colour. While you drag a box, guide lines show the page centre.', page: 4 },
+  { screen: 'editor', target: 'editor-preview', title: 'Preview it', text: 'Press the book to flip through your zine.', page: 4 },
   { screen: 'preview', target: 'fold', title: 'How to fold', text: 'Press How to fold to watch it. Close it to come back to the tour.' },
   { screen: 'preview', target: 'to-export', title: 'Export', text: 'Happy with it? Press Export PDF.' },
-  { screen: 'export', target: 'export-pdf', title: 'Make the PDF', text: 'Press Export PDF to save it. The tour’s PDF doesn’t use a free export. Next finishes without one.' },
+  { screen: 'export', target: 'file-type', title: 'Pick a file type', text: 'PDF is best for printing. JPEG or PNG saves the same printable sheet as a picture.' },
+  { screen: 'export', target: 'export-pdf', title: 'Save it', text: 'Press Export to save it. The tour’s export doesn’t use a free one. Next finishes without one.' },
 ];
 
-const CREATE_STEP = 4;
-const FOLD_STEP = 9;
+const stepOf = (target: string): number => TOUR_STEPS.findIndex((s) => s.target === target);
+const CREATE_STEP = stepOf('create');
+const FOLD_STEP = stepOf('fold');
 /** What covers the screen: sheets, dialogs and the fold tutorial. */
 const COVERS = '.backdrop, .fold3d';
 
@@ -127,7 +132,13 @@ async function showFold(): Promise<void> {
 export function tourWentTo(name: ScreenName, fromPop: boolean): void {
   if (!tourActive() || moving) return;
   if (fromPop) return void goTo(Math.max(0, step - 1), true); // browser Back
-  const expected: Record<number, ScreenName> = { 0: 'preview', 2: 'new', [CREATE_STEP]: 'editor', 8: 'preview', 10: 'export' };
+  const expected: Record<number, ScreenName> = {
+    [stepOf('library')]: 'preview',
+    [stepOf('new')]: 'new',
+    [CREATE_STEP]: 'editor',
+    [stepOf('editor-preview')]: 'preview',
+    [stepOf('to-export')]: 'export',
+  };
   if (expected[step] === name) {
     step += 1;
     draw();
@@ -164,6 +175,7 @@ function end(): void {
 
 // ---------------------------------------------------------------- overlay
 let blocks: HTMLElement[] = [];
+let shades: HTMLElement[] = [];
 let ring: HTMLElement;
 let card: HTMLElement;
 let titleEl: HTMLElement;
@@ -175,6 +187,8 @@ let nextLabel: HTMLElement;
 function build(): void {
   layer?.remove();
   blocks = [0, 1, 2, 3].map(() => h('div', { class: 'tour-block' }));
+  // Dim the rest of a scrolling panel around the target. They let touches through, so the panel still scrolls.
+  shades = [0, 1, 2, 3].map(() => h('div', { class: 'tour-shade' }));
   ring = h('div', { class: 'tour-ring' });
   titleEl = h('p', { class: 'li-title' });
   textEl = h('p', { class: 'li-sub' });
@@ -194,7 +208,7 @@ function build(): void {
       h('button', { class: 'btn primary sm', type: 'button', 'data-testid': 'tour-next', onClick: next }, nextLabel),
     ),
   );
-  layer = h('div', { class: 'tour-layer' }, ...blocks, ring, card);
+  layer = h('div', { class: 'tour-layer' }, ...blocks, ...shades, ring, card);
   document.body.appendChild(layer);
   draw();
   cancelAnimationFrame(raf);
@@ -243,7 +257,7 @@ function follow(): void {
   const H = window.innerHeight;
   if (!els.length) {
     px(blocks[0]!, 0, 0, W, H);
-    blocks.slice(1).forEach((b) => px(b, 0, 0, 0, 0));
+    [...blocks.slice(1), ...shades].forEach((b) => px(b, 0, 0, 0, 0));
     ring.hidden = true;
     return;
   }
@@ -253,7 +267,7 @@ function follow(): void {
   }
   let rect = union(els.map((el) => el.getBoundingClientRect()));
   // Inside a scrolling area (the editor's settings): the whole area stays reachable so it
-  // can be scrolled, and the ring only shows the part of the target that is in view.
+  // can be scrolled, but only the part of the target that is in view is lit (#103).
   const area = scrollArea(els[0]!);
   let ringRect: Rect | null = rect;
   if (area) {
@@ -270,6 +284,18 @@ function follow(): void {
   px(blocks[2]!, 0, y, x, y2 - y);
   px(blocks[3]!, x2, y, W - x2, y2 - y);
   ring.hidden = !ringRect;
+  // Within a scrolling area, shade everything around the target (all of it when the target is out of view).
+  if (area) {
+    const lit = ringRect ?? { left: x, top: y, right: x, bottom: y };
+    const lx = Math.max(x, lit.left - 6);
+    const ly = Math.max(y, lit.top - 6);
+    const lx2 = ringRect ? Math.min(x2, lit.right + 6) : x;
+    const ly2 = ringRect ? Math.min(y2, lit.bottom + 6) : y;
+    px(shades[0]!, x, y, x2 - x, ly - y);
+    px(shades[1]!, x, ly2, x2 - x, y2 - ly2);
+    px(shades[2]!, x, ly, lx - x, ly2 - ly);
+    px(shades[3]!, lx2, ly, x2 - lx2, ly2 - ly);
+  } else shades.forEach((s) => px(s, 0, 0, 0, 0));
   if (ringRect) px(ring, Math.max(0, ringRect.left - 6), Math.max(0, ringRect.top - 6), Math.min(W, ringRect.right + 6) - Math.max(0, ringRect.left - 6), Math.min(H, ringRect.bottom + 6) - Math.max(0, ringRect.top - 6));
   // The card keeps to the half of the screen the spotlight isn't in.
   card.classList.toggle('top', Boolean(TOUR_STEPS[step]!.cardTop) || (y + y2) / 2 > H / 2);
@@ -303,45 +329,16 @@ function scrollArea(el: HTMLElement): HTMLElement | null {
 let foldSeen = false;
 
 // ---------------------------------------------------------------- end card
-// Add to these lists as features arrive; `soon` marks what isn't built yet.
-const FREE: Array<[string, boolean?]> = [
-  ['Edit the 3 sample zines (their layout stays)'],
-  [`${FREE_ZINE_LIMIT} zine of your own`],
-  [`${FREE_EXPORTS_PER_MONTH} PDF exports a month`],
-  ['3 built-in layouts plus 1 custom layout', true],
-];
-const PRO: Array<[string, boolean?]> = [
-  ['Unlimited zines and exports'],
-  ['12, 16 and 20 page booklets'],
-  ['A3 and A5 paper'],
-  ['Pro fonts'],
-  ['Dot grid and paper controls'],
-  ['More layouts and free-form layout', true],
-  ['Saved templates, synced across devices', true],
-  ['No ads', true],
-];
-
 function showEndCard(): void {
-  const list = (title: string, lines: Array<[string, boolean?]>) =>
-    h(
-      'section',
-      { class: 'tour-list' },
-      h('p', { class: 'li-title', text: title }),
-      h('ul', {}, lines.map(([text, soon]) => h('li', {}, h('span', { text }), soon ? h('span', { class: 'tour-soon', text: 'Soon' }) : null))),
-    );
   const done = h('button', { class: 'btn primary wide', type: 'button', text: 'Start making', onClick: () => sheet.close() });
-  const pro = h('button', { class: 'btn secondary wide', type: 'button', text: 'See Pro', onClick: () => app.openUpgrade() });
   // Opened after the move home, which closes any open sheets.
   let sheet: ReturnType<typeof openSheet>;
   setTimeout(() => {
     sheet = openSheet({
       title: 'That’s a zine',
       body: [
-        list('Free', FREE),
-        list('Pro', PRO),
-        h('p', { class: 'note', text: 'Your own zine uses your one free slot, and deleting it doesn’t give the slot back.' }),
-        h('p', { class: 'note', text: 'Get Pro any time: Menu, then What’s in Pro. Buying is coming soon.' }),
-        h('div', { class: 'stack' }, done, pro),
+        h('p', { class: 'sheet-lede', text: 'AmaaZine is free: make as many zines as you like and export as often as you want.' }),
+        h('div', { class: 'stack' }, done),
       ],
     });
   }, 300);
