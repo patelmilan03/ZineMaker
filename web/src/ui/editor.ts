@@ -2076,10 +2076,12 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const pg = views[0]?.wrap;
     if (!pg) return;
     const pw = pg.offsetWidth;
-    toolbar.style.width = `${Math.round(pw * 1.25)}px`;
+    // 1.25 pages wide, but never too narrow to hold its buttons (tall, narrow accordion pages).
+    const tbW = Math.min(Math.max(pw * 1.25, 340), Math.max(200, stage.clientWidth - 16));
+    toolbar.style.width = `${Math.round(tbW)}px`;
     if (tbPos) {
       const sr = stage.getBoundingClientRect();
-      const w = pw * 1.25;
+      const w = tbW;
       tbPos.x = clamp(tbPos.x, 4, Math.max(4, sr.width - w - 4));
       tbPos.y = clamp(tbPos.y, 4, Math.max(4, sr.height - toolbar.offsetHeight - 4));
       toolbar.classList.add('free');

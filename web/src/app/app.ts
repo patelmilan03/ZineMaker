@@ -472,7 +472,7 @@ export const app = {
 
   /** Mini-zines get the 3D walkthrough; booklets (and fallbacks) get pictures. */
   async openFoldHelp(format: FormatKey, zine?: Zine): Promise<void> {
-    if (format === 'mini' && zine) {
+    if ((format === 'mini' || format === 'poster') && zine) {
       try {
         const mod = await import('../tutorial/foldsheet.ts');
         await mod.openFoldTutorial(app, zine);
@@ -487,7 +487,7 @@ export const app = {
   openFoldSteps2D(format: FormatKey, note?: string): void {
     const steps = foldSteps(format);
     openSheet({
-      title: format === 'mini' ? 'How to fold a mini-zine' : 'How to fold a booklet',
+      title: format === 'mini' || format === 'poster' ? 'How to fold a mini-zine' : format === 'accordion' ? 'How to fold an accordion' : 'How to fold a booklet',
       className: 'fold-help',
       body: [
         note ? h('p', { class: 'note', text: note }) : null,

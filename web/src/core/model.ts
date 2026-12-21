@@ -223,6 +223,8 @@ export function spreadsOf(zine: Pick<Zine, 'pageCount'>): number[][] {
 export function formatLabel(zine: Pick<Zine, 'format' | 'paper'> & { pageCount?: number }): string {
   const paper = PAPERS[zine.paper]?.label ?? zine.paper;
   if (zine.format === 'mini') return `${FORMATS.mini.label} · ${paper}`;
+  if (zine.format === 'accordion') return `Accordion · ${paper}`;
+  if (zine.format === 'poster') return `Poster zine · ${paper}`;
   if (zine.pageCount === 4) return `Single folio · ${paper}`;
   return `Booklet · ${paper}`;
 }
@@ -274,7 +276,7 @@ export interface FormatChange {
  * pages from the end. A mini-zine is always 8 pages.
  */
 export function changeFormat(zine: Zine, format: FormatKey, pageCount: number): FormatChange {
-  const count = format === 'mini' ? 8 : pageCount;
+  const count = format === 'booklet' ? pageCount : 8;
   validatePageCount(format, count);
   const old = zine.pages;
   const innerOld = old.slice(1, -1);
@@ -462,3 +464,6 @@ export function setSpanSpread(zine: Zine, pageNumber: number, on: boolean): Zine
   else delete next.spanSpreads;
   return next;
 }
+
+/** The zine as its poster side prints: page 1 at the size of the whole sheet. */
+export const posterSheetZine = (zine: Zine): Zine => ({ ...zine, format: 'posterSheet' });

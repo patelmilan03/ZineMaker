@@ -1,10 +1,10 @@
 // Export: paper choice, a preview of the printed sheets, PDF + test sheet.
 // Ported from the demo's ui/export.js; the PDF comes from M3's pipeline.
 import { h, icon, fab, toast, segmented } from './dom.ts';
-import { impose, printInstructions, type Imposition } from '../core/imposition.ts';
+import { impose, printInstructions, sheetsOfPlan, POSTER_PAGE, type Imposition } from '../core/imposition.ts';
 import { PAPERS, isProFeature } from '../core/config.ts';
 import { suppliesFor } from '../core/imposition.ts';
-import { formatLabel, pageImageIds, type Zine } from '../core/model.ts';
+import { formatLabel, pageImageIds, posterSheetZine, type Zine } from '../core/model.ts';
 import { renderPageToCanvas } from '../render/render.ts';
 import { peekPreview, preloadPreviews } from '../images/images.ts';
 import { pdfFilename, imagesFilename } from '../pdf/filename.ts';
@@ -163,7 +163,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ rendering
   function sync(): void {
     const plan = impose(zine.format, zine.pageCount, zine.paper);
-    const sheets = zine.format === 'mini' ? 1 : plan.sides.length / 2;
+    const sheets = sheetsOfPlan(plan);
     summary.textContent = `${formatLabel(zine)} · ${zine.pageCount} pages · ${sheets} ${sheets === 1 ? 'sheet' : 'sheets'}`;
     paperChips.forEach((c) => {
       c.setAttribute('aria-pressed', String(c.dataset.paper === zine.paper));
@@ -173,7 +173,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     suppliesList.textContent = '';
     suppliesFor(zine.format).forEach((s) => suppliesList.appendChild(h('li', { text: s })));
     printInstructions(zine.format).steps.forEach((s) => steps.appendChild(h('li', { text: s })));
-    if (zine.format === 'mini') steps.appendChild(h('li', { text: 'Cut only the dashed line in the middle, then fold (see How to fold).' }));
+    if (zine.format === 'mini' || zine.format === 'poster') steps.appendChild(h('li', { text: 'Cut only the dashed line in the middle, then fold (see How to fold).' }));
+    else if (zine.format === 'accordion') steps.appendChild(h('li', { text: 'Glue the right edge of sheet 1 to the left edge of sheet 2, then fold the strip zigzag.' }));
     else steps.appendChild(h('li', { text: 'Fold the stack in half and staple twice along the fold.' }));
     const foldLink = h('button', { class: 'link-btn', type: 'button', onClick: () => app.openFoldHelp(zine.format, zine) }, 'How to fold');
     steps.appendChild(h('li', { class: 'plain' }, foldLink));
@@ -198,7 +199,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, c.width, c.height);
       side.cells.forEach((cell) => {
-        const { canvas } = renderPageToCanvas(zine, cell.page, cell.widthMm * k, {
+        const poster = cell.page === POSTER_PAGE;
+        const { canvas } = renderPageToCanvas(poster ? posterSheetZine(zine) : zine, poster ? 1 : cell.page, cell.widthMm * k, {
           target: 'print',
           getImage: peekPreview,
           rotate180: cell.rotation === 180,
@@ -210,7 +212,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         ctx.strokeRect(cell.xMm * k + 0.5, cell.yMm * k + 0.5, cell.widthMm * k - 1, cell.heightMm * k - 1);
         // page number tag
         ctx.save();
-        const tag = String(cell.page);
+        const tag = poster ? 'Poster' : String(cell.page);
         const fs = Math.max(10, 11 * dpr);
         ctx.font = `800 ${fs}px "Nunito Variable", Nunito, system-ui, sans-serif`;
         const tw = ctx.measureText(tag).width + fs * 0.9;

@@ -37,8 +37,8 @@ Everything in AmaaZine is free today (`isAllowed()` returns true for every key).
 | Feature | Tier key | Status |
 |---|---|---|
 | Single folio (4-page sheet folded in half) | `format.folio` | Built on web |
-| Accordion (8 panels, zigzag strip) | `format.accordion` | Planned |
-| Poster zine (poster on one side, 8 pages on the other) | `format.poster` | Planned |
+| Accordion (8 panels, two sheets glued into a zigzag strip) | `format.accordion` | Built on web |
+| Poster zine (cover photo as a poster on one side, mini-zine on the other) | `format.poster` | Built on web |
 | Two photos on a page, side by side or stacked | `layout.twoPhotos` | Built on web |
 | One photo across two facing pages | `layout.photoSpread` | Built on web |
 

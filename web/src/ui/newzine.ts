@@ -1,7 +1,7 @@
 // New Zine: choose format, page count and paper. Ported from the demo's ui/newzine.js.
 import { h, icon, fab } from './dom.ts';
 import { miniCardDiagram, bookletCardDiagram, soonDiagram } from './diagrams.ts';
-import { FORMATS, PAPERS, DEFAULT_PAPER, TEXT_LIMITS, BACKGROUND, isProFeature, type FormatKey, type PaperKey, type PatternKey } from '../core/config.ts';
+import { FORMATS, ACCORDION, POSTER, PAPERS, DEFAULT_PAPER, TEXT_LIMITS, BACKGROUND, isProFeature, type FormatKey, type PaperKey, type PatternKey } from '../core/config.ts';
 import { patternSwatch, canUsePattern } from './background.ts';
 import { pageSize, sheetSize, sheetCount } from '../core/imposition.ts';
 import { createZine, photoTemplate } from '../core/model.ts';
@@ -32,6 +32,8 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     diagram: bookletCardDiagram(),
   });
 
+  const accordionCard = formatCard({ key: 'accordion', title: ACCORDION.label, text: 'Eight tall panels in one long strip, folded zigzag like a fan. Two sheets, glued end to end.', diagram: soonDiagram('accordion') });
+  const posterCard = formatCard({ key: 'poster', title: POSTER.label, text: 'A mini-zine on one side of the sheet and a big poster of your cover photo on the other.', diagram: soonDiagram('poster') });
   const folioCard = formatCard({ key: 'folio', title: 'Single folio', text: 'One sheet folded in half: a cover, two inside pages and a back. Print on both sides.', diagram: soonDiagram('folio') });
 
   function formatCard({ key, title, text, diagram }: { key: FormatKey | 'folio'; title: string; text: string; diagram: string }): HTMLButtonElement {
@@ -48,7 +50,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
         choice.pageCount = 4;
       } else {
         choice.format = key;
-        if (key === 'mini' || choice.pageCount === 4) choice.pageCount = 8;
+        if (key !== 'booklet' || choice.pageCount === 4) choice.pageCount = 8;
       }
       sync();
     });
@@ -79,7 +81,6 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     'div',
     { class: 'soon-grid' },
     [
-      ['accordion', 'Accordion'],
       ['poster', 'Poster zine'],
     ].map(([k, label]) =>
       h(
@@ -179,10 +180,8 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
         'section',
         { class: 'block', 'aria-labelledby': 'fmt-h' },
         h('h2', { id: 'fmt-h', text: 'Format' }),
-        h('div', { class: 'format-grid' }, miniCard, bookletCard, folioCard),
+        h('div', { class: 'format-grid' }, miniCard, bookletCard, folioCard, accordionCard, posterCard),
         countRow,
-        h('h3', { class: 'sub', text: 'More formats coming soon' }),
-        soon,
       ),
       h(
         'section',
@@ -215,6 +214,8 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
 
   function sync(): void {
     const folio = choice.format === 'booklet' && choice.pageCount === 4;
+    accordionCard.setAttribute('aria-pressed', String(choice.format === 'accordion'));
+    posterCard.setAttribute('aria-pressed', String(choice.format === 'poster'));
     miniCard.setAttribute('aria-pressed', String(choice.format === 'mini'));
     bookletCard.setAttribute('aria-pressed', String(choice.format === 'booklet' && !folio));
     folioCard.setAttribute('aria-pressed', String(folio));
@@ -242,7 +243,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     const pageText = inches ? `${fmtMm(page.widthMm / 25.4)} × ${fmtMm(page.heightMm / 25.4)} in` : `${fmtMm(page.widthMm)} × ${fmtMm(page.heightMm)} mm`;
     const sheetText = inches ? '11 × 8.5 in' : `${sheet.widthMm} × ${sheet.heightMm} mm`;
     sizeNote.textContent = `${sheets} ${sheets === 1 ? 'sheet' : 'sheets'} of ${sheetText}, finished pages ${pageText}.`;
-    create.querySelector('span:last-child')!.textContent = choice.format === 'mini' ? 'Create mini-zine' : folio ? 'Create single folio' : `Create ${choice.pageCount}-page booklet`;
+    create.querySelector('span:last-child')!.textContent = choice.format === 'mini' ? 'Create mini-zine' : choice.format === 'accordion' ? 'Create accordion' : choice.format === 'poster' ? 'Create poster zine' : folio ? 'Create single folio' : `Create ${choice.pageCount}-page booklet`;
   }
   sync();
 
