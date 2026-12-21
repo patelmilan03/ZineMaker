@@ -37,6 +37,11 @@
         "layout.change": "pro",
         "layout.swap": "free",
         "layout.custom": "pro",
+        "format.folio": "pro",
+        "format.accordion": "pro",
+        "format.poster": "pro",
+        "layout.twoPhotos": "pro",
+        "layout.photoSpread": "pro",
         "background.squares": "free",
         "background.dots": "pro",
         "background.photoMat": "free",
@@ -86,7 +91,7 @@
         "booklet": {
           "key": "booklet",
           "label": "Stapled booklet",
-          "pageCounts": [8, 12, 16, 20]
+          "pageCounts": [4, 8, 12, 16, 20]
         }
       }
     },
@@ -697,6 +702,136 @@
       "fn": "isProFeature",
       "input": {
         "featureKey": "layout.custom"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed format.folio pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "format.folio",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed format.folio pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "format.folio",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature format.folio",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "format.folio"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed format.accordion pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "format.accordion",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed format.accordion pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "format.accordion",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature format.accordion",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "format.accordion"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed format.poster pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "format.poster",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed format.poster pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "format.poster",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature format.poster",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "format.poster"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed layout.twoPhotos pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "layout.twoPhotos",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed layout.twoPhotos pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "layout.twoPhotos",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature layout.twoPhotos",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "layout.twoPhotos"
+      },
+      "expected": false
+    },
+    {
+      "name": "isAllowed layout.photoSpread pro=false",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "layout.photoSpread",
+        "proUnlocked": false
+      },
+      "expected": true
+    },
+    {
+      "name": "isAllowed layout.photoSpread pro=true",
+      "fn": "isAllowed",
+      "input": {
+        "featureKey": "layout.photoSpread",
+        "proUnlocked": true
+      },
+      "expected": true
+    },
+    {
+      "name": "isProFeature layout.photoSpread",
+      "fn": "isProFeature",
+      "input": {
+        "featureKey": "layout.photoSpread"
       },
       "expected": false
     },

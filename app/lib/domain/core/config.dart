@@ -41,6 +41,12 @@ const Map<String, Tier> tiers = {
   'layout.change': Tier.pro,
   'layout.swap': Tier.free,
   'layout.custom': Tier.pro,
+  // Free today, planned Pro (see web/src/core/config.ts and docs/free-vs-pro.md).
+  'format.folio': Tier.pro,
+  'format.accordion': Tier.pro,
+  'format.poster': Tier.pro,
+  'layout.twoPhotos': Tier.pro,
+  'layout.photoSpread': Tier.pro,
   // Page backgrounds
   'background.squares': Tier.free,
   'background.dots': Tier.pro,
@@ -144,7 +150,7 @@ class FormatInfo {
 
 const formats = {
   ZineFormat.mini: FormatInfo(key: ZineFormat.mini, label: 'Mini-zine', pageCounts: [8]),
-  ZineFormat.booklet: FormatInfo(key: ZineFormat.booklet, label: 'Stapled booklet', pageCounts: [8, 12, 16, 20]),
+  ZineFormat.booklet: FormatInfo(key: ZineFormat.booklet, label: 'Stapled booklet', pageCounts: [4, 8, 12, 16, 20]),
 };
 
 class PaperInfo {

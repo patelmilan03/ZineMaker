@@ -32,7 +32,9 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     diagram: bookletCardDiagram(),
   });
 
-  function formatCard({ key, title, text, diagram }: { key: FormatKey; title: string; text: string; diagram: string }): HTMLButtonElement {
+  const folioCard = formatCard({ key: 'folio', title: 'Single folio', text: 'One sheet folded in half: a cover, two inside pages and a back. Print on both sides.', diagram: soonDiagram('folio') });
+
+  function formatCard({ key, title, text, diagram }: { key: FormatKey | 'folio'; title: string; text: string; diagram: string }): HTMLButtonElement {
     const b = h(
       'button',
       { class: 'format-card', type: 'button', 'aria-pressed': 'false', 'data-format': key },
@@ -41,15 +43,20 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
       h('span', { class: 'check', 'aria-hidden': 'true' }, icon('check', 16)),
     );
     b.addEventListener('click', () => {
-      choice.format = key;
-      if (key === 'mini') choice.pageCount = 8;
+      if (key === 'folio') {
+        choice.format = 'booklet';
+        choice.pageCount = 4;
+      } else {
+        choice.format = key;
+        if (key === 'mini' || choice.pageCount === 4) choice.pageCount = 8;
+      }
       sync();
     });
     return b;
   }
 
   // page counts (booklet only)
-  const countChips = FORMATS.booklet.pageCounts.map((n) => {
+  const countChips = FORMATS.booklet.pageCounts.filter((n) => n >= 8).map((n) => {
     const feature = `pages.${n}`;
     const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false' }, h('span', { text: `${n} pages` }));
     if (isProFeature(feature)) b.appendChild(h('span', { class: 'lock-ic' }, icon('lock', 14)));
@@ -74,7 +81,6 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     [
       ['accordion', 'Accordion'],
       ['poster', 'Poster zine'],
-      ['folio', 'Single folio'],
     ].map(([k, label]) =>
       h(
         'div',
@@ -173,7 +179,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
         'section',
         { class: 'block', 'aria-labelledby': 'fmt-h' },
         h('h2', { id: 'fmt-h', text: 'Format' }),
-        h('div', { class: 'format-grid' }, miniCard, bookletCard),
+        h('div', { class: 'format-grid' }, miniCard, bookletCard, folioCard),
         countRow,
         h('h3', { class: 'sub', text: 'More formats coming soon' }),
         soon,
@@ -208,8 +214,11 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
   host.appendChild(screen);
 
   function sync(): void {
-    [miniCard, bookletCard].forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.format === choice.format)));
-    countRow.hidden = choice.format !== 'booklet';
+    const folio = choice.format === 'booklet' && choice.pageCount === 4;
+    miniCard.setAttribute('aria-pressed', String(choice.format === 'mini'));
+    bookletCard.setAttribute('aria-pressed', String(choice.format === 'booklet' && !folio));
+    folioCard.setAttribute('aria-pressed', String(folio));
+    countRow.hidden = choice.format !== 'booklet' || folio;
     countChips.forEach((c) => {
       c.setAttribute('aria-pressed', String(Number(c.dataset.n) === choice.pageCount));
       c.classList.toggle('locked', !app.isAllowed(c.dataset.feature!));
@@ -233,7 +242,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     const pageText = inches ? `${fmtMm(page.widthMm / 25.4)} × ${fmtMm(page.heightMm / 25.4)} in` : `${fmtMm(page.widthMm)} × ${fmtMm(page.heightMm)} mm`;
     const sheetText = inches ? '11 × 8.5 in' : `${sheet.widthMm} × ${sheet.heightMm} mm`;
     sizeNote.textContent = `${sheets} ${sheets === 1 ? 'sheet' : 'sheets'} of ${sheetText}, finished pages ${pageText}.`;
-    create.querySelector('span:last-child')!.textContent = choice.format === 'mini' ? 'Create mini-zine' : `Create ${choice.pageCount}-page booklet`;
+    create.querySelector('span:last-child')!.textContent = choice.format === 'mini' ? 'Create mini-zine' : folio ? 'Create single folio' : `Create ${choice.pageCount}-page booklet`;
   }
   sync();
 

@@ -30,6 +30,13 @@ export const TIERS: Readonly<Record<string, Tier>> = {
   'layout.change': 'pro',
   'layout.swap': 'free', // moved from Pro (free-vs-pro.md)
   'layout.custom': 'pro',
+  // Free today, planned Pro (Milan, 2026-12-21). isAllowed() returns true for every key, so none of
+  // these is locked; the list is the record of what will move to Pro one day (docs/free-vs-pro.md).
+  'format.folio': 'pro',
+  'format.accordion': 'pro',
+  'format.poster': 'pro',
+  'layout.twoPhotos': 'pro',
+  'layout.photoSpread': 'pro',
   // Page backgrounds
   'background.squares': 'free',
   'background.dots': 'pro',
@@ -102,7 +109,7 @@ export type PaperKey = 'a4' | 'letter' | 'a3' | 'a5';
 
 export const FORMATS: Readonly<Record<FormatKey, { key: FormatKey; label: string; pageCounts: readonly number[] }>> = {
   mini: { key: 'mini', label: 'Mini-zine', pageCounts: [8] },
-  booklet: { key: 'booklet', label: 'Stapled booklet', pageCounts: [8, 12, 16, 20] },
+  booklet: { key: 'booklet', label: 'Stapled booklet', pageCounts: [4, 8, 12, 16, 20] }, // 4 pages is the Single folio
 };
 
 export const PAPERS: Readonly<Record<PaperKey, { key: PaperKey; label: string; detail: string }>> = {

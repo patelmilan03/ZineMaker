@@ -218,9 +218,10 @@ export function spreadsOf(zine: Pick<Zine, 'pageCount'>): number[][] {
   return readingSpreads(zine.pageCount);
 }
 
-export function formatLabel(zine: Pick<Zine, 'format' | 'paper'>): string {
+export function formatLabel(zine: Pick<Zine, 'format' | 'paper'> & { pageCount?: number }): string {
   const paper = PAPERS[zine.paper]?.label ?? zine.paper;
   if (zine.format === 'mini') return `${FORMATS.mini.label} · ${paper}`;
+  if (zine.pageCount === 4) return `Single folio · ${paper}`;
   return `Booklet · ${paper}`;
 }
 
