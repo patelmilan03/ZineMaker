@@ -62,6 +62,15 @@ export const PAPER_SIZES_MM: Readonly<Record<PaperKey, Size>> = {
 
 export const FORMAT_MINI = 'mini';
 export const FORMAT_BOOKLET = 'booklet';
+export const FORMAT_ACCORDION = 'accordion';
+export const FORMAT_POSTER = 'poster';
+export const FORMAT_POSTER_SHEET = 'posterSheet';
+
+/** Cell page number that means "the poster" (page 1 drawn at sheet size). */
+export const POSTER_PAGE = 0;
+
+/** Formats printed on one side of each sheet. */
+export const isSingleSided = (format: FormatKey): boolean => format === FORMAT_MINI || format === FORMAT_ACCORDION;
 
 export function sheetSize(paper: PaperKey): Size {
   const size = PAPER_SIZES_MM[paper];
@@ -80,6 +89,12 @@ export function pageSize(format: FormatKey, paper: PaperKey): Size {
     // Each sheet side holds two pages; folded in half along the short axis.
     return { widthMm: sheet.widthMm / 2, heightMm: sheet.heightMm };
   }
+  if (format === FORMAT_POSTER) return pageSize(FORMAT_MINI, paper); // the same eight small pages as a mini-zine
+  if (format === FORMAT_POSTER_SHEET) return sheet; // the poster itself
+  if (format === FORMAT_ACCORDION) {
+    // Four tall panels across each landscape sheet; two sheets make the strip.
+    return { widthMm: sheet.widthMm / 4, heightMm: sheet.heightMm };
+  }
   throw new Error(`Unknown format: ${format}`);
 }
 
@@ -87,6 +102,14 @@ export function validatePageCount(format: FormatKey, pageCount: number): void {
   if (!Number.isInteger(pageCount)) throw new Error('Page count must be a whole number');
   if (format === FORMAT_MINI) {
     if (pageCount !== 8) throw new Error('A mini-zine always has 8 pages');
+    return;
+  }
+  if (format === FORMAT_POSTER) {
+    if (pageCount !== 8) throw new Error('A poster zine always has 8 pages');
+    return;
+  }
+  if (format === FORMAT_ACCORDION) {
+    if (pageCount !== 8) throw new Error('An accordion always has 8 panels');
     return;
   }
   if (format === FORMAT_BOOKLET) {
@@ -199,16 +222,73 @@ export function imposeBooklet(pageCount: number, paper: PaperKey): Imposition {
   };
 }
 
+/**
+ * Accordion: 8 panels in a row, printed on two landscape sheets (one side each):
+ *   sheet 1: pages 1 2 3 4, sheet 2: pages 5 6 7 8.
+ * Glue the sheets end to end into one long strip, then fold it zigzag.
+ */
+export function imposeAccordion(paper: PaperKey): Imposition {
+  const sheet = sheetSize(paper);
+  const page = pageSize(FORMAT_ACCORDION, paper);
+  const sides: Side[] = [0, 1].map((i) => ({
+    sheetIndex: i,
+    side: 'front' as const,
+    cells: [0, 1, 2, 3].map((col) => ({
+      page: i * 4 + col + 1,
+      xMm: col * page.widthMm,
+      yMm: 0,
+      widthMm: page.widthMm,
+      heightMm: page.heightMm,
+      rotation: 0 as const,
+    })),
+    marks: [],
+  }));
+  return {
+    format: FORMAT_ACCORDION,
+    pageCount: 8,
+    paper,
+    sheetWidthMm: sheet.widthMm,
+    sheetHeightMm: sheet.heightMm,
+    pageWidthMm: page.widthMm,
+    pageHeightMm: page.heightMm,
+    duplex: 'single-sided',
+    sides,
+  };
+}
+
+/**
+ * Poster zine: one sheet, double-sided. Front: the mini-zine's eight pages and its one cut.
+ * Back: the poster, page 1 drawn at the size of the whole sheet (cell page POSTER_PAGE).
+ */
+export function imposePoster(paper: PaperKey): Imposition {
+  const mini = imposeMini(paper);
+  const front: Side = { ...mini.sides[0]!, sheetIndex: 0, side: 'front' };
+  const back: Side = {
+    sheetIndex: 0,
+    side: 'back',
+    cells: [{ page: POSTER_PAGE, xMm: 0, yMm: 0, widthMm: mini.sheetWidthMm, heightMm: mini.sheetHeightMm, rotation: 0 }],
+    marks: [],
+  };
+  return { ...mini, format: FORMAT_POSTER, duplex: 'short-edge', sides: [front, back] };
+}
+
+/** How many physical sheets a plan prints on. */
+export const sheetsOfPlan = (plan: Pick<Imposition, 'sides'>): number => new Set(plan.sides.map((s) => s.sheetIndex)).size;
+
 /** Entry point: format + page count + paper in, sheet positions out. */
 export function impose(format: FormatKey, pageCount: number, paper: PaperKey): Imposition {
   validatePageCount(format, pageCount);
   if (format === FORMAT_MINI) return imposeMini(paper);
+  if (format === FORMAT_ACCORDION) return imposeAccordion(paper);
+  if (format === FORMAT_POSTER) return imposePoster(paper);
   return imposeBooklet(pageCount, paper);
 }
 
 /** Number of physical sheets needed. */
 export function sheetCount(format: FormatKey, pageCount: number): number {
   validatePageCount(format, pageCount);
+  if (format === FORMAT_ACCORDION) return 2;
+  if (format === FORMAT_POSTER) return 1;
   return format === FORMAT_MINI ? 1 : pageCount / 4;
 }
 
@@ -237,11 +317,24 @@ export function leaves(pageCount: number): Array<{ front: number; back: number }
 /** Optional "what you'll need" list for putting a printed zine together. */
 export function suppliesFor(format: FormatKey): string[] {
   const common = ['A printer and paper', 'A ruler, to crease the folds'];
-  if (format === FORMAT_MINI) return [...common, 'Scissors, for the one cut', 'A glue stick, if a corner needs sticking down'];
+  if (format === FORMAT_MINI || format === FORMAT_POSTER) return [...common, 'Scissors, for the one cut', 'A glue stick, if a corner needs sticking down'];
+  if (format === FORMAT_ACCORDION) return [...common, 'A glue stick or tape, to join the two sheets', 'Scissors, to trim the strip'];
   return [...common, 'A stapler (a long-reach one is easiest)', 'Scissors or a paper trimmer, to tidy the edges', 'A glue stick, if a page needs sticking down'];
 }
 
 export function printInstructions(format: FormatKey): { duplex: Duplex; steps: string[] } {
+  if (format === FORMAT_ACCORDION) {
+    return {
+      duplex: 'single-sided',
+      steps: ['Print both sheets on one side only, landscape.', 'Scale: 100% / Actual size (turn off "Fit to page").'],
+    };
+  }
+  if (format === FORMAT_POSTER) {
+    return {
+      duplex: 'short-edge',
+      steps: ['Print double-sided, "flip on short edge", landscape: the pages on one side, the poster on the other.', 'Scale: 100% / Actual size (turn off "Fit to page").'],
+    };
+  }
   if (format === FORMAT_MINI) {
     return {
       duplex: 'single-sided',

@@ -14,12 +14,14 @@ import { openAccount, openSignIn, welcome } from '../ui/account.ts';
 import { formatProKey } from '../core/prokey.ts';
 import { foldSteps } from '../ui/diagrams.ts';
 import { formatRoute, parseRoute, type From, type Route } from './router.ts';
+import * as landing from '../ui/landing.ts';
 import * as home from '../ui/home.ts';
 import * as newZine from '../ui/newzine.ts';
 import * as editor from '../ui/editor.ts';
 import * as preview from '../ui/preview.ts';
 import * as exporter from '../ui/export.ts';
 import { startTour, tourActive, tourWentTo } from '../ui/tour.ts';
+import { THEMES, applyTheme, currentTheme } from './theme.ts';
 
 export type ScreenName = Route['name'];
 
@@ -46,7 +48,10 @@ export interface GoOptions {
   fromPop?: boolean; // the browser already changed the URL (Back/Forward)
 }
 
-const screens: Record<ScreenName, ScreenModule> = { home, new: newZine, editor, preview, export: exporter };
+/** How deep a screen sits in the flow, to pick the slide direction. */
+const DEPTH: Record<ScreenName, number> = { landing: 0, home: 1, new: 2, editor: 2, preview: 3, export: 4 };
+
+const screens: Record<ScreenName, ScreenModule> = { landing, home, new: newZine, editor, preview, export: exporter };
 
 interface State {
   zines: Zine[];
@@ -62,9 +67,12 @@ const state: State = { zines: [], pro: false, search: '', zinesCreated: 0 };
 let root: HTMLElement;
 let current: { name: ScreenName; host: HTMLElement; api: ScreenApi | null } | null = null;
 let navToken = 0;
+let tourPending = false; // first visit: the tour starts when the library first opens
 
 function routeFor(name: ScreenName, p: Params): Route {
   switch (name) {
+    case 'landing':
+      return { name: 'landing' };
     case 'home':
       return { name: 'home' };
     case 'new':
@@ -83,7 +91,7 @@ function routeFor(name: ScreenName, p: Params): Route {
 }
 
 function paramsFor(r: Route): Params {
-  if (r.name === 'home' || r.name === 'new') return {};
+  if (r.name === 'landing' || r.name === 'home' || r.name === 'new') return {};
   return { ...r };
 }
 
@@ -170,7 +178,9 @@ export const app = {
       else if (url !== here) history.pushState(null, '', url);
     }
     const prev = current;
-    const host = h('div', { class: 'screen-host enter' });
+    // Forward slides in from the right; going back slides the old screen out to the right (Penpot: motion, screen forward).
+    const back = Boolean(prev) && DEPTH[name] < DEPTH[prev!.name];
+    const host = h('div', { class: `screen-host enter ${back ? 'is-back' : 'is-fwd'}` });
     root.appendChild(host);
     if (prev) {
       try {
@@ -178,8 +188,8 @@ export const app = {
       } catch (e) {
         console.error(e);
       }
-      prev.host.classList.add('leave');
-      setTimeout(() => prev.host.remove(), reducedMotion() ? 0 : 220);
+      prev.host.classList.add('leave', back ? 'to-right' : 'to-left');
+      setTimeout(() => prev.host.remove(), reducedMotion() ? 100 : 260);
     }
     current = { name, host, api: null };
     let api: ScreenApi | null = null;
@@ -196,6 +206,10 @@ export const app = {
     }
     current = { name, host, api };
     tourWentTo(name, Boolean(opts.fromPop));
+    if (name === 'home' && tourPending) {
+      tourPending = false;
+      await startTour(app);
+    }
     document.title = titleFor(name, params);
     requestAnimationFrame(() => host.classList.remove('enter'));
   },
@@ -406,6 +420,28 @@ export const app = {
       body: [
         h(
           'div',
+          { class: 'theme-block' },
+          h('p', { class: 'li-title', text: 'Colour theme' }),
+          h(
+            'div',
+            { class: 'theme-grid', role: 'group', 'aria-label': 'Colour theme' },
+            ...THEMES.map((t) => {
+              const btn = h(
+                'button',
+                { class: 'theme-tile', type: 'button', 'aria-pressed': String(t.id === currentTheme().id), 'data-theme-id': t.id },
+                h('span', { class: 'theme-sw', 'aria-hidden': 'true' }, ...t.swatch.map((c) => h('i', { style: { background: c } }))),
+                h('span', { text: t.name }),
+              );
+              btn.addEventListener('click', () => {
+                applyTheme(t.id, true);
+                for (const b of document.querySelectorAll('.theme-tile')) b.setAttribute('aria-pressed', String(b === btn));
+              });
+              return btn;
+            }),
+          ),
+        ),
+        h(
+          'div',
           { class: 'list' },
           replay,
           restore,
@@ -436,7 +472,7 @@ export const app = {
 
   /** Mini-zines get the 3D walkthrough; booklets (and fallbacks) get pictures. */
   async openFoldHelp(format: FormatKey, zine?: Zine): Promise<void> {
-    if (format === 'mini' && zine) {
+    if ((format === 'mini' || format === 'poster') && zine) {
       try {
         const mod = await import('../tutorial/foldsheet.ts');
         await mod.openFoldTutorial(app, zine);
@@ -451,7 +487,7 @@ export const app = {
   openFoldSteps2D(format: FormatKey, note?: string): void {
     const steps = foldSteps(format);
     openSheet({
-      title: format === 'mini' ? 'How to fold a mini-zine' : 'How to fold a booklet',
+      title: format === 'mini' || format === 'poster' ? 'How to fold a mini-zine' : format === 'accordion' ? 'How to fold an accordion' : 'How to fold a booklet',
       className: 'fold-help',
       body: [
         note ? h('p', { class: 'note', text: note }) : null,
@@ -481,8 +517,9 @@ export type App = typeof app;
 
 function titleFor(name: ScreenName, p: Params): string {
   const z = app.zine(p.id);
-  const label: Record<ScreenName, string> = { home: '', new: 'New zine', editor: 'Edit', preview: 'Preview', export: 'Export' };
-  if (name === 'home') return APP.name;
+  const label: Record<ScreenName, string> = { landing: '', home: 'Library', new: 'New zine', editor: 'Edit', preview: 'Preview', export: 'Export' };
+  if (name === 'landing') return `${APP.name}: make a printable zine`;
+  if (name === 'home') return `Library · ${APP.name}`;
   return [z?.name, label[name], APP.name].filter(Boolean).join(' · ');
 }
 
@@ -532,10 +569,15 @@ export async function boot(el: HTMLElement): Promise<void> {
     const r = parseRoute(location.pathname, location.search);
     void app.go(r.name, paramsFor(r), { fromPop: true });
   });
-  const r = parseRoute(location.pathname, location.search);
+  let r = parseRoute(location.pathname, location.search);
+  if (returned && r.name === 'landing') r = { name: 'home' }; // back from Google: land in the library, not on the landing page
   await app.go(r.name, paramsFor(r), { replace: true });
   // First visit: the tour starts by itself (e2e tests switch it off).
-  if (firstRun && r.name === 'home' && !localStorage.getItem('zm-no-tour')) await startTour(app);
+  tourPending = firstRun && !localStorage.getItem('zm-no-tour');
+  if (tourPending && r.name === 'home') {
+    tourPending = false;
+    await startTour(app);
+  }
   if (returned) {
     if (returned.ok) welcome(returned);
     else toast(returned.message, 'error');

@@ -17,6 +17,13 @@ import {
   type PageKind,
   partnerPage,
   withFullBleed,
+  imageIdsOf,
+  boxOptsOf,
+  setPhotoLayout,
+  setSpanSpread,
+  syncSpanPhotos,
+  isSpanSpread,
+  spreadLeft,
   pageFullBleed,
   setPageBleed,
   titleStyleOf,
@@ -91,15 +98,16 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     return { destroy() {} };
   }
   let zine: Zine = JSON.parse(JSON.stringify(source)) as Zine;
-  let spreads = spreadsOf(zine);
+  let spreads = bookSpreads(zine);
   let selected = clamp(params.page || 1, 1, zine.pageCount);
-  let spreadIdx = spreads.findIndex((s) => s.includes(selected));
+  let spreadIdx = spreadFor(selected);
   let views: View[] = [];
   let selItem: string | null = null; // the added text/photo being edited
   /** What the panel is about (#122). A selected box (`selItem`) takes over from `view`. */
   let view: PanelView = 'page';
   let tool = ''; // the open tool in the view's bottom row
   const thumbs = new Map<number, HTMLCanvasElement>();
+  const endThumbs = new Map<number, HTMLCanvasElement>(); // the cover sheet shown again at the end of the book
   let refs: { zoom?: Slider; dpi?: HTMLParagraphElement; pos?: () => void } = {};
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let thumbTimer: ReturnType<typeof setTimeout> | undefined;
@@ -107,6 +115,18 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   let destroyed = false;
   const dirtyThumbs = new Set<number>();
   const history = new UndoHistory<Zine>(zine);
+
+  /** Open-book spreads: the outer cover sheet [back, front] shows at the start and again at the end. */
+  function bookSpreads(z: Zine): number[][] {
+    const mid = spreadsOf(z).slice(1, -1);
+    const sheet = [z.pageCount, 1];
+    return [sheet, ...mid, [...sheet]];
+  }
+  /** Which spread shows a page. Covers live on the first sheet. */
+  function spreadFor(p: number): number {
+    return Math.max(0, spreads.findIndex((s) => s.includes(p)));
+  }
+  const isCoverSheet = (i: number): boolean => i === 0 || i === spreads.length - 1;
 
   const size = () => zinePageSize(zine);
   const pageAt = (p: number): Page => zine.pages[p - 1]!;
@@ -143,7 +163,22 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ layout
   const spreadEl = h('div', { class: 'spread', 'data-tour': 'spread' });
   const stageHint = h('p', { class: 'stage-hint' });
-  const stage = h('section', { class: 'stage', 'aria-label': 'Current spread' }, spreadEl, stageHint);
+  const prevBtn = fab('back', 'Turn back one spread', () => turnTo(spreadIdx - 1), 'fab stage-arrow prev');
+  const nextBtn = fab('next', 'Turn to the next spread', () => turnTo(spreadIdx + 1), 'fab stage-arrow next');
+  const dots = h('div', { class: 'stage-dots', role: 'group', 'aria-label': 'Spreads' });
+  const grip = h('div', { class: 'tb-grip', title: 'Drag to move the toolbar. Double-click to put it back.', 'aria-label': 'Drag handle for the toolbar' }, h('span', { class: 'tb-dots' }));
+  const tbItems = h('div', { class: 'tb-items' });
+  const toolbar = h('div', { class: 'page-toolbar', role: 'toolbar', 'aria-label': 'Quick tools for the selected page', 'data-testid': 'page-toolbar' }, grip, tbItems);
+  const film = h('div', { class: 'film-strip', role: 'group', 'aria-label': 'Photos in this zine' });
+  // Phones: turn buttons, "Zoom in on page" and a scrubber over all spreads (Penpot: phone controls).
+  let zoomed = false;
+  const turnBack = h('button', { class: 'pill-btn', type: 'button', text: '‹ Turn back', onClick: () => turnTo(spreadIdx - 1) });
+  const turnFwd = h('button', { class: 'pill-btn', type: 'button', text: 'Turn page ›', onClick: () => turnTo(spreadIdx + 1) });
+  const zoomBtn = h('button', { class: 'pill-btn', type: 'button', 'aria-pressed': 'false', text: 'Zoom in on page' });
+  const scrubLabel = h('span', { class: 'scrub-label', 'aria-live': 'polite' });
+  const scrub = h('input', { class: 'scrub', type: 'range', min: '0', max: '4', step: '1', value: '0', 'aria-label': 'Move through the book' }) as HTMLInputElement;
+  const phoneBar = h('div', { class: 'phone-bar' }, h('div', { class: 'phone-row' }, turnBack, zoomBtn, turnFwd), h('div', { class: 'phone-scrub' }, scrubLabel, scrub));
+  const stage = h('section', { class: 'stage', 'aria-label': 'Current spread' }, toolbar, spreadEl, stageHint, dots, film, phoneBar, prevBtn, nextBtn);
   const panel = h('aside', { class: 'panel', 'aria-label': 'Page settings' });
   const strip = h('nav', { class: 'strip', 'aria-label': 'Pages', 'data-tour': 'strip' });
   const fileInput = h('input', { type: 'file', accept: IMAGES.acceptedTypes, class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true', 'data-testid': 'photo-input' });
@@ -171,6 +206,14 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ saving
   /** A committed edit: one undo step (merged with the last if `key` matches), then autosave. */
   function commit(key?: string): void {
+    // A photo that runs across two pages is kept the same on both.
+    const synced = syncSpanPhotos(zine, selected);
+    if (synced !== zine) {
+      zine = synced;
+      const left = spreadLeft(zine, selected);
+      redraw(left);
+      redraw(left + 1);
+    }
     history.record(zine, key);
     syncUndo();
     scheduleSave();
@@ -204,9 +247,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   /** Rebuild everything that depends on the page count. */
   function afterPageCountChange(oldCount: number): void {
-    spreads = spreadsOf(zine);
+    spreads = bookSpreads(zine);
     selected = mapPage(selected, oldCount, zine.pageCount);
-    spreadIdx = spreads.findIndex((s) => s.includes(selected));
+    spreadIdx = spreadFor(selected);
     buildStrip();
   }
 
@@ -304,14 +347,22 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     if (photoCapable(p)) {
       return pageAt(p).photo ? 'Drag to move the photo · pinch or scroll to zoom' : 'Tap the empty slot to add a photo, or drop one on it';
     }
-    return 'Tap a page to edit it';
+    return isCoverSheet(spreadIdx) ? 'Outer cover: back cover on the left, front cover on the right. One flat sheet; folded you only see one at a time.' : 'Tap a page to edit it';
   }
 
   function makeView(p: number): View {
     const canvas = h('canvas', { 'aria-hidden': 'true' });
     const badge = h('span', { class: 'dpi-badge', hidden: true });
     const busy = h('div', { class: 'pg-busy', hidden: true }, h('span', { class: 'spinner' }), h('span', { text: 'Adding photo…' }));
-    const wrap = h('div', { class: 'pg', tabindex: '0', role: 'button', 'data-page': p }, canvas, badge, busy, h('span', { class: 'pg-num', 'aria-hidden': 'true', text: pageLabel(p) }));
+    const wrap = h(
+      'div',
+      { class: 'pg', tabindex: '0', role: 'button', 'data-page': p },
+      canvas,
+      badge,
+      busy,
+      h('span', { class: 'pg-num', 'aria-hidden': 'true', text: pageLabel(p) }),
+      h('span', { class: 'pg-tag', 'aria-hidden': 'true', text: `Editing ${pageLabel(p).toLowerCase()}` }),
+    );
     const v: View = { p, wrap, canvas, badge, busy, cssW: 0 };
     wireView(v);
     return v;
@@ -320,13 +371,14 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function sizeSpread(): void {
     const r = stage.getBoundingClientRect();
     const hintH = window.innerWidth >= 960 ? 54 : 30;
+    const tbH = (toolbar.offsetHeight ? toolbar.offsetHeight + 10 : 0) + (film.offsetHeight ? film.offsetHeight + 6 : 0) + (phoneBar.offsetHeight ? phoneBar.offsetHeight + 6 : 0);
     const pad = 12;
     const { widthMm: W, heightMm: H } = size();
     const aspect = W / H;
     const availW = Math.max(80, r.width - pad * 2);
-    const availH = Math.max(80, r.height - pad * 2 - hintH);
+    const availH = Math.max(80, r.height - pad * 2 - hintH - tbH);
     const single = views.length === 1;
-    const pw = Math.floor(single ? Math.min(availW * 0.72, availH * aspect) : Math.min(availW / 2, availH * aspect));
+    const pw = zoomed ? Math.floor(availW * 0.94) : Math.floor(single ? Math.min(availW * 0.72, availH * aspect) : Math.min(availW / 2, availH * aspect));
     const ph = Math.floor(pw / aspect);
     views.forEach((v) => {
       v.cssW = pw;
@@ -334,6 +386,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       v.wrap.style.height = `${ph}px`;
       draw(v);
     });
+    placeToolbar();
   }
 
   function draw(v: View): void {
@@ -394,7 +447,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ gestures
   function slotFor(p: number): Box {
     const { widthMm: W, heightMm: H } = size();
-    return pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p)).photo!;
+    return pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p), boxOptsOf(zine, p)).photo!;
   }
 
   function clampPhoto(p: number, photo: Photo): void {
@@ -626,7 +679,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   /** What sits at a point of the page (given as fractions of its size). */
   function regionAt(p: number, fx: number, fy: number): 'page' | 'photo' | 'text' {
     const { widthMm: W, heightMm: H } = size();
-    const boxes = pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p));
+    const boxes = pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p), boxOptsOf(zine, p));
     const inside = (b?: Box) => Boolean(b && fx * W >= b.x && fx * W <= b.x + b.w && fy * H >= b.y && fy * H <= b.y + b.h);
     const field = wordsField(p);
     const words = field && { title: boxes.title, caption: boxes.caption, body: boxes.full, backText: boxes.back }[field];
@@ -993,7 +1046,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     }
     selected = p;
     history.breakMerge();
-    const si = spreads.findIndex((s) => s.includes(p));
+    const si = spreads[spreadIdx]?.includes(p) ? spreadIdx : spreadFor(p);
     if (si !== spreadIdx) {
       spreadIdx = si;
       buildSpread();
@@ -1005,6 +1058,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     }
     stageHint.textContent = hintFor();
     if (rebuild) buildPanel();
+    if (zoomed) scrollToSelected();
   }
 
   // ------------------------------------------------------------ swipe to turn
@@ -1023,7 +1077,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   });
   const endSwipe = (e: PointerEvent, cancelled: boolean): void => {
     if (e.pointerId !== swipe.id) return;
-    const ok = !cancelled && !swipe.blocked && !swipe.multi;
+    const ok = !cancelled && !swipe.blocked && !swipe.multi && !zoomed;
     Object.assign(swipe, { id: -1, blocked: false, multi: false });
     if (!ok) return;
     const dx = e.clientX - swipe.x;
@@ -1034,30 +1088,43 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   stage.addEventListener('pointerup', (e) => endSwipe(e, false));
   stage.addEventListener('pointercancel', (e) => endSwipe(e, true));
 
+  /** A page copy for the turning leaf (canvases are drawn already; copy the pixels). */
+  function copyCanvas(src: HTMLCanvasElement): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = src.width;
+    c.height = src.height;
+    c.style.cssText = 'display:block;width:100%;height:100%';
+    c.getContext('2d')?.drawImage(src, 0, 0);
+    return c;
+  }
+
   function turnTo(i: number): void {
     if (i < 0 || i >= spreads.length || i === spreadIdx) return;
     const dir = i > spreadIdx ? 1 : -1;
-    if (!reducedMotion()) {
-      // Keep the old page views (their canvases are already drawn) in an
-      // overlay over the new spread and fold it away.
-      const r = spreadEl.getBoundingClientRect();
-      const sr = stage.getBoundingClientRect();
-      const old = h('div', { class: `spread turning${spreadEl.classList.contains('single') ? ' single' : ''}`, 'aria-hidden': 'true' });
-      old.append(...Array.from(spreadEl.children));
-      Object.assign(old.style, { left: `${r.left - sr.left}px`, top: `${r.top - sr.top}px`, width: `${r.width}px`, height: `${r.height}px`, transformOrigin: dir > 0 ? 'left center' : 'right center' });
-      stage.appendChild(old);
-      const a = old.animate(
-        [
-          { transform: 'perspective(1600px) rotateY(0deg)', filter: 'brightness(1)' },
-          { transform: `perspective(1600px) rotateY(${dir > 0 ? -90 : 90}deg)`, filter: 'brightness(0.7)' },
-        ],
-        { duration: 420, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' },
-      );
-      const done = () => old.remove();
-      a.addEventListener('finish', done);
-      a.addEventListener('cancel', done);
-    }
+    const old = reducedMotion() || views.length !== 2 ? null : views.map((v) => copyCanvas(v.canvas));
     goSpread(i);
+    if (old && views.length === 2) flipLeaf(old, dir);
+  }
+
+  /** The leaf turns about the spine in 0.8s (Penpot: page-turn animation). */
+  function flipLeaf(old: HTMLCanvasElement[], dir: number): void {
+    const [left, right] = views as [View, View];
+    const fwd = dir > 0;
+    const box = (pg: HTMLElement) => `left:${pg.offsetLeft}px;top:${pg.offsetTop}px;width:${pg.offsetWidth}px;height:${pg.offsetHeight}px;`;
+    const face = (c: HTMLCanvasElement, cls: string) => h('div', { class: `lf-face ${cls}` }, c);
+    const stay = h('div', { class: 'lf-stay', style: box(fwd ? left.wrap : right.wrap) }, face(old[fwd ? 0 : 1]!, 'st'));
+    const backCanvas = copyCanvas((fwd ? left : right).canvas);
+    const leaf = h('div', { class: 'lf-leaf', style: `${box(fwd ? right.wrap : left.wrap)}transform-origin:${fwd ? 'left' : 'right'} center;` }, face(old[fwd ? 1 : 0]!, 'front'), face(backCanvas, 'back'));
+    spreadEl.classList.add('flipping');
+    spreadEl.append(stay, leaf);
+    // Pixels of the new page may land a moment after the build; refresh the back face mid-turn.
+    setTimeout(() => backCanvas.getContext('2d')?.drawImage((fwd ? left : right).canvas, 0, 0), 300);
+    requestAnimationFrame(() => requestAnimationFrame(() => (leaf.style.transform = `rotateY(${fwd ? -180 : 180}deg)`)));
+    setTimeout(() => stay.remove(), 360);
+    setTimeout(() => {
+      leaf.remove();
+      spreadEl.classList.remove('flipping');
+    }, 820);
   }
 
   function goSpread(i: number): void {
@@ -1066,11 +1133,12 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     tool = '';
     spreadIdx = i;
     const pages = spreads[i]!;
-    selected = pages.find((p) => photoCapable(p)) || pages[0]!;
+    selected = pages.includes(1) ? 1 : pages.find((p) => photoCapable(p)) || pages[0]!;
     history.breakMerge();
     buildSpread();
     buildPanel();
     syncStrip();
+    if (zoomed) scrollToSelected();
   }
 
   // ------------------------------------------------------------ panel
@@ -1093,6 +1161,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const WORDS: Record<TextField, string> = { title: 'Cover title', caption: 'Caption', body: 'Page text', backText: 'Back cover line' };
 
   function setView(next: PanelView, nextTool = ''): void {
+    if (phoneLayout()) setPanelOpen(true);
     view = next;
     tool = nextTool;
     selItem = null;
@@ -1146,8 +1215,19 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     return h('button', { class: 'nav-row', type: 'button', 'data-testid': testid, onClick }, h('span', { class: 'nav-label', text: label }), h('span', { class: 'nav-value', text: value }), icon('next', 16));
   }
 
+  const phoneLayout = (): boolean => window.matchMedia('(max-width: 759.98px)').matches;
+  const panelHandle = h('button', { class: 'panel-handle', type: 'button', 'aria-label': 'Show or hide page tools', 'aria-expanded': 'true' });
+  panelHandle.addEventListener('click', () => setPanelOpen(panel.classList.contains('collapsed')));
+  /** Phones: the tools sit in a bottom sheet that tucks away so the book gets the room (Penpot: phone, tools collapsed). */
+  function setPanelOpen(open: boolean): void {
+    panel.classList.toggle('collapsed', !open);
+    panelHandle.setAttribute('aria-expanded', String(open));
+    if (views.length) requestAnimationFrame(() => sizeSpread());
+  }
+
   function buildPanel(): void {
     panel.textContent = '';
+    panel.appendChild(panelHandle);
     refs = {};
     const p = selected;
     const role = pageRole(zine, p);
@@ -1162,6 +1242,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     else pageView(role);
     const v = views.find((x) => x.p === p);
     if (v) draw(v);
+    syncToolbar();
+    syncFilm();
   }
 
   function pageView(role: PageRole): void {
@@ -1176,6 +1258,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const [headTitle, headSub] = p === zine.pageCount && role === 'photo' ? ['Back cover', `Page ${p} · photo page`] : titles[role];
     panel.appendChild(h('div', { class: 'panel-head' }, h('h2', { text: headTitle }), h('span', { class: 'panel-sub', text: headSub })));
     if (role !== 'cover') panel.appendChild(kindControls(role));
+    if (p > 1 && p < zine.pageCount) panel.appendChild(photoLayoutControls(role));
     if (role === 'cover') panel.appendChild(wordsGroup(page, false));
     if (photoCapable(p)) panel.append(photoRow(page), bleedControls(role === 'cover'));
     else if (role === 'text') panel.appendChild(textControls(page));
@@ -1201,6 +1284,45 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   }
 
   /** Any inner page can be a photo page or a text page, whatever the layout. */
+  /** Two photos on a page, or one photo across the two facing pages (free today, planned Pro). */
+  function photoLayoutControls(role: PageRole): HTMLDivElement {
+    const spanning = isSpanSpread(zine, selected);
+    const page = pageAt(selected);
+    const after = (key?: string) => {
+      buildSpread();
+      buildPanel();
+      const left = spreadLeft(zine, selected);
+      markThumb(left);
+      markThumb(left + 1);
+      commit(key);
+    };
+    const kids: HTMLElement[] = [];
+    if (role === 'photo' && !spanning) {
+      kids.push(
+        segmented({
+          label: 'Photos on this page',
+          options: [
+            { value: 'one', label: 'One' },
+            { value: 'sideBySide', label: 'Side by side' },
+            { value: 'stacked', label: 'Stacked' },
+          ],
+          value: page.photoLayout ?? 'one',
+          onChange: (val) => {
+            zine = setPhotoLayout(zine, selected, val === 'one' ? null : (val as 'sideBySide' | 'stacked'));
+            after();
+          },
+        }),
+      );
+    }
+    const span = h('button', { class: 'btn secondary sm', type: 'button', 'aria-pressed': String(spanning), 'data-testid': 'span-spread' }, icon('image', 18), h('span', { text: spanning ? 'Photo spans both pages: turn off' : 'One photo across both pages' }));
+    span.addEventListener('click', () => {
+      zine = setSpanSpread(zine, selected, !spanning);
+      after();
+    });
+    kids.push(span);
+    return h('div', { class: 'group', 'data-testid': 'photo-layout' }, ...kids);
+  }
+
   function kindControls(role: PageRole): HTMLDivElement {
     const last = selected === zine.pageCount;
     const seg = segmented({
@@ -1829,28 +1951,258 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function buildStrip(): void {
     strip.textContent = '';
     thumbs.clear();
+    endThumbs.clear();
     spreads.forEach((sp, i) => {
-      const label = sp.length === 1 ? (sp[0] === 1 ? 'Cover' : 'Back') : `${sp[0]}–${sp[1]}`;
+      const cover = isCoverSheet(i);
+      const label = cover ? 'Cover' : `${sp[0]}–${sp[1]}`;
       const pages = h('span', { class: 'thumb-pages' });
       sp.forEach((p) => {
         const c = h('canvas', { 'aria-hidden': 'true' });
-        thumbs.set(p, c);
+        if (i === spreads.length - 1) endThumbs.set(p, c);
+        else thumbs.set(p, c);
         pages.appendChild(c);
       });
       const b = h(
         'button',
-        { class: 'thumb', type: 'button', 'aria-label': sp.length === 1 ? (sp[0] === 1 ? 'Front cover' : 'Back cover') : `Pages ${label}` },
+        { class: 'thumb', type: 'button', 'aria-label': cover ? (i === 0 ? 'Cover sheet, back and front cover' : 'Cover sheet again, end of the book') : `Pages ${label}` },
         pages,
         h('span', { class: 'thumb-label', text: label }),
       );
       b.addEventListener('click', () => goSpread(i));
       strip.appendChild(b);
     });
-    paintThumbs([...thumbs.keys()]);
+    paintThumbs([...new Set([...thumbs.keys(), ...endThumbs.keys()])]);
     syncStrip();
   }
 
+  // ------------------------------------------------------------ floating toolbar
+  // Quick tools above the book, 1.25 pages wide. It moves only by its grip
+  // (left edge), so dragging never fights the page gestures.
+  let tbPos: { x: number; y: number } | null = null;
+  let lastTbH = 0;
+  let lastFilmH = 0;
+
+  function tbButton(label: string, text: string | Node, onClick: () => void, pressed?: boolean): HTMLButtonElement {
+    const b = h('button', { class: 'tb-btn', type: 'button', 'aria-label': label, title: label, 'aria-pressed': pressed === undefined ? null : String(pressed) }, text);
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function syncToolbar(): void {
+    tbItems.textContent = '';
+    const page = pageAt(selected);
+    if (photoCapable(selected)) {
+      const ph = page.photo;
+      tbItems.append(tbButton(ph ? 'Quick: change photo' : 'Quick: add a photo', h('span', {}, icon('imagePlus', 16), ph ? ' Replace' : ' Add photo'), () => openPicker(selected)));
+      if (ph) {
+        const bleed = pageFullBleed(zine, selected);
+        const setMode = (m: Photo['mode']) => {
+          if (!page.photo) return;
+          page.photo.mode = m;
+          page.photo.panX = 0;
+          page.photo.panY = 0;
+          redraw(selected);
+          commit();
+          buildPanel();
+        };
+        if (!bleed) tbItems.append(tbButton('Fill the slot', 'Fill', () => setMode('fill'), ph.mode === 'fill'), tbButton('Fit the whole photo', 'Fit', () => setMode('fit'), ph.mode === 'fit'));
+        const zoomBy = (d: number) => {
+          if (!page.photo) return;
+          page.photo.zoom = clamp(page.photo.zoom + d, PHOTO.zoomMin, PHOTO.zoomMax);
+          clampPhoto(selected, page.photo);
+          redraw(selected);
+          refs.zoom?.setValue(page.photo.zoom);
+          commit();
+        };
+        const quarter = (dir: number) => {
+          if (!page.photo) return;
+          page.photo.quarter = (page.photo.quarter + dir + 4) % 4;
+          clampPhoto(selected, page.photo);
+          redraw(selected);
+          commit();
+        };
+        tbItems.append(
+          h('span', { class: 'tb-sep', 'aria-hidden': 'true' }),
+          tbButton('Zoom out', icon('zoom', 16), () => zoomBy(-0.2)),
+          tbButton('Zoom in', icon('plus', 16), () => zoomBy(0.2)),
+          tbButton('Rotate left 90°', icon('rotL', 16), () => quarter(-1)),
+          tbButton('Rotate right 90°', icon('rotR', 16), () => quarter(1)),
+          tbButton('Quick: remove photo', icon('trash', 16), removePhoto),
+        );
+      }
+    }
+    const field = wordsField(selected);
+    if (field) {
+      const usual: BlockAlign = field === 'backText' ? 'center' : 'left';
+      const setStyle = (next: Page['textStyle']): boolean => {
+        const clean = cleanTextStyle(next);
+        const t = pageTextLayout(zine, selected, { textStyle: clean });
+        if (t && !t.fits) {
+          toast('That’s all that fits on this page.');
+          return false;
+        }
+        if (clean) page.textStyle = clean;
+        else delete page.textStyle;
+        redraw(selected);
+        commit();
+        buildPanel();
+        return true;
+      };
+      const fontSel = h('select', { class: 'tb-select', 'aria-label': 'Quick: font' }) as HTMLSelectElement;
+      for (const id of FONT_IDS) fontSel.appendChild(h('option', { value: id, text: FONTS[id].label }));
+      fontSel.value = fontOf(page.textStyle);
+      fontSel.addEventListener('change', () => {
+        if (!setStyle({ ...page.textStyle, font: fontSel.value as FontId })) fontSel.value = fontOf(page.textStyle);
+      });
+      const cur = page.textStyle?.align ?? usual;
+      const alignBtn = (v: BlockAlign, label: string, letter: string) =>
+        tbButton(`Quick: align ${label}`, letter, () => setStyle({ ...page.textStyle, align: v === usual ? undefined : v }), cur === v);
+      if (tbItems.children.length) tbItems.append(h('span', { class: 'tb-sep', 'aria-hidden': 'true' }));
+      tbItems.append(fontSel, alignBtn('left', 'left', 'L'), alignBtn('center', 'centre', 'C'), alignBtn('right', 'right', 'R'));
+    }
+    if (tbItems.children.length) tbItems.append(h('span', { class: 'tb-sep', 'aria-hidden': 'true' }));
+    tbItems.append(
+      tbButton('Edit the words', h('span', {}, icon('text', 16), ' Text'), () => setView('text')),
+      tbButton('Page background', icon('palette', 16), () => setView('background')),
+    );
+    placeToolbar();
+    if (views.length && toolbar.offsetHeight !== lastTbH) {
+      lastTbH = toolbar.offsetHeight;
+      sizeSpread(); // the book makes room for a toolbar that wrapped to two rows
+    }
+  }
+
+  function placeToolbar(): void {
+    const pg = views[0]?.wrap;
+    if (!pg) return;
+    const pw = pg.offsetWidth;
+    // 1.25 pages wide, but never too narrow to hold its buttons (tall, narrow accordion pages).
+    const tbW = Math.min(Math.max(pw * 1.25, 340), Math.max(200, stage.clientWidth - 16));
+    toolbar.style.width = `${Math.round(tbW)}px`;
+    if (tbPos) {
+      const sr = stage.getBoundingClientRect();
+      const w = tbW;
+      tbPos.x = clamp(tbPos.x, 4, Math.max(4, sr.width - w - 4));
+      tbPos.y = clamp(tbPos.y, 4, Math.max(4, sr.height - toolbar.offsetHeight - 4));
+      toolbar.classList.add('free');
+      toolbar.style.left = `${tbPos.x}px`;
+      toolbar.style.top = `${tbPos.y}px`;
+    } else {
+      toolbar.classList.remove('free');
+      toolbar.style.left = '';
+      toolbar.style.top = '';
+    }
+  }
+
+  {
+    let drag: { dx: number; dy: number } | null = null;
+    grip.addEventListener('pointerdown', (e) => {
+      const r = toolbar.getBoundingClientRect();
+      const sr = stage.getBoundingClientRect();
+      drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+      tbPos = { x: r.left - sr.left, y: r.top - sr.top };
+      grip.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      e.stopPropagation();
+      placeToolbar();
+    });
+    grip.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const sr = stage.getBoundingClientRect();
+      tbPos = { x: e.clientX - sr.left - drag.dx, y: e.clientY - sr.top - drag.dy };
+      placeToolbar();
+    });
+    const end = () => (drag = null);
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+    grip.addEventListener('dblclick', () => {
+      tbPos = null;
+      placeToolbar();
+    });
+  }
+
+  // ------------------------------------------------------------ photo film strip
+  // Every photo already in the zine; tap one to put it on the selected page.
+  function syncFilm(): void {
+    const ids = imageIdsOf(zine);
+    film.textContent = '';
+    for (const id of ids) {
+      const c = h('canvas', { width: 72, height: 54, 'aria-hidden': 'true' });
+      const src = peekPreview(id);
+      const g = c.getContext('2d');
+      if (src && g) {
+        const k = Math.max(72 / src.w, 54 / src.h);
+        g.drawImage(src.img, (72 - src.w * k) / 2, (54 - src.h * k) / 2, src.w * k, src.h * k);
+      }
+      const b = h('button', { class: 'film-ph', type: 'button', 'aria-label': 'Put this photo on the selected page', title: 'Put on the selected page' }, c);
+      b.addEventListener('click', () => placeExisting(id));
+      film.appendChild(b);
+    }
+    film.appendChild(h('button', { class: 'film-add', type: 'button', onClick: () => openPicker(selected) }, icon('imagePlus', 16), ' Add'));
+    if (views.length && film.offsetHeight !== lastFilmH) {
+      lastFilmH = film.offsetHeight;
+      sizeSpread();
+    }
+  }
+
+  function placeExisting(id: string): void {
+    if (!photoCapable(selected)) {
+      toast('Pick a photo page first.');
+      return;
+    }
+    const page = pageAt(selected);
+    const keep = page.photo ? { mode: page.photo.mode } : {};
+    page.photo = { ...newPhoto(id), ...keep };
+    redraw(selected);
+    buildPanel();
+    stageHint.textContent = hintFor();
+    commit();
+  }
+
+  const scrubText = (i: number): string => {
+    const sp = spreads[i];
+    if (!sp) return '';
+    return `Spread ${i + 1} of ${spreads.length} · ${i === 0 || i === spreads.length - 1 ? 'outer cover' : `pages ${sp[0]} and ${sp[1]}`}`;
+  };
+
+  function setZoomed(on: boolean): void {
+    zoomed = on;
+    stage.classList.toggle('zoomed', on);
+    zoomBtn.setAttribute('aria-pressed', String(on));
+    zoomBtn.textContent = on ? 'Show whole spread' : 'Zoom in on page';
+    if (on && phoneLayout()) setPanelOpen(false); // the sheet tucks away so the page gets the room
+    sizeSpread();
+    scrollToSelected();
+  }
+
+  /** In the zoomed view, bring the selected page into the window. */
+  function scrollToSelected(): void {
+    if (!zoomed) return void (stage.scrollLeft = 0);
+    const left = spreads[spreadIdx]?.[0] === selected;
+    stage.scrollTo({ left: left ? 0 : stage.scrollWidth, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  zoomBtn.addEventListener('click', () => setZoomed(!zoomed));
+  scrub.addEventListener('input', () => (scrubLabel.textContent = scrubText(Number(scrub.value))));
+  scrub.addEventListener('change', () => turnTo(Number(scrub.value)));
+
+  function syncDots(): void {
+    scrub.max = String(spreads.length - 1);
+    scrub.value = String(spreadIdx);
+    scrubLabel.textContent = scrubText(spreadIdx);
+    turnBack.disabled = spreadIdx === 0;
+    turnFwd.disabled = spreadIdx === spreads.length - 1;
+    if (dots.children.length !== spreads.length) {
+      dots.textContent = '';
+      spreads.forEach((_, i) => dots.appendChild(h('button', { class: 'stage-dot', type: 'button', 'aria-label': `Spread ${i + 1} of ${spreads.length}`, onClick: () => turnTo(i) })));
+    }
+    [...dots.children].forEach((d, i) => d.classList.toggle('on', i === spreadIdx));
+    prevBtn.disabled = spreadIdx === 0;
+    nextBtn.disabled = spreadIdx === spreads.length - 1;
+  }
+
   function syncStrip(): void {
+    syncDots();
     [...strip.children].forEach((b, i) => {
       if (i === spreadIdx) b.setAttribute('aria-current', 'true');
       else b.removeAttribute('aria-current');
@@ -1863,11 +2215,12 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const thumbH = 54;
     const tw = Math.round(thumbH * (W / H));
     pages.forEach((p) => {
-      const c = thumbs.get(p);
-      if (!c) return;
-      c.style.width = `${tw}px`;
-      c.style.height = `${thumbH}px`;
-      renderPageToCanvas(zine, p, tw * dprNow(), { target: 'thumb', getImage: peekPreview }, c);
+      for (const c of [thumbs.get(p), endThumbs.get(p)]) {
+        if (!c) continue;
+        c.style.width = `${tw}px`;
+        c.style.height = `${thumbH}px`;
+        renderPageToCanvas(zine, p, tw * dprNow(), { target: 'thumb', getImage: peekPreview }, c);
+      }
     });
   }
 
@@ -1895,6 +2248,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const offPreview = onPreviewLoaded(() => {
     views.forEach((v) => redraw(v.p));
     paintThumbs([...thumbs.keys()]);
+    syncFilm();
   });
   const onHide = () => {
     if (document.visibilityState === 'hidden') void flush();

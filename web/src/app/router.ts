@@ -1,6 +1,7 @@
 // URL routing (D16a). Path URLs, so links can be shared and the browser's
 // Back button works. Cloudflare Pages serves index.html for every path.
-//   /                         library
+//   /                         landing page
+//   /library                  library (explore)
 //   /new                      new zine
 //   /zine/:id[?page=n]        editor
 //   /zine/:id/preview[?page=n&from=editor]
@@ -9,6 +10,7 @@
 export type From = 'home' | 'editor' | 'preview';
 
 export type Route =
+  | { name: 'landing' }
   | { name: 'home' }
   | { name: 'new' }
   | { name: 'editor'; id: string; page?: number }
@@ -32,14 +34,15 @@ function fromOf(q: URLSearchParams): From | undefined {
 export function parseRoute(pathname: string, search: string): Route {
   const parts = pathname.split('/').filter(Boolean);
   const q = new URLSearchParams(search);
-  if (parts.length === 0 || (parts.length === 1 && parts[0] === 'index.html')) return { name: 'home' };
+  if (parts.length === 0 || (parts.length === 1 && parts[0] === 'index.html')) return { name: 'landing' };
+  if (parts.length === 1 && parts[0] === 'library') return { name: 'home' };
   if (parts.length === 1 && parts[0] === 'new') return { name: 'new' };
-  if (parts[0] !== 'zine' || parts.length < 2 || parts.length > 3) return { name: 'home' };
+  if (parts[0] !== 'zine' || parts.length < 2 || parts.length > 3) return { name: 'landing' };
   let id: string;
   try {
     id = decodeURIComponent(parts[1]!);
   } catch {
-    return { name: 'home' };
+    return { name: 'landing' };
   }
   const page = pageOf(q);
   const from = fromOf(q);
@@ -51,11 +54,12 @@ export function parseRoute(pathname: string, search: string): Route {
     return r;
   }
   if (parts[2] === 'export') return from ? { name: 'export', id, from } : { name: 'export', id };
-  return { name: 'home' };
+  return { name: 'landing' };
 }
 
 export function formatRoute(r: Route): string {
-  if (r.name === 'home') return '/';
+  if (r.name === 'landing') return '/';
+  if (r.name === 'home') return '/library';
   if (r.name === 'new') return '/new';
   const base = `/zine/${encodeURIComponent(r.id)}`;
   const q = new URLSearchParams();

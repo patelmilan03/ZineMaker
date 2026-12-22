@@ -13,9 +13,9 @@ import {
   type PatternKey,
   type TextSize,
 } from './config.ts';
-import type { PageRole, PhotoTransform } from './layout.ts';
+import type { PageRole, PhotoTransform, PhotoLayout, BoxOptions } from './layout.ts';
 import type { TextStyle } from './richtext.ts';
-import type { PageItem } from './items.ts';
+import { slotFrac, type PageItem, type ItemSlot } from './items.ts';
 
 export type ZineLayout = 'photo-left' | 'text-left';
 export type TextMode = 'caption' | 'full' | 'blank';
@@ -49,6 +49,7 @@ export interface Page {
   items?: PageItem[]; // extra text and photos on top of the page (#93)
   bleed?: boolean; // photo runs edge to edge on this page (true) or keeps margins (false); missing = the zine's setting
   kind?: PageKind; // inner page chosen as photo or text; missing = as the layout says
+  photoLayout?: PhotoLayout; // two photos on this page; the second is a page item in the other half; missing = one photo
 }
 
 export interface Zine {
@@ -63,6 +64,7 @@ export interface Zine {
   fullBleed?: boolean; // photos run edge to edge, no margins; missing = false
   titleStyle?: TitleStyle; // cover title over a full-bleed photo; missing = outline
   swappedSpreads?: number[]; // left page numbers of spreads with photo/text sides flipped
+  spanSpreads?: number[]; // left page numbers of spreads where one photo runs across both pages
   pages: Page[];
   createdAt: number;
   updatedAt: number;
@@ -218,9 +220,12 @@ export function spreadsOf(zine: Pick<Zine, 'pageCount'>): number[][] {
   return readingSpreads(zine.pageCount);
 }
 
-export function formatLabel(zine: Pick<Zine, 'format' | 'paper'>): string {
+export function formatLabel(zine: Pick<Zine, 'format' | 'paper'> & { pageCount?: number }): string {
   const paper = PAPERS[zine.paper]?.label ?? zine.paper;
   if (zine.format === 'mini') return `${FORMATS.mini.label} · ${paper}`;
+  if (zine.format === 'accordion') return `Accordion · ${paper}`;
+  if (zine.format === 'poster') return `Poster zine · ${paper}`;
+  if (zine.pageCount === 4) return `Single folio · ${paper}`;
   return `Booklet · ${paper}`;
 }
 
@@ -271,7 +276,7 @@ export interface FormatChange {
  * pages from the end. A mini-zine is always 8 pages.
  */
 export function changeFormat(zine: Zine, format: FormatKey, pageCount: number): FormatChange {
-  const count = format === 'mini' ? 8 : pageCount;
+  const count = format === 'booklet' ? pageCount : 8;
   validatePageCount(format, count);
   const old = zine.pages;
   const innerOld = old.slice(1, -1);
@@ -282,6 +287,9 @@ export function changeFormat(zine: Zine, format: FormatKey, pageCount: number): 
   for (let i = innerNew; i < innerOld.length; i++) if (pageHasContent(zine, i + 2)) lostPages.push(i + 2);
   const pages = [old[0]!, ...inner, old[old.length - 1]!].map((p) => JSON.parse(JSON.stringify(p)) as Page);
   const next: Zine = { ...zine, format, pageCount: count, pages };
+  const span = zine.spanSpreads?.filter((left) => left < count - 1) ?? [];
+  if (span.length) next.spanSpreads = span;
+  else delete next.spanSpreads;
   const swapped = zine.swappedSpreads?.filter((left) => left < count - 1) ?? [];
   if (swapped.length) next.swappedSpreads = swapped;
   else delete next.swappedSpreads;
@@ -362,3 +370,100 @@ export function backgroundSummary(bg: BackgroundSettings | null | undefined): st
   const ink = BACKGROUND.colors[bg.color]?.label ?? 'Grey';
   return `${name} · ${bg.spacingMm} mm · ${ink.toLowerCase()}`;
 }
+
+// ---------------------------------------------------------------------------
+// Two photos on a page, and one photo across two facing pages (free today, planned Pro).
+// ---------------------------------------------------------------------------
+
+/** The left page number (even) of the inner spread holding a page; 0 for the covers. */
+export function spreadLeft(zine: Pick<Zine, 'pageCount'>, pageNumber: number): number {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return 0;
+  return pageNumber % 2 === 0 ? pageNumber : pageNumber - 1;
+}
+
+export const isSpanSpread = (zine: Pick<Zine, 'pageCount' | 'spanSpreads'>, pageNumber: number): boolean => {
+  const left = spreadLeft(zine, pageNumber);
+  return left > 0 && Boolean(zine.spanSpreads?.includes(left));
+};
+
+/** Box options for a page: its photo layout, or which half of a spread photo it shows. */
+export function boxOptsOf(zine: Pick<Zine, 'pageCount' | 'spanSpreads' | 'pages'>, pageNumber: number): BoxOptions {
+  const o: BoxOptions = {};
+  if (isSpanSpread(zine, pageNumber)) o.span = pageNumber % 2 === 0 ? 'left' : 'right';
+  else {
+    const layout = zine.pages[pageNumber - 1]?.photoLayout;
+    if (layout) o.layout = layout;
+  }
+  return o;
+}
+
+const companionSlot = (layout: PhotoLayout): ItemSlot => (layout === 'sideBySide' ? 'right' : 'bottom');
+const isCompanion = (it: PageItem): boolean => it.kind === 'photo' && (it.slot === 'right' || it.slot === 'bottom');
+
+/** Set one photo, two side by side, or two stacked on a page. The second photo is an item in the other half. */
+export function setPhotoLayout(zine: Zine, pageNumber: number, layout: PhotoLayout | null): Zine {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return zine;
+  const pages = zine.pages.slice();
+  const page: Page = { ...pages[pageNumber - 1]! };
+  const items = (page.items ?? []).slice();
+  const at = items.findIndex(isCompanion);
+  if (layout) {
+    page.photoLayout = layout;
+    const slot = companionSlot(layout);
+    const { widthMm: W, heightMm: H } = zinePageSize(zine);
+    const frac = slotFrac(slot, W, H);
+    if (at >= 0) items[at] = { ...items[at]!, ...frac, slot, rotation: 0 };
+    else items.push({ id: uid('i'), kind: 'photo', ...frac, rotation: 0, slot, photo: null });
+  } else {
+    delete page.photoLayout;
+    if (at >= 0 && !items[at]!.photo) items.splice(at, 1); // an empty second slot goes; a filled one stays as a free photo
+  }
+  if (items.length) page.items = items;
+  else delete page.items;
+  pages[pageNumber - 1] = page;
+  return { ...zine, pages };
+}
+
+/** Copy the spread photo between the two pages of every span spread, from the page being edited. */
+export function syncSpanPhotos(zine: Zine, editedPage?: number): Zine {
+  if (!zine.spanSpreads?.length) return zine;
+  let pages = zine.pages;
+  for (const left of zine.spanSpreads) {
+    const a = left;
+    const b = left + 1;
+    const fromRight = editedPage === b;
+    const src = pages[(fromRight ? b : a) - 1]?.photo ?? null;
+    const dstIdx = (fromRight ? a : b) - 1;
+    if (!pages[dstIdx]) continue;
+    const same = JSON.stringify(pages[dstIdx]!.photo) === JSON.stringify(src);
+    if (same) continue;
+    if (pages === zine.pages) pages = pages.slice();
+    pages[dstIdx] = { ...pages[dstIdx]!, photo: src ? (JSON.parse(JSON.stringify(src)) as Photo) : null };
+  }
+  return pages === zine.pages ? zine : { ...zine, pages };
+}
+
+/** Turn "one photo across both pages" on or off for the spread holding a page. */
+export function setSpanSpread(zine: Zine, pageNumber: number, on: boolean): Zine {
+  const left = spreadLeft(zine, pageNumber);
+  if (!left) return zine;
+  const had = zine.spanSpreads ?? [];
+  if (on === had.includes(left)) return zine;
+  let next: Zine = { ...zine };
+  if (on) {
+    for (const p of [left, left + 1]) {
+      next = setPhotoLayout(setPageKind(next, p, 'photo'), p, null);
+    }
+    next.spanSpreads = [...had, left].sort((x, y) => x - y);
+    const lp = next.pages[left - 1]!;
+    // Start from whichever side already holds a photo.
+    return syncSpanPhotos(next, lp.photo ? left : left + 1);
+  }
+  const rest = had.filter((n) => n !== left);
+  if (rest.length) next.spanSpreads = rest;
+  else delete next.spanSpreads;
+  return next;
+}
+
+/** The zine as its poster side prints: page 1 at the size of the whole sheet. */
+export const posterSheetZine = (zine: Zine): Zine => ({ ...zine, format: 'posterSheet' });
