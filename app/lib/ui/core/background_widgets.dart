@@ -90,7 +90,7 @@ class ZineBackgroundSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('All pages', style: zmLabel),
+        Text('All pages', style: zmLabel),
         const SizedBox(height: 6),
         Segmented<PatternKey>(
           label: 'Background for all pages',
@@ -101,10 +101,10 @@ class ZineBackgroundSection extends ConsumerWidget {
           },
         ),
         const SizedBox(height: 6),
-        const Text('Any page can still pick its own background.', style: zmNoteInk),
+        Text('Any page can still pick its own background.', style: zmNoteInk),
         if (hasOverrides) LinkButton(label: 'Set every page back to this default', onPressed: c.resetPageBackgrounds),
         const SizedBox(height: 16),
-        const Text('Around photos in Fit mode', style: zmLabel),
+        Text('Around photos in Fit mode', style: zmLabel),
         const SizedBox(height: 6),
         Segmented<PhotoMat>(
           options: const [SegOption(PhotoMat.grid, 'Grid shows'), SegOption(PhotoMat.plain, 'Plain border')],
@@ -122,7 +122,7 @@ class ZineBackgroundSection extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      const Expanded(child: Text('Fine-tune', style: zmItemTitle)),
+                      Expanded(child: Text('Fine-tune', style: zmItemTitle)),
                     ],
                   ),
                   Opacity(
@@ -133,7 +133,7 @@ class ZineBackgroundSection extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const SizedBox(height: 10),
-                          const Text('Spacing', style: zmLabel),
+                          Text('Spacing', style: zmLabel),
                           const SizedBox(height: 6),
                           Wrap(
                             spacing: 8,
@@ -149,7 +149,7 @@ class ZineBackgroundSection extends ConsumerWidget {
                             ],
                           ),
                           const SizedBox(height: 10),
-                          const Text('Ink colour', style: zmLabel),
+                          Text('Ink colour', style: zmLabel),
                           const SizedBox(height: 6),
                           Wrap(
                             spacing: 10,

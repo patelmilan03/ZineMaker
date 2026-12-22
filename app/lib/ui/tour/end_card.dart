@@ -14,7 +14,7 @@ void showTourEndCard(BuildContext context) {
       builder: (ctx, ref, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'AmaaZine is free: make as many zines as you like and export as often as you want.',
             style: zmNoteInk,
           ),

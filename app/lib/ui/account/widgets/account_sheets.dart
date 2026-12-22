@@ -152,9 +152,9 @@ class _SignInState extends ConsumerState<_SignIn> {
     final withEmail = ref.read(appServicesProvider).account.emailSignIn;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (sentTo == null) ...[
-        const Text('You’re not signed in.', style: zmItemTitle),
+        Text('You’re not signed in.', style: zmItemTitle),
         const SizedBox(height: 4),
-        const Text('Only Pro needs an account. Making zines stays free, with no sign-in.', style: zmItemSub),
+        Text('Only Pro needs an account. Making zines stays free, with no sign-in.', style: zmItemSub),
         const SizedBox(height: 12),
         ZmButton(label: 'Continue with Google', kind: ZmButtonKind.secondary, wide: true, onPressed: _busy ? null : _google),
         if (withEmail) ...[
@@ -262,7 +262,7 @@ class _AccountState extends ConsumerState<_Account> {
                   : 'This account doesn’t have Pro',
         ),
         const SizedBox(height: 8),
-        const Text('Signing out keeps your zines on this device.', style: zmNoteInk),
+        Text('Signing out keeps your zines on this device.', style: zmNoteInk),
         const SizedBox(height: 12),
         ZmButton(label: 'Sign out', kind: ZmButtonKind.secondary, wide: true, onPressed: _busy ? null : _signOut),
         const SizedBox(height: 10),
