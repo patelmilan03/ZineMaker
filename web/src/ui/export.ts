@@ -16,6 +16,11 @@ import type { App, Params, ScreenApi } from '../app/app.ts';
 
 const fmtSize = (bytes: number) => (bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`);
 
+/** A token's value, for canvas drawing (CSS variables do not work there). */
+function token(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+}
+
 export async function mount(host: HTMLElement, params: Params, app: App): Promise<ScreenApi> {
   const found = app.zine(params.id);
   if (!found) {
@@ -207,7 +212,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         });
         ctx.drawImage(canvas, cell.xMm * k, cell.yMm * k, cell.widthMm * k, cell.heightMm * k);
         // light page edge so the fold positions are visible on screen
-        ctx.strokeStyle = 'rgba(80,76,100,0.25)';
+        ctx.strokeStyle = `${token('print-ink')}40`;
         ctx.lineWidth = 1;
         ctx.strokeRect(cell.xMm * k + 0.5, cell.yMm * k + 0.5, cell.widthMm * k - 1, cell.heightMm * k - 1);
         // page number tag
@@ -218,7 +223,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         const tw = ctx.measureText(tag).width + fs * 0.9;
         const tx = cell.xMm * k + 4 * dpr;
         const ty = cell.rotation === 180 ? (cell.yMm + cell.heightMm) * k - fs * 1.6 - 4 * dpr : cell.yMm * k + 4 * dpr;
-        ctx.fillStyle = 'rgba(35,34,43,0.82)';
+        ctx.fillStyle = `${token('print-ink')}d1`;
         ctx.beginPath();
         ctx.roundRect(tx, ty, tw, fs * 1.6, fs * 0.8);
         ctx.fill();
@@ -229,7 +234,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       });
       side.marks.forEach((m) => {
         ctx.save();
-        ctx.strokeStyle = '#c8553d';
+        ctx.strokeStyle = token('cut-line');
         ctx.lineWidth = 2 * dpr;
         ctx.setLineDash([6 * dpr, 4 * dpr]);
         ctx.beginPath();

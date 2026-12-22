@@ -14,7 +14,8 @@
     "fixtures:check": "node scripts/fixtures.ts --check",
     "e2e": "playwright test",
     "test-images": "node scripts/test-images.ts",
-    "goldens": "playwright test -c playwright.goldens.config.ts"
+    "goldens": "playwright test -c playwright.goldens.config.ts",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

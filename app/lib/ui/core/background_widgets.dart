@@ -22,7 +22,7 @@ class PatternSwatch extends StatelessWidget {
     width: 20,
     height: 20,
     decoration: BoxDecoration(
-      color: const Color(0xFFFBFAF6),
+      color: ZmFixed.zinePaper,
       borderRadius: BorderRadius.circular(5),
       border: Border.all(color: selected ? Zm.line : Zm.glassLine),
     ),
@@ -37,7 +37,7 @@ class _SwatchPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()
-      ..color = const Color(0xFF8F8D9C)
+      ..color = ZmFixed.printInkSoft
       ..strokeWidth = 1;
     const s = 5.0;
     if (pattern == PatternKey.squares) {

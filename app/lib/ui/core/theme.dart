@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 
 import 'palette.dart';
 
+export 'palette.dart' show ZmFixed;
+
 abstract final class Zm {
   /// The palette in use. Change it with [use]; never assign directly.
   static ZmPalette palette = zmPaletteById('lime');
@@ -61,8 +63,8 @@ abstract final class Zm {
   static Color get accent => palette.link;
   static Color get near => palette.accentInk;
 
-  static const danger = Color(0xFFBA1A1A);
-  static const cut = Color(0xFFB7046C);
+  static Color get danger => palette.danger;
+  static Color get cut => palette.link;
 
   static const font = 'PlusJakartaSans';
   static const head = 'Rubik';

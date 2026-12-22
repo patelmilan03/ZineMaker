@@ -563,7 +563,7 @@ class _PageViewState extends ConsumerState<_PageView> {
           height: widget.height,
           margin: const EdgeInsets.symmetric(horizontal: 1),
           decoration: BoxDecoration(
-            boxShadow: const [BoxShadow(color: Color(0x4D1C1932), blurRadius: 18, offset: Offset(0, 6))],
+            boxShadow: [BoxShadow(color: ZmFixed.shade.withAlpha(0x4D), blurRadius: 18, offset: Offset(0, 6))],
             border: Border.all(color: selected ? Colors.white : Colors.transparent, width: 3),
             borderRadius: BorderRadius.circular(4),
           ),
@@ -596,7 +596,7 @@ class _PageViewState extends ConsumerState<_PageView> {
             ),
             if (widget.busy)
               ColoredBox(
-                color: Color(0xDBFBFAF6),
+                color: ZmFixed.zinePaper.withAlpha(0xDB),
                 child: Center(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: Zm.ink)),
@@ -707,7 +707,7 @@ class _Panel extends ConsumerWidget {
       decoration: BoxDecoration(
         color: Zm.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(22), bottom: Radius.circular(22)),
-        boxShadow: [BoxShadow(color: Color(0x331C1932), blurRadius: 24, offset: Offset(0, -8))],
+        boxShadow: [BoxShadow(color: ZmFixed.shade.withAlpha(0x33), blurRadius: 24, offset: Offset(0, -8))],
       ),
       margin: const EdgeInsets.only(top: 8),
       child: KeyedSubtree(
@@ -734,8 +734,8 @@ class _Panel extends ConsumerWidget {
   bool get _hasSides =>
       (controller.role == PageRole.photo || controller.role == PageRole.text) && controller.selected != controller.zine.pageCount;
 
-  static final _heading = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 18, color: Zm.ink);
-  static final _subheading = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: Zm.ink2);
+  static TextStyle get _heading => TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 18, color: Zm.ink);
+  static TextStyle get _subheading => TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: Zm.ink2);
 
   /// The heading of a view below the page view, with the way back.
   Widget _viewHead(String title, String sub) {
@@ -1533,7 +1533,7 @@ class _GuardedTextState extends State<_GuardedText> {
         Expanded(
           child: _note == null
               ? const SizedBox.shrink()
-              : Text(_note!, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: Zm.danger)),
+              : Text(_note!, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: Zm.danger)),
         ),
         Text('$n / $_limit',
             style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: n >= _limit * 0.9 ? Zm.near : Zm.ink2)),
@@ -1700,7 +1700,7 @@ class _Swatch extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Color(0xFF000000 | int.parse(color.hex.substring(1), radix: 16)),
-                border: Border.all(color: const Color(0x401D1C22), width: 1),
+                border: Border.all(color: ZmFixed.printInk.withAlpha(0x40), width: 1),
               ),
             ),
           ),
@@ -1767,7 +1767,7 @@ class _StripState extends ConsumerState<_Strip> {
             child: Container(
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
               decoration: BoxDecoration(
-                color: current ? const Color(0xFFF6F5FA) : Zm.glass,
+                color: current ? Zm.raised : Zm.glass,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [

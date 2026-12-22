@@ -48,7 +48,7 @@ class AccountButton extends StatelessWidget {
                 key: const ValueKey('signed-in-dot'),
                 width: 12,
                 height: 12,
-                decoration: BoxDecoration(color: const Color(0xFF35C46A), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                decoration: BoxDecoration(color: ZmFixed.online, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
               ),
             ),
           ),

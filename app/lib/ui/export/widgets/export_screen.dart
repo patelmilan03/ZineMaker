@@ -318,7 +318,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
 
   Widget _overlay() => Positioned.fill(
         child: ColoredBox(
-          color: const Color(0x8C23222B),
+          color: ZmFixed.printInk.withAlpha(0x8C),
           child: Center(
             child: Semantics(
               liveRegion: true,
@@ -383,7 +383,7 @@ class SheetPainter extends CustomPainter {
       canvas.drawRect(r, Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
-        ..color = const Color(0x40504C64));
+        ..color = ZmFixed.printInk.withAlpha(0x40));
       // page number tag
       const fs = 11.0;
       final tp = TextPainter(
@@ -395,7 +395,7 @@ class SheetPainter extends CustomPainter {
       final ty = cell.rotation == 180 ? (cell.yMm + cell.heightMm) * k - fs * 1.6 - 4 : cell.yMm * k + 4;
       canvas.drawRRect(
         RRect.fromRectAndRadius(Rect.fromLTWH(tx, ty, tw, fs * 1.6), const Radius.circular(fs * 0.8)),
-        Paint()..color = const Color(0xD123222B),
+        Paint()..color = ZmFixed.printInk.withAlpha(0xD1),
       );
       tp.paint(canvas, Offset(tx + fs * 0.45, ty + (fs * 1.6 - tp.height) / 2));
     }

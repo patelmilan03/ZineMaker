@@ -1,7 +1,7 @@
 // Fold diagrams as static SVG strings (no user data inside). Ported from the demo's diagrams.js.
-const INK = '#23222b';
-const SOFT = '#8a86a3';
-const CUT = '#c8553d';
+const INK = 'var(--print-ink)';
+const SOFT = 'var(--print-ink-soft)';
+const CUT = 'var(--cut-line)';
 const PAPER = '#ffffff';
 
 const wrap = (vb: string, body: string, label: string): string =>

@@ -208,11 +208,11 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
             ),
             Container(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x004E4C64), Color(0x8C4E4C64)],
+                  colors: [Zm.paper.withAlpha(0), Zm.paper],
                 ),
               ),
               child: TourTarget(id: 'create', child: ZmButton(
@@ -249,7 +249,7 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
             color: Zm.surface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: on ? Zm.ink : Colors.transparent, width: 2),
-            boxShadow: const [BoxShadow(color: Color(0x2E1C1932), blurRadius: 22, offset: Offset(0, 8))],
+            boxShadow: [BoxShadow(color: ZmFixed.shade.withAlpha(0x2E), blurRadius: 22, offset: Offset(0, 8))],
           ),
           child: Stack(children: [
             Row(children: [

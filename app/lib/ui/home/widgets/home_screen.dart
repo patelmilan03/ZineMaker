@@ -148,7 +148,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             Container(
               width: 44,
               height: 44,
-              decoration: const BoxDecoration(color: Color(0xFFDDDBE7), shape: BoxShape.circle),
+              decoration: BoxDecoration(color: Zm.sunken, shape: BoxShape.circle),
               child: Center(child: ZmIcon('logo', color: Zm.ink)),
             ),
             const SizedBox(width: 12),

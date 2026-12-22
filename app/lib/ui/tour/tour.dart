@@ -693,23 +693,23 @@ class _Spot extends CustomPainter {
     final dim = Path()..addRect(Offset.zero & size);
     final h = hole;
     if (h == null) {
-      canvas.drawPath(dim, Paint()..color = const Color(0x8C23222B));
+      canvas.drawPath(dim, Paint()..color = ZmFixed.printInk.withAlpha(0x8C));
       return;
     }
     // Inside a scrolling area only the target is lit; the area itself stays reachable to scroll (#103).
     final lit = inArea ? ring : h;
     if (lit == null) {
-      canvas.drawPath(dim, Paint()..color = const Color(0x8C23222B));
+      canvas.drawPath(dim, Paint()..color = ZmFixed.printInk.withAlpha(0x8C));
       return;
     }
     final spot = RRect.fromRectAndRadius(lit, const Radius.circular(14));
     canvas.drawPath(
       Path.combine(PathOperation.difference, dim, Path()..addRRect(spot)),
-      Paint()..color = const Color(0x8C23222B),
+      Paint()..color = ZmFixed.printInk.withAlpha(0x8C),
     );
     // Dark ring with a white halo, so it shows on the white panel and on the dimmed page (#83).
     final ringRect = RRect.fromRectAndRadius(lit, const Radius.circular(14));
-    for (final (width, color) in const [(7.0, Colors.white), (3.0, Color(0xFF3D3791))]) {
+    for (final (width, color) in [(7.0, Colors.white), (3.0, Zm.action2)]) {
       canvas.drawRRect(
         ringRect,
         Paint()

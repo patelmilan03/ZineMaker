@@ -66,3 +66,4 @@ keys*.txt
 
 # Supabase CLI local cache
 supabase/.temp/
+web/screenshots/

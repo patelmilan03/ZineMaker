@@ -1,0 +1,144 @@
+{
+  "$description": "One name per component: the Penpot name (page 02), the web CSS class, the Flutter widget. An empty list means that side has no shared piece yet.",
+  "components": [
+    {
+      "name": "Button",
+      "web": [
+        ".btn"
+      ],
+      "flutter": [
+        "ZmButton"
+      ]
+    },
+    {
+      "name": "Link button",
+      "web": [
+        ".link-btn"
+      ],
+      "flutter": [
+        "LinkButton"
+      ]
+    },
+    {
+      "name": "Icon Tile",
+      "web": [
+        ".tool"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Icon button",
+      "web": [
+        ".icon-btn"
+      ],
+      "flutter": [
+        "ZmIconButton"
+      ]
+    },
+    {
+      "name": "Round button",
+      "web": [
+        ".fab"
+      ],
+      "flutter": [
+        "RoundFab"
+      ]
+    },
+    {
+      "name": "Chip",
+      "web": [
+        ".chip"
+      ],
+      "flutter": [
+        "ZmChip"
+      ]
+    },
+    {
+      "name": "Feature Pill",
+      "web": [
+        ".pill"
+      ],
+      "flutter": [
+        "ZmPill"
+      ]
+    },
+    {
+      "name": "Slider row",
+      "web": [
+        ".slider-row"
+      ],
+      "flutter": [
+        "LabeledSlider"
+      ]
+    },
+    {
+      "name": "List row",
+      "web": [
+        ".list-item"
+      ],
+      "flutter": [
+        "ListItem"
+      ]
+    },
+    {
+      "name": "Coming Soon Tag",
+      "web": [
+        ".tag"
+      ],
+      "flutter": [
+        "ZmTag"
+      ]
+    },
+    {
+      "name": "Zine Card",
+      "web": [
+        ".zine3d"
+      ],
+      "flutter": [
+        "ZineObject"
+      ]
+    },
+    {
+      "name": "Page Thumbnail",
+      "web": [
+        ".thumb"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Photo film-strip",
+      "web": [
+        ".film-strip"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Toast",
+      "web": [
+        ".toast"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Spread dots",
+      "web": [
+        ".stage-dots"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Sheet",
+      "web": [
+        ".sheet"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Panel",
+      "web": [
+        ".panel"
+      ],
+      "flutter": []
+    }
+  ]
+}

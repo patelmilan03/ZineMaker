@@ -12,9 +12,9 @@ import '../../core/theme.dart';
 
 /// Booklet spines take the cover photo's colour, deepened; minis are paper.
 Color spineColor(Zine zine, PreviewCache previews) {
-  if (zine.format == ZineFormat.mini) return const Color(0xFFF2EFE7);
+  if (zine.format == ZineFormat.mini) return ZmFixed.zineSpine;
   final c = previews.averageColor(zine.pages.first.photo?.imageId);
-  if (c == null) return const Color(0xFF8E8AA6);
+  if (c == null) return ZmFixed.zineSpineMute;
   const k = 0.72;
   return Color.fromARGB(255, (c.r * k).round(), (c.g * k).round(), (c.b * k).round());
 }
@@ -54,7 +54,7 @@ class ZineObject extends StatelessWidget {
           child: ClipRRect(
             borderRadius: const BorderRadius.horizontal(left: Radius.circular(3), right: Radius.circular(12)),
             child: Stack(fit: StackFit.expand, children: [
-              const ColoredBox(color: Color(0xFFFBFAF6)),
+              const ColoredBox(color: ZmFixed.zinePaper),
               CustomPaint(painter: PagePainter(zine: zine, page: 1, previews: previews, target: RenderTarget.thumb)),
               const DecoratedBox(
                 decoration: BoxDecoration(
@@ -89,7 +89,7 @@ class ZineObject extends StatelessWidget {
             bottom: -6,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xFF4C4A63).withValues(alpha: dim),
+                color: ZmFixed.zineDim.withValues(alpha: dim),
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
@@ -127,7 +127,7 @@ class _Spine extends StatelessWidget {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(2),
-                            gradient: const LinearGradient(colors: [Color(0xFFCFD0D6), Color(0xFFF7F7F9), Color(0xFFA9AAB3)]),
+                            gradient: const LinearGradient(colors: [ZmFixed.metalMid, ZmFixed.metalLight, ZmFixed.metalDark]),
                             boxShadow: const [BoxShadow(color: Color(0x4D000000), blurRadius: 1, offset: Offset(0, 1))],
                           ),
                         ),
@@ -158,8 +158,8 @@ class _StripesPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFF8F6F0));
-    final p = Paint()..color = const Color(0xFFD4CFC4);
+    canvas.drawRect(Offset.zero & size, Paint()..color = ZmFixed.zineStack);
+    final p = Paint()..color = ZmFixed.zineStackLine;
     if (vertical) {
       for (var x = 1.0; x < size.width; x += 2) {
         canvas.drawRect(Rect.fromLTWH(x, 0, 1, size.height), p);
