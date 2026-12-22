@@ -11,8 +11,6 @@
 /* Fonts: Nunito (UI) and Courier Prime (print face) are bundled from @fontsource, see src/main.ts. */
 
 :root {
-  --shadow-sm: 2px 2px 0 var(--shadow-color); --shadow-md: 4px 4px 0 var(--shadow-color); --shadow-lg: 6px 6px 0 var(--shadow-color);
-  --shadow-focus: 4px 4px 0 var(--action-2);
   --font-head: 'Rubik Variable', 'Rubik', ui-rounded, system-ui, sans-serif;
   --font: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ease: cubic-bezier(0.3, 0.1, 0.2, 1);

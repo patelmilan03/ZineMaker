@@ -70,7 +70,7 @@ components:
 
 ## In code
 
-Colour and size values live in `shared/tokens/tokens.json`. Run `node shared/tokens/build.mjs` after editing it; it writes the web CSS variables and the Flutter colours. CI fails on a colour written by hand in a screen, and on stale generated files. Component names shared by Penpot, web and Flutter are in `shared/components.json`.
+Colour and size values live in `shared/tokens/tokens.json`. Run `node shared/tokens/build.mjs` after editing it; it writes the web CSS variables and the Flutter colours. CI fails on a colour written by hand in a screen, and on stale generated files. Component names shared by Penpot, web and Flutter are in `shared/components.json`. `shared/tokens/penpot.json` is a snapshot of Penpot's tokens and component names: refresh it with `penpot-sync.mjs` after changing Penpot, and CI checks `tokens.json` and the component list against it. Spacing, radius, border, shadow and type are generated straight from it.
 
 ## Overview
 

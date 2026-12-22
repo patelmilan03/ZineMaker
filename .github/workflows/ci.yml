@@ -120,6 +120,8 @@ jobs:
   # written by hand in a screen, component names still exist on both sides.
   tokens:
     runs-on: ubuntu-latest
+    env:
+      PENPOT_TOKEN: ${{ secrets.PENPOT_TOKEN }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -129,6 +131,10 @@ jobs:
       - run: node shared/tokens/check-colours.mjs
       - run: node --test shared/tokens/check-colours.test.mjs
       - run: node shared/check-components.mjs
+      - run: node shared/tokens/check-penpot.mjs
+      # Compares with the live Penpot file, once the PENPOT_TOKEN secret exists.
+      - if: env.PENPOT_TOKEN != ''
+        run: node shared/tokens/penpot-sync.mjs --check
 
   # Web and Android pictures of the main screens, side by side, to look at
   # before merging. Download the "screens" artifact and open index.html.

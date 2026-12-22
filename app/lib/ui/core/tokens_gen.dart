@@ -1,4 +1,4 @@
-// Generated from shared/tokens/tokens.json by shared/tokens/build.mjs. Do not edit.
+// Generated from shared/tokens/tokens.json and penpot.json by shared/tokens/build.mjs. Do not edit.
 import 'package:flutter/painting.dart';
 
 /// Colours that are the same in every theme (paper, spines, shadows).
@@ -33,6 +33,111 @@ abstract final class ZmFixed {
   static const cutLine = Color(0xFFC8553D);
 }
 
+abstract final class ZmSpace {
+  static const double xxs = 2;
+  static const double xs = 4;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
+  static const double xl = 24;
+  static const double xxl = 32;
+  static const double xxxl = 48;
+  static const double xxxxl = 64;
+}
+
+abstract final class ZmRadius {
+  static const double sm = 8;
+  static const double md = 16;
+  static const double pill = 9999;
+}
+
+abstract final class ZmBorder {
+  static const double thin = 2;
+  static const double ink = 3;
+}
+
+/// Offsets of the hard shadows. The colour is the theme's.
+abstract final class ZmShadowOffset {
+  static const sm = Offset(2, 2);
+  static const md = Offset(4, 4);
+  static const lg = Offset(6, 6);
+  static const focus = Offset(4, 4);
+}
+
+/// Text styles without a colour.
+abstract final class ZmType {
+  static const bodyLg = TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 18,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0,
+    height: 1.5556,
+  );
+  static const bodyMd = TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 16,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0,
+    height: 1.5,
+  );
+  static const bodySm = TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0,
+    height: 1.4286,
+  );
+  static const headlineLg = TextStyle(
+    fontFamily: 'Rubik',
+    fontSize: 36,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.36,
+    height: 1.1667,
+  );
+  static const headlineMd = TextStyle(
+    fontFamily: 'Rubik',
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0,
+    height: 1.25,
+  );
+  static const headlineSm = TextStyle(
+    fontFamily: 'Rubik',
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0,
+    height: 1.3,
+  );
+  static const headlineXl = TextStyle(
+    fontFamily: 'Rubik',
+    fontSize: 48,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.96,
+    height: 1.0833,
+  );
+  static const labelLg = TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.15,
+    height: 1.3333,
+  );
+  static const labelMd = TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 13,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.26,
+    height: 1.2308,
+  );
+  static const labelSm = TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.44,
+    height: 1.2727,
+  );
+}
+
 class ZmPalette {
   const ZmPalette({
     required this.id,
@@ -61,6 +166,8 @@ class ZmPalette {
     required this.dangerBg,
     required this.onDanger,
     required this.shadow,
+    required this.borderDisabled,
+    required this.disabledBg,
   });
 
   final String id;
@@ -89,6 +196,8 @@ class ZmPalette {
   final Color dangerBg;
   final Color onDanger;
   final Color shadow;
+  final Color borderDisabled;
+  final Color disabledBg;
 
   /// Paper, primary, secondary, accent: the four dots on a picker tile.
   List<Color> get swatch => [paper, action, action2, accent];
@@ -121,6 +230,8 @@ const zmPalettes = <ZmPalette>[
     dangerBg: Color(0xFFFFDAD6),
     onDanger: Color(0xFFFFFFFF),
     shadow: Color(0xFF1B1464),
+    borderDisabled: Color(0xFF757962),
+    disabledBg: Color(0xFFF3EEE4),
   ),
   ZmPalette(
     id: 'bubblegum',
@@ -148,6 +259,8 @@ const zmPalettes = <ZmPalette>[
     dangerBg: Color(0xFFFFDAD6),
     onDanger: Color(0xFFFFFFFF),
     shadow: Color(0xFF1B1464),
+    borderDisabled: Color(0xFF757962),
+    disabledBg: Color(0xFFF3EEE4),
   ),
   ZmPalette(
     id: 'tangerine',
@@ -175,6 +288,8 @@ const zmPalettes = <ZmPalette>[
     dangerBg: Color(0xFFFFDAD6),
     onDanger: Color(0xFFFFFFFF),
     shadow: Color(0xFF1B1464),
+    borderDisabled: Color(0xFF757962),
+    disabledBg: Color(0xFFF3EEE4),
   ),
   ZmPalette(
     id: 'midnight',
@@ -202,6 +317,8 @@ const zmPalettes = <ZmPalette>[
     dangerBg: Color(0xFFFFDAD6),
     onDanger: Color(0xFFFFFFFF),
     shadow: Color(0xFF1B1464),
+    borderDisabled: Color(0xFF757962),
+    disabledBg: Color(0xFFF3EEE4),
   ),
   ZmPalette(
     id: 'dark',
@@ -230,6 +347,8 @@ const zmPalettes = <ZmPalette>[
     dangerBg: Color(0xFF4A1C1C),
     onDanger: Color(0xFFFFFFFF),
     shadow: Color(0xFF000000),
+    borderDisabled: Color(0xFF5E5E64),
+    disabledBg: Color(0xFF1C1C1E),
   ),
   ZmPalette(
     id: 'minimal',
@@ -257,6 +376,8 @@ const zmPalettes = <ZmPalette>[
     dangerBg: Color(0xFFFFDAD6),
     onDanger: Color(0xFFFFFFFF),
     shadow: Color(0xFFF8F6F1),
+    borderDisabled: Color(0xFFBAB6A8),
+    disabledBg: Color(0xFFEFECE4),
   ),
   ZmPalette(
     id: 'pastel',
@@ -284,6 +405,8 @@ const zmPalettes = <ZmPalette>[
     dangerBg: Color(0xFFFFDAD6),
     onDanger: Color(0xFFFFFFFF),
     shadow: Color(0xFF496580),
+    borderDisabled: Color(0xFF757962),
+    disabledBg: Color(0xFFF3EEE4),
   ),
   ZmPalette(
     id: 'cotton',
@@ -311,5 +434,7 @@ const zmPalettes = <ZmPalette>[
     dangerBg: Color(0xFFFFDAD6),
     onDanger: Color(0xFFFFFFFF),
     shadow: Color(0xFF1B1464),
+    borderDisabled: Color(0xFF757962),
+    disabledBg: Color(0xFFF3EEE4),
   ),
 ];

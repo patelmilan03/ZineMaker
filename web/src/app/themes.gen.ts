@@ -1,4 +1,4 @@
-// Generated from shared/tokens/tokens.json by shared/tokens/build.mjs. Do not edit.
+// Generated from shared/tokens/tokens.json and penpot.json by shared/tokens/build.mjs. Do not edit.
 import type { Theme } from './theme';
 
 export const THEMES: readonly Theme[] = [
