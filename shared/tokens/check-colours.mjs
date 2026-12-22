@@ -47,7 +47,7 @@ const NAMED_VALUE = new RegExp(
   'gi',
 );
 // A number written in Dart, decimal or hex.
-const NUM = String.raw`(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?)`;
+const NUM = String.raw`(?:0[xX][0-9a-fA-F]+|\d*\.?\d+)`;
 
 export function findRawColours(line, lang) {
   const found = [];
