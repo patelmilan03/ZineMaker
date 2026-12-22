@@ -4,6 +4,7 @@
   "version": "0.5.0",
   "type": "module",
   "scripts": {
+    "predev": "node ../shared/tokens/build.mjs",
     "dev": "vite",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",

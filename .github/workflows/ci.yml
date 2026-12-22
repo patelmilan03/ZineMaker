@@ -127,6 +127,7 @@ jobs:
           node-version: 22
       - run: node shared/tokens/build.mjs --check
       - run: node shared/tokens/check-colours.mjs
+      - run: node --test shared/tokens/check-colours.test.mjs
       - run: node shared/check-components.mjs
 
   # Web and Android pictures of the main screens, side by side, to look at
