@@ -4,7 +4,7 @@ import { h, openSheet } from '../ui/dom.ts';
 import { renderPageToCanvas } from '../render/render.ts';
 import { peekPreview, preloadPreviews } from '../images/images.ts';
 import { zinePageSize, filledPageCount, pageImageIds, type Zine } from '../core/model.ts';
-import { mountFoldTutorial, type FoldTutorial, type TutorialMode } from './scene.ts';
+import { foldHeader, mountFoldTutorial, type FoldTutorial, type TutorialMode } from './scene.ts';
 import type { App } from '../app/app.ts';
 
 const PAGES = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -14,10 +14,11 @@ export async function openFoldTutorial(app: App, zine: Zine): Promise<void> {
   const body = h('div', { class: 'f3-body' });
   const loading = h('div', { class: 'f3-stage' }, h('div', { class: 'f3-loading' }, h('span', { class: 'spinner' }), h('span', { text: 'Loading 3D…' })));
   body.appendChild(loading);
+  const head = foldHeader(() => sheet.close());
   const sheet = openSheet({
-    title: 'How to fold a mini-zine',
+    labelledBy: 'f3-heading',
     className: 'fold3d',
-    body,
+    body: [head.el, body],
     onClose: () => tutorial?.destroy(),
   });
 
@@ -27,15 +28,13 @@ export async function openFoldTutorial(app: App, zine: Zine): Promise<void> {
   const { widthMm, heightMm } = zinePageSize(zine);
   const initialMode: TutorialMode = filledPageCount(zine) >= 3 ? 'yours' : 'numbers';
   loading.remove();
-  // The table is the theme's cutting mat.
-  const style = getComputedStyle(document.documentElement);
-  const colour = (token: string) => style.getPropertyValue(token).trim();
   tutorial = mountFoldTutorial(body, {
-    table: { top: colour('--mat'), edge: colour('--mat-deep') },
     pageWidthMm: widthMm,
     pageHeightMm: heightMm,
     pages: { yours: draw(false), numbers: draw(true) },
     initialMode,
+    again: head.again,
+    onDone: () => sheet.close(),
     onFallback: (reason) => {
       sheet.close();
       app.openFoldSteps2D('mini', `${reason} Here are the steps as pictures.`);

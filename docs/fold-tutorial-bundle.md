@@ -28,7 +28,7 @@ window.zmTutorial.start({
 });
 ```
 
-- Before `start`, the app sets `data-theme` and `data-mode` on `<html>`, so the guide has the app's look.
+- Before `start`, the app sets `data-theme` and `data-mode` on `<html>`, so the guide has the app's look. The page draws the whole screen below the status bar: the header, the mat and the paper with the steps.
 - Pages are rendered by the app's own renderer (D2c) at 420 px wide, print target (white paper), in order 1–8.
 - Pages are plain renders: the bundle draws the red cut line on pages 3, 4, 7 and 8 itself.
 
@@ -42,7 +42,7 @@ Messages are JSON strings sent with `window.ZmTutorial.postMessage(JSON.stringif
 | `step` | `index` (0-based) | The shown step changes | Remembers that the last step was reached, so the guide can end with the finished zine after printing |
 | `fallback` | `reason` (text) | 3D can't run here (three.js or WebGL failed) | Closes the tutorial and shows the native picture steps with the reason |
 | `pictures` | — | The user asked for "the steps as pictures instead" | Closes the tutorial and shows the native picture steps |
-| `close` | — | The user closed the tutorial (also sent just before `pictures` or `fallback`) | Closes the tutorial screen after 250 ms unless `pictures` or `fallback` follows |
+| `close` | — | The user left with the back arrow, or with "That was the last one" after the last step | Closes the tutorial screen after 250 ms unless `pictures` or `fallback` follows |
 
 Android's back button also closes the tutorial screen.
 

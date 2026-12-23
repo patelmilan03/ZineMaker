@@ -704,3 +704,9 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - At night every look uses the Dark look's panel colours. A chosen fill is up to one fifth of the look's main colour mixed into the panel, less where grey text on it would drop below 4.5:1. Links are a light tint of the look.
 - Zine pages, covers, print sheets and starter previews stay white. Day is unchanged.
 - The website's front page darkens a light mat by day. That is its own mode now (`data-mode=deep`), so its sheets of paper stay light.
+
+## D26. The fold guide on the mat, web and Android (#239)
+
+- The same scene on both, as before. The lilac desk, mug and pencil are gone: the sheet lies on the look's own mat, and the steps are on paper below it.
+- One button goes from step to step, and each step plays once. The timeline slider and the play-all button are gone; "Play again" repeats the current step, and the step bar jumps to any step.
+- After the last step the button leaves the guide. The messages to the app are unchanged.

@@ -84,7 +84,7 @@ class TutorialHost {
     if (_web != null || !available) return;
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Zm.surface)
+      ..setBackgroundColor(Zm.mat)
       ..addJavaScriptChannel('ZmTutorial', onMessageReceived: (m) {
         try {
           listener?.call((jsonDecode(m.message) as Map).cast<String, dynamic>());
@@ -173,6 +173,7 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
     }
     // The same look as the app; the bundle carries every mat's colours.
     final look = jsonEncode({'theme': Zm.palette.id, 'mode': Zm.night ? 'night' : 'day'});
+    await web.setBackgroundColor(Zm.mat);
     await web.runJavaScript('Object.assign(document.documentElement.dataset, $look);');
     await web.runJavaScript('window.zmTutorial.start(${jsonEncode(msg)});');
   }
@@ -200,10 +201,21 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: zmBars(Zm.text),
+        value: zmBars(Zm.onMat),
+        // The page draws the mat, its header and the paper with the folds; the
+        // strips behind the system bars carry on in the same colours.
         child: Scaffold(
           backgroundColor: Zm.surface,
-          body: SafeArea(child: WebViewWidget(controller: _host.controller)),
+          body: ColoredBox(
+            color: Zm.mat,
+            child: SafeArea(
+              bottom: false,
+              child: Column(children: [
+                Expanded(child: WebViewWidget(controller: _host.controller)),
+                Container(height: MediaQuery.viewPaddingOf(context).bottom, color: Zm.surface),
+              ]),
+            ),
+          ),
         ),
       );
 }
