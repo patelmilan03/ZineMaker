@@ -13,6 +13,7 @@ const SKIP = new Set([
   'web/src/app/themes.gen.ts',
   'app/lib/ui/core/tokens_gen.dart',
   'web/src/art/art.js', // drawn sample photos
+  'web/src/app/samples.ts', // sample zines: names a printing ink
   'web/src/desk/desk.js', // the front page's 3D desk: wood, metal, paper
   'web/src/tutorial/scene.ts', // 3D fold tutorial props
 ]);
