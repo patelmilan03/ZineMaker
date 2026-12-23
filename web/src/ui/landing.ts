@@ -1,127 +1,230 @@
-// Landing page (Penpot: 03 Screens / Landing (web)). Every visitor starts here.
-// Pro items are visible but disabled, each with a "Coming soon" tag (Penpot guide, section 4).
-import { h, icon } from './dom.ts';
-import { APP } from '../core/config.ts';
+// Front page. Every visitor to the site starts here: a sheet of paper on a
+// desk is folded into a zine as the page scrolls, then what the app does.
+import { h, openSheet, reducedMotion } from './dom.ts';
+import { brandLink } from './brand.ts';
+import { FEATURES, WAYS } from './landingart.ts';
+import { artImage, dropArt, heroZine, readyArt, STARTERS, startWith } from '../art/zines.ts';
+import { createZine, type Zine } from '../core/model.ts';
+import { renderPageToCanvas } from '../render/render.ts';
+import { ensureFonts } from '../render/fonts.ts';
+import { currentTheme, holdDeepMat, onThemeChange, wantsNight } from '../app/theme.ts';
+import type { Scene } from '../desk/scene.ts';
 import type { App, Params, ScreenApi } from '../app/app.ts';
 
-const SAMPLES: Array<{ title: string; tone: string; sticker?: string }> = [
-  { title: 'My first zine', tone: 'lime' },
-  { title: 'Dino diary', tone: 'pink', sticker: 'WOW' },
-  { title: 'Recipes', tone: 'tangerine', sticker: 'NEW!' },
-];
+const APK = 'https://github.com/patelmilan03/ZineMaker/releases/latest';
 
-const STEPS: Array<[string, string]> = [
-  ['Pick a layout', 'Start from a blank 8 page sheet or a template.'],
-  ['Make it yours', 'Add text, photos and stickers, tap to edit.'],
-  ['Preview and print', 'Flip it in 3D, then export a PDF to fold.'],
-];
+const STEPS = [
+  { img: 'step1', title: 'Fill the pages', text: 'Drop in photos and type on the page itself.', alt: 'The editor, with a zine open at a spread of a photo and text' },
+  { img: 'step2', title: 'Flip through it', text: 'See it as a book before you use any paper.', alt: 'The 3D preview, with a page part way through a turn' },
+  { img: 'step3', title: 'Print and fold', text: 'The app shows every fold, and the one cut.', alt: 'The folding guide, showing the printed sheet part way through a fold' },
+] as const;
 
-const PRO: Array<[string, string, string]> = [
-  ['More formats', 'Single folio, accordion and poster zine', 'fold'],
-  ['Two photos on a page', 'Side by side or stacked, one photo across two pages', 'image'],
-  ['Free-form pages', 'Move, resize and turn photos and words anywhere', 'move'],
-];
-
-function comingSoon(): HTMLElement {
-  return h('span', { class: 'coming-soon', text: 'Coming soon' });
+export function openPrivacy(): void {
+  openSheet({
+    title: 'Privacy',
+    body: [
+      h('p', { text: 'Your zines and photos stay on this device. They are never uploaded, and print files are made here too.' }),
+      h('p', { text: 'AmaaZine has no account, no ads and nothing to buy. If you clear this browser’s data, your zines go with it, so export the ones you want to keep.' }),
+    ],
+  });
 }
 
 export async function mount(host: HTMLElement, _params: Params, app: App): Promise<ScreenApi> {
-  const start = () => void app.go('new');
-  const library = () => void app.go('home');
+  const still = reducedMotion();
+  const deep = holdDeepMat(true);
+  const enter = () => void app.go('home');
+  const open = (cls = 'btn primary big') => h('button', { class: cls, type: 'button', text: 'Open the app', onClick: enter });
+  const jump = (label: string, to: () => HTMLElement) =>
+    h('button', { class: 'lp-link', type: 'button', text: label, onClick: () => to().scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }) });
 
-  const nav = h(
-    'header',
-    { class: 'lp-nav' },
-    h('a', { class: 'brand', href: '/', 'aria-label': `${APP.name} home` }, h('span', { class: 'logo', 'aria-hidden': 'true' }, 'AZ'), h('span', { class: 'brand-name', text: APP.name })),
-    h(
-      'nav',
-      { class: 'lp-links', 'aria-label': 'Main' },
-      h('button', { class: 'lp-link', type: 'button', text: 'Library', onClick: library }),
-      h('button', { class: 'lp-link', type: 'button', text: 'How it works', onClick: () => how.scrollIntoView({ behavior: 'smooth', block: 'start' }) }),
-      h('span', { class: 'lp-link disabled', 'aria-disabled': 'true' }, icon('lock', 14), 'Pro', comingSoon()),
-    ),
-    h('button', { class: 'btn primary sm', type: 'button', text: 'Start a zine', onClick: start }),
-  );
-
-  const hero = h(
+  // ---------------------------------------------------------- hero and desk
+  const box = h('div', {
+    class: 'lp-desk',
+    role: 'img',
+    'aria-label': 'A wooden desk with a cutting mat. One printed sheet of paper is folded, cut once along a steel ruler and folded again into a small eight-page zine, which then flips open.',
+  });
+  const caps = h('div', { class: 'lp-caps', 'aria-hidden': 'true' });
+  const end = h('div', { class: 'lp-end' }, h('p', { text: 'Now make yours' }), open());
+  const track = h(
     'section',
-    { class: 'lp-hero' },
+    { class: 'lp-track' },
     h(
       'div',
-      { class: 'lp-hero-copy' },
-      h('h1', { class: 'lp-title', text: 'Make a zine in minutes.' }),
-      h('p', { class: 'lp-lead', text: 'Fold one sheet into an eight page zine. Add text, photos and stickers, preview it in 3D, then print it at home.' }),
+      { class: 'lp-hero' },
+      h(
+        'header',
+        { class: 'lp-nav wrap' },
+        brandLink(app),
+        h('nav', { class: 'lp-links', 'aria-label': 'On this page' }, jump('What it does', () => features), jump('More formats', () => ways), jump('Android app', () => android)),
+        open('btn primary sm'),
+      ),
       h(
         'div',
-        { class: 'lp-cta' },
-        h('button', { class: 'btn primary', type: 'button', text: 'Start a zine', onClick: start }),
-        h('button', { class: 'btn light', type: 'button', text: 'Open my zines', onClick: library }),
+        { class: 'lp-copy' },
+        h('h1', { class: 'lp-h1' }, h('span', { class: 'w1', text: 'Make a zine ' }), h('span', { class: 'w2', text: 'out of one ' }), h('span', { class: 'w3', text: 'sheet of paper' })),
+        h('p', { class: 'lp-lede', text: 'AmaaZine is a free web app that turns your photos and words into a little magazine. Flip through it on screen, then print it, fold it and hand it to someone.' }),
+        h('div', { class: 'lp-cta' }, open(), h('span', { text: 'No sign-up. Scroll to look inside.' })),
       ),
-      h('ul', { class: 'lp-chips' }, ...['Fold-ready PDFs', 'Stickers + tape', '3D preview'].map((t) => h('li', { class: 'lp-chip' }, icon('check', 16), t))),
     ),
+    h('div', { class: 'lp-stick' }, box, caps, end),
+  );
+
+  // ---------------------------------------------------------- how it works
+  const how = h(
+    'section',
+    { class: 'lp-how' },
     h(
       'div',
-      { class: 'lp-shelf', 'aria-hidden': 'true' },
-      ...SAMPLES.map((s, i) =>
-        h(
-          'div',
-          { class: `lp-card tone-${s.tone}`, style: { '--tilt': `${[-6, 3, -2][i]}deg` } as unknown as Partial<CSSStyleDeclaration> },
-          s.sticker ? h('span', { class: 'lp-sticker', text: s.sticker }) : null,
-          h('span', { class: 'lp-card-title', text: s.title }),
-          h('span', { class: 'lp-card-meta', text: '8 pages' }),
+      { class: 'wrap' },
+      h('h2', { class: 'lp-h2', text: 'How it works' }),
+      h(
+        'ol',
+        {},
+        STEPS.map((s) =>
+          h('li', {}, h('figure', {}, h('img', { src: `/landing/${s.img}.webp`, width: 1080, height: 700, loading: 'lazy', alt: s.alt })), h('h3', { text: s.title }), h('p', { text: s.text })),
         ),
       ),
     ),
   );
 
-  const how = h(
-    'section',
-    { class: 'lp-section', id: 'how' },
-    h('h2', { class: 'lp-h2', text: 'How it works' }),
-    h(
-      'ol',
-      { class: 'lp-steps' },
-      ...STEPS.map(([t, d], i) => h('li', { class: 'lp-step' }, h('span', { class: 'lp-num', text: String(i + 1) }), h('h3', { text: t }), h('p', { text: d }))),
-    ),
-  );
-
-  const offline = h(
-    'section',
-    { class: 'lp-section lp-offline' },
-    h('div', { class: 'lp-offline-ic', 'aria-hidden': 'true' }, icon('shield', 28)),
-    h(
-      'div',
-      { class: 'lp-offline-copy' },
-      h('h2', { class: 'lp-h2', text: 'Also on your phone, no internet needed' }),
-      h('p', { class: 'lp-sub', text: 'The AmaaZine Android app is offline first. Open your zines, flip through them and export fold-ready PDFs anywhere, without connecting to the internet.' }),
-      h('a', { class: 'btn light', href: 'https://github.com/patelmilan03/ZineMaker/releases/latest', target: '_blank', rel: 'noopener', text: 'Get the Android app' }),
-    ),
-  );
-
-  const pro = h(
-    'section',
-    { class: 'lp-section' },
-    h('h2', { class: 'lp-h2', text: 'Free today, maybe Pro one day' }),
-    h('p', { class: 'lp-sub', text: 'Everything in AmaaZine is free right now. These are the extras that may move to Pro later, so you know what to expect.' }),
-    h(
-      'ul',
-      { class: 'lp-pro' },
-      ...PRO.map(([t, d, ic]) =>
-        h('li', { class: 'lp-pro-row' }, h('span', { class: 'lp-pro-ic' }, icon(ic as 'sparkle', 22)), h('span', { class: 'lp-pro-copy' }, h('strong', { text: t }), h('span', { text: d })), h('span', { class: 'free-today', text: 'Free today' })),
+  // ---------------------------------------------------------- features, laid out as a printed sheet
+  const sheet = h(
+    'div',
+    { class: 'lp-imp' },
+    FEATURES.map((f, i) =>
+      h(
+        'div',
+        { class: `lp-cell${i < 4 ? ' up' : ''}` },
+        h('div', {}, h('span', { class: 'lp-pn', 'aria-hidden': 'true', text: String(f.page) }), h('span', { class: 'lp-pic', 'aria-hidden': 'true', html: f.svg }), h('h3', { text: f.title }), h('p', { text: f.text })),
       ),
     ),
+    h('div', { class: 'lp-cut', 'aria-hidden': 'true' }),
+  );
+  const turn = h('button', { class: 'btn secondary', type: 'button', text: 'Show it the way it prints' });
+  turn.addEventListener('click', () => {
+    turn.textContent = sheet.classList.toggle('print') ? 'Turn them the right way up' : 'Show it the way it prints';
+  });
+  const features = h(
+    'section',
+    { class: 'lp-features' },
+    h(
+      'div',
+      { class: 'wrap' },
+      h(
+        'div',
+        { class: 'lp-intro' },
+        h('h2', { class: 'lp-h2', text: 'What it does, laid out like a mini-zine' }),
+        h('div', {}, h('p', { text: 'Half the pages print upside down, so they read the right way once the sheet is folded.' }), turn),
+      ),
+      sheet,
+    ),
   );
 
+  // ---------------------------------------------------------- formats and layouts
+  const ways = h(
+    'section',
+    { class: 'lp-ways' },
+    h(
+      'div',
+      { class: 'wrap' },
+      h('h2', { class: 'lp-h2', text: 'More ways to fold and fill' }),
+      h('div', { class: 'lp-way-grid' }, WAYS.map((w) => h('div', { class: w.wide ? 'wide' : '' }, h('span', { class: 'lp-pic', 'aria-hidden': 'true', html: w.svg }), h('h3', { text: w.title }), h('p', { text: w.text })))),
+    ),
+  );
+
+  // ---------------------------------------------------------- Android
+  const covers = h('div', { class: 'lp-phone-covers' });
+  const android = h(
+    'section',
+    { class: 'lp-android' },
+    h(
+      'div',
+      { class: 'wrap' },
+      h(
+        'div',
+        { class: 'lp-android-copy' },
+        h('h2', { class: 'lp-h2', text: 'Make zines on a phone with no internet' }),
+        h('p', { class: 'lp-big', text: 'The Android app does everything on the phone itself, so it works on a train, on a trek or when your data runs out.' }),
+        h('a', { class: 'btn primary big', href: APK, target: '_blank', rel: 'noopener', text: 'Download the APK' }),
+        h('p', { class: 'note', text: 'It is a direct download and isn’t on the Play Store yet. Android will ask you to allow installs from your browser the first time.' }),
+      ),
+      h('div', { class: 'lp-phone', 'aria-hidden': 'true' }, h('div', { class: 'mat' }, h('p', { text: 'Your zines' }), covers)),
+    ),
+  );
+
+  // ---------------------------------------------------------- end
   const finale = h(
     'section',
     { class: 'lp-final' },
-    h('h2', { class: 'lp-h2', text: 'Ready to fold your first zine?' }),
-    h('button', { class: 'btn primary', type: 'button', text: 'Start a zine', onClick: start }),
+    h(
+      'div',
+      { class: 'wrap' },
+      h('h2', { class: 'lp-h1 lp-last', text: 'Got a sheet of paper?' }),
+      open(),
+      h('footer', { class: 'lp-foot' }, brandLink(app), h('span', { text: 'Free to use, with no account' }), h('button', { class: 'link-btn', type: 'button', text: 'Privacy', onClick: openPrivacy })),
+    ),
   );
 
-  const foot = h('footer', { class: 'lp-foot', text: `${APP.name}. Made for zine makers.` });
-  const page = h('main', { class: 'landing' }, nav, hero, how, offline, pro, finale, foot);
+  const page = h('main', { class: 'landing scroll' }, track, how, features, ways, android, finale);
   host.appendChild(page);
-  return { destroy: () => page.remove() };
+
+  // ---------------------------------------------------------- pictures, once the page is up
+  let dead = false;
+  let scene: Scene | null = null;
+  const theme = currentTheme();
+  const flat = () => {
+    // No 3D here: keep the still picture and drop the long scroll.
+    if (!dead) track.classList.add('flat');
+  };
+  const load = async () => {
+    try {
+      const mod = await import('../desk/scene.ts');
+      if (dead) return;
+      const made = await mod.openScene({
+        box,
+        track,
+        scroller: page,
+        caps,
+        end,
+        still,
+        mat: { day: deep ? theme.night : theme.day, night: theme.night, ink: theme.id === 'mat' ? '206,244,226' : '236,236,236' },
+        night: wantsNight(),
+        onReady: () => box.classList.add('live'),
+        onFail: flat,
+      });
+      if (dead) made.destroy();
+      else scene = made;
+    } catch (e) {
+      console.warn('[desk]', e);
+      flat();
+    }
+  };
+  const drawCovers = async () => {
+    await ensureFonts();
+    const zines: Zine[] = [heroZine(), ...STARTERS.map((s) => startWith(createZine({ format: 'mini', pageCount: 8, paper: 'a4', name: s.title }), s))];
+    for (const zine of zines) {
+      await readyArt(zine.pages.slice(0, 1));
+      if (dead) return;
+      covers.appendChild(renderPageToCanvas(zine, 1, 260, { target: 'thumb', getImage: artImage }).canvas);
+    }
+  };
+  const seen = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    seen.disconnect();
+    void drawCovers();
+  }, { root: page, rootMargin: '600px' });
+  seen.observe(android);
+  void load();
+  const stop = onThemeChange(() => scene?.night(wantsNight()));
+
+  return {
+    destroy: () => {
+      dead = true;
+      stop();
+      seen.disconnect();
+      scene?.destroy();
+      dropArt();
+      holdDeepMat(false);
+    },
+  };
 }

@@ -1,0 +1,141 @@
+/* Front page. A dark scene: light mats show their deep colour here (theme.ts). */
+.landing { height: 100%; overflow: hidden auto; color: var(--on-mat); overscroll-behavior: none; }
+.landing h2, .landing h3, .landing p, .landing figure { margin: 0; }
+.landing p { line-height: 1.4; }
+.lp-h1 { margin: 0; font-weight: 800; font-size: clamp(50px, 7vw, 106px); line-height: 0.86; letter-spacing: -0.025em; }
+.lp-h1 span { display: block; white-space: nowrap; }
+.lp-h1 .w1 { font-stretch: 122%; }
+.lp-h1 .w2 { font-stretch: 125%; font-size: 1.1em; }
+.lp-h1 .w3 { font-stretch: 98%; }
+.lp-h2 { font-weight: 800; font-size: clamp(40px, 5.6vw, 80px); line-height: 0.92; letter-spacing: -0.02em; }
+.lp-big { font-size: 20px; max-width: 30em; }
+
+/* ---------------------------------------------------------------- the desk */
+.lp-track { position: relative; height: 1230vh; }
+.lp-stick { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; }
+.lp-desk { position: absolute; inset: 0; background: var(--mat) url(/desk/poster.webp) center/cover; }
+:root[data-theme]:not([data-theme=mat]) .lp-desk { background-blend-mode: luminosity; }
+:root[data-mode=night] .lp-desk { background-image: url(/desk/poster-night.webp); }
+.lp-desk canvas { position: absolute; inset: 0; width: 100%; height: 100%; animation: lp-in 0.7s both; }
+@keyframes lp-in { from { opacity: 0; } }
+
+.lp-hero { position: absolute; inset: 0 0 auto; height: 100vh; height: 100dvh; z-index: 2; pointer-events: none; }
+.lp-hero a, .lp-hero button { pointer-events: auto; }
+.lp-nav { display: flex; align-items: center; gap: 30px; padding-top: 18px; }
+.lp-links { margin-left: auto; display: flex; gap: 30px; }
+.lp-link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--mat-pale); font-weight: 600; }
+.lp-link:hover { color: var(--on-mat); text-decoration: underline; text-underline-offset: 5px; }
+.lp-copy { position: absolute; left: max(40px, calc(50vw - 600px)); top: 50%; transform: translateY(-46%); width: min(52vw, 620px); display: flex; flex-direction: column; gap: 26px; }
+.lp-lede { font-size: 21px; max-width: 31em; color: var(--mat-pale); }
+.lp-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; color: var(--mat-pale); }
+
+/* Words over the scene: always white with a soft shadow, because the light changes under them. */
+.lp-caps { position: absolute; inset: 0; z-index: 2; pointer-events: none; color: white; }
+.dcap { position: absolute; font-weight: 800; font-size: clamp(30px, 4.3vw, 66px); line-height: 0.95; letter-spacing: -0.02em; text-shadow: 0 2px 26px rgba(0, 0, 0, 0.6); }
+.dcap.c { left: 20px; right: 20px; bottom: 6.5vh; text-align: center; }
+.dcap.l, .dcap.r { font-size: clamp(26px, 3.2vw, 58px); top: 46%; }
+.dcap.l { right: calc(50% + 46vh); }
+.dcap.r { left: calc(50% + 46vh); }
+.dcap span { display: inline-block; opacity: 0; filter: blur(9px); transform: translateY(0.35em); transition: opacity 0.4s, filter 0.4s, transform 0.5s var(--ease-out); transition-delay: calc(var(--i) * 55ms); }
+.dcap.on span { opacity: 1; filter: none; transform: none; }
+.dcap.past span { transform: translateY(-0.3em); }
+.lp-end { position: absolute; left: 0; right: 0; bottom: 5.5vh; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 18px; color: white; opacity: 0; visibility: hidden; transform: translateY(18px); transition: opacity 0.45s, transform 0.5s var(--ease-out), visibility 0s 0.45s; }
+.lp-end.on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.lp-end p { font-weight: 800; font-size: clamp(30px, 4.3vw, 62px); line-height: 0.95; letter-spacing: -0.02em; text-shadow: 0 2px 26px rgba(0, 0, 0, 0.6); }
+.lp-track.flat { height: 100vh; height: 100dvh; }
+
+/* ---------------------------------------------------------------- how it works */
+.lp-how { padding: 110px 0 30px; }
+.lp-how ol { list-style: none; margin: 60px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px; }
+.lp-how li:nth-child(2) { margin-top: 46px; }
+.lp-how figure { position: relative; margin-bottom: 26px; padding: 12px 12px 30px; background: var(--zine-paper); box-shadow: 10px 16px 26px color-mix(in srgb, var(--shadow-color) 50%, transparent); transform: rotate(-1.4deg); }
+.lp-how li:nth-child(2) figure { transform: rotate(1deg); }
+.lp-how li:nth-child(3) figure { transform: rotate(-0.6deg); }
+.lp-how img { display: block; width: 100%; height: auto; }
+.lp-how figure::after {
+  --tape: var(--accent);
+  content: ''; position: absolute; top: -15px; left: 50%; width: 120px; height: 30px; margin-left: -60px; transform: rotate(-2deg); opacity: 0.93;
+  background: repeating-linear-gradient(115deg, var(--tape) 0 9px, color-mix(in srgb, var(--tape) 60%, white) 9px 18px);
+  clip-path: polygon(0 0, 2% 50%, 0 100%, 100% 100%, 98% 50%, 100% 0);
+}
+.lp-how li:nth-child(2) figure::after { --tape: var(--action-2); }
+.lp-how h3 { font-size: 30px; line-height: 1.05; margin-bottom: 6px; }
+.lp-how p { font-size: 18px; color: var(--mat-pale); max-width: 24em; }
+
+/* ---------------------------------------------------------------- features on a printed sheet */
+.lp-features { padding: 110px 0 120px; }
+.lp-intro { display: flex; flex-wrap: wrap; gap: 24px 60px; align-items: flex-end; justify-content: space-between; margin-bottom: 44px; }
+.lp-intro .lp-h2 { max-width: 8.4em; }
+.lp-intro > div { max-width: 370px; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.lp-intro p { color: var(--mat-pale); font-size: 18px; }
+.lp-imp { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface); color: var(--text); box-shadow: var(--lift); }
+.lp-cell { position: relative; aspect-ratio: 0.76; border: 0 dashed var(--border-disabled); border-width: 0 1.5px 1.5px 0; }
+.lp-cell:nth-child(4n) { border-right-width: 0; }
+.lp-cell:nth-child(n+5) { border-bottom-width: 0; }
+.lp-cell > div { position: absolute; inset: 0; padding: 22px 22px 24px; display: flex; flex-direction: column; transition: transform 0.8s var(--ease-out); }
+.lp-imp.print .up > div { transform: rotate(180deg); }
+.lp-cell:nth-child(2) > div { transition-delay: 0.08s; }
+.lp-cell:nth-child(3) > div { transition-delay: 0.16s; }
+.lp-cell:nth-child(4) > div { transition-delay: 0.24s; }
+.lp-pic { display: block; }
+.lp-pic svg { display: block; width: 100%; height: auto; }
+.lp-cell .lp-pic { width: 52%; margin: auto 0; }
+.lp-cell h3 { font-size: 25px; line-height: 1.02; margin-bottom: 8px; }
+.lp-cell p { font-size: 17px; line-height: 1.34; }
+.lp-pn { position: absolute; right: 20px; top: 18px; font-weight: 700; color: var(--text-2); }
+.lp-cut { position: absolute; left: 25%; right: 25%; top: 50%; height: 4px; margin-top: -3px; background: var(--select); }
+
+/* ---------------------------------------------------------------- formats, Android, end */
+.lp-ways { padding: 100px 0 110px; background: var(--action); color: var(--on-action); }
+.lp-way-grid { margin-top: 56px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 44px 36px; }
+.lp-way-grid > div { grid-column: span 2; }
+.lp-way-grid > .wide { grid-column: span 3; }
+.lp-way-grid svg { max-height: 190px; }
+.lp-way-grid h3 { font-size: 27px; line-height: 1.05; margin: 16px 0 6px; }
+.lp-android { background: var(--surface); color: var(--text); overflow: hidden; }
+.lp-android > .wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 30px 60px; align-items: end; }
+.lp-android-copy { align-self: center; padding: 100px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 22px; }
+.lp-android .note { max-width: 32em; }
+.lp-phone { justify-self: center; width: min(310px, 82%); margin-top: 50px; padding: 13px 13px 0; border-radius: 34px 34px 0 0; background: black; }
+.lp-phone > .mat { height: 440px; padding: 26px 22px 0; border-radius: 22px 22px 0 0; overflow: hidden; color: var(--on-mat); }
+.lp-phone p { font-weight: 800; font-size: 25px; margin-bottom: 20px; }
+.lp-phone-covers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 18px; }
+.lp-phone-covers canvas { display: block; width: 100%; box-shadow: 3px 3px 0 var(--zine-stack-line); }
+.lp-final { padding: 130px 0 40px; }
+.lp-final > .wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 34px; }
+.lp-last { font-size: clamp(48px, 9.6vw, 148px); max-width: 6em; }
+.lp-foot { width: 100%; margin-top: 90px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 30px; color: var(--mat-pale); font-size: 16px; }
+.lp-foot .brand { margin-right: auto; color: var(--on-mat); }
+
+@media (max-width: 860px) {
+  .lp-links { display: none; }
+  .lp-nav { justify-content: space-between; }
+  .lp-track { height: 1000vh; }
+  .lp-desk { background-image: url(/desk/poster-phone.webp); }
+  :root[data-mode=night] .lp-desk { background-image: url(/desk/poster-phone-night.webp); }
+  .dcap.l, .dcap.r { left: 20px; right: 20px; top: auto; bottom: 9vh; text-align: center; }
+  .dcap.c { bottom: 9vh; }
+  .lp-copy { left: 16px; right: 16px; top: 88px; width: auto; transform: none; gap: 18px; }
+  .lp-h1 { font-size: min(13.9vw, 84px); }
+  .lp-lede { font-size: 18px; }
+  .lp-how { padding: 80px 0 10px; }
+  .lp-how ol { grid-template-columns: minmax(0, 1fr); gap: 46px; }
+  .lp-how li:nth-child(2) { margin-top: 0; }
+  .lp-imp { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp-cell { aspect-ratio: auto; min-height: 262px; border-width: 0 1.5px 1.5px 0; }
+  .lp-cell:nth-child(n) { border-right-width: 1.5px; border-bottom-width: 1.5px; }
+  .lp-cell:nth-child(2n) { border-right-width: 0; }
+  .lp-cell:nth-child(n+7) { border-bottom-width: 0; }
+  .lp-cell > div { padding: 16px 14px; }
+  .lp-cell h3 { font-size: 21px; }
+  .lp-cell p { font-size: 16px; }
+  .lp-cell .lp-pic { width: 46%; }
+  .lp-pn { right: 14px; top: 12px; }
+  .lp-cut { display: none; }
+  .lp-way-grid > div, .lp-way-grid > .wide { grid-column: 1 / -1; }
+  .lp-android-copy { padding: 80px 0 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-track { height: 200vh; }
+  .landing * { transition: none !important; animation: none !important; }
+}

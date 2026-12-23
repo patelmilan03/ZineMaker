@@ -44,7 +44,9 @@ let mode: Mode = savedMode === 'day' || savedMode === 'night' ? savedMode : 'aut
 
 export const currentTheme = (): Theme => theme;
 export const currentMode = (): Mode => mode;
-export const isNight = (): boolean => (mode === 'auto' ? device.matches : mode === 'night');
+let deep = false; // the front page asks for the deep version of a light mat
+export const wantsNight = (): boolean => (mode === 'auto' ? device.matches : mode === 'night');
+export const isNight = (): boolean => deep || wantsNight();
 
 /** Runs after every change of theme, mode or device setting. Returns the way to stop listening. */
 export function onThemeChange(fn: () => void): () => void {
@@ -65,6 +67,22 @@ export function applyTheme(id: string, save = false): void {
   theme = THEMES.find((t) => t.id === id) ?? DEFAULT;
   if (save) write(KEY, theme.id);
   paint();
+}
+
+/** How light the mat's day colour is, 0 to 1. */
+function lightness(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * The front page is a dark scene with white words on it, so light mats show
+ * their deep night colour while it is open.
+ */
+export function holdDeepMat(on: boolean): boolean {
+  deep = on && lightness(theme.day) > 0.35;
+  paint();
+  return deep;
 }
 
 export function applyMode(next: Mode): void {

@@ -31,8 +31,6 @@
   "dependencies": {
     "@fontsource-variable/anek-latin": "5.3.1",
     "@fontsource-variable/nunito": "5.3.0",
-    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
-    "@fontsource-variable/rubik": "^5.3.1",
     "@fontsource/caveat": "5.3.0",
     "@fontsource/courier-prime": "5.3.0",
     "@fontsource/inter": "5.3.0",
