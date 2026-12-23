@@ -12,7 +12,8 @@ const SKIP = new Set([
   'web/src/styles/tokens.css',
   'web/src/app/themes.gen.ts',
   'app/lib/ui/core/tokens_gen.dart',
-  'web/src/app/samples.ts', // drawn sample photos
+  'web/src/art/art.js', // drawn sample photos
+  'web/src/desk/desk.js', // the front page's 3D desk: wood, metal, paper
   'web/src/tutorial/scene.ts', // 3D fold tutorial props
 ]);
 // Folders that draw the user's printed pages (or benchmarks), not the interface.
@@ -86,7 +87,7 @@ function main() {
     for (const file of files(resolve(root, start))) {
       const name = relative(root, file).split('\\').join('/');
       if (SKIP.has(name) || SKIP_DIRS.some((d) => name.startsWith(d + '/'))) continue;
-      const lang = name.endsWith('.dart') ? 'dart' : /\.(css|ts|html)$/.test(name) ? 'web' : null;
+      const lang = name.endsWith('.dart') ? 'dart' : /\.(css|ts|js|html)$/.test(name) ? 'web' : null;
       if (!lang || name.endsWith('.g.dart')) continue;
       readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
         for (const c of findRawColours(line, lang)) {

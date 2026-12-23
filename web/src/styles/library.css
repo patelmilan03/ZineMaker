@@ -5,7 +5,7 @@
 .shelf-head .field { flex: 0 1 240px; min-width: 130px; border-color: transparent; }
 .lays { display: flex; border: 1.5px solid color-mix(in srgb, var(--mat-pale) 75%, transparent); }
 .lays button { display: flex; align-items: center; gap: 8px; min-height: 45px; padding: 0 14px 0 11px; border: 0; background: none; color: inherit; font-weight: 600; font-size: 16px; line-height: 1.1; }
-.lays button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.lays button:hover:not([aria-pressed=true]) { background: color-mix(in srgb, currentColor 14%, transparent); }
 .lays [aria-pressed=true] { background: var(--surface); color: var(--text); }
 
 .shelf { position: relative; isolation: isolate; touch-action: pan-y; user-select: none; -webkit-user-select: none; }

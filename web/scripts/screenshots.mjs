@@ -17,7 +17,7 @@ const url = server.resolvedUrls.local[0];
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 const problems = [];
 
-for (const theme of ['lime', 'dark']) {
+for (const theme of ['mat', 'lime', 'dark']) {
   for (const screen of SCREENS) {
     // The same size as the Android test's phone.
     const page = await browser.newPage({ viewport: { width: 393, height: 851 }, deviceScaleFactor: 2 });
@@ -32,7 +32,7 @@ for (const theme of ['lime', 'dark']) {
       await page.waitForTimeout(2000);
       await skipTour();
       if (screen === 'menu') await click('Menu');
-      if (screen === 'new') await click('New');
+      if (screen === 'new') await click('New zine');
       if (screen === 'editor' || screen === 'export') {
         await click('Edit');
         await skipTour();
@@ -54,7 +54,7 @@ writeFileSync(
   resolve(out, 'index.html'),
   `<!doctype html><meta charset="utf-8"><title>Web and Android screens</title>
 <style>body{font:16px sans-serif;margin:24px}img{border:1px solid;margin:0 16px 24px 0;vertical-align:top}</style>
-${['lime', 'dark']
+${['mat', 'lime', 'dark']
   .flatMap((t) => SCREENS.map((s) => `<h2>${t}: ${s} (web, Android)</h2>${cell(`${t}-${s}.png`)}${cell(`android/${t}-${s}.png`)}`))
   .join('\n')}
 `,

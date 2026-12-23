@@ -20,7 +20,7 @@ interface Step {
 export const TOUR_STEPS: readonly Step[] = [
   { screen: 'home', target: 'library', title: 'Your library', text: 'Every zine you make lives here. Here are two samples. Open the one in front.' },
   { screen: 'soft', target: 'book', title: 'Flip through it', text: 'This is a flip-through preview of Soft Geometry. Use both arrows, swipe or the arrow keys to turn pages, then Next.', cardTop: true },
-  { screen: 'home', target: 'new', title: 'Start a zine', text: 'Press New. We’ll make a third one together.' },
+  { screen: 'home', target: 'new', title: 'Start a zine', text: 'Press New zine. We’ll make a third one together.' },
   { screen: 'new', target: 'format', title: 'Format and paper', text: 'A mini-zine is one sheet, 8 pages and one cut. The form is filled in for you.' },
   { screen: 'new', target: 'create', title: 'Create it', text: 'Press Create. It opens Field Notes, already filled in.' },
   { screen: 'editor', target: 'photo', title: 'The cover photo', text: 'Replace the photo here. This is optional.' },
@@ -34,7 +34,7 @@ export const TOUR_STEPS: readonly Step[] = [
   { screen: 'preview', target: 'fold', title: 'How to fold', text: 'Press How to fold to watch it. Close it to come back to the tour.' },
   { screen: 'preview', target: 'to-export', title: 'Export', text: 'Happy with it? Press Export PDF.' },
   { screen: 'export', target: 'file-type', title: 'Pick a file type', text: 'PDF is best for printing. JPEG or PNG saves the same printable sheet as a picture.' },
-  { screen: 'export', target: 'export-pdf', title: 'Save it', text: 'Press Export to save it. The tour’s export doesn’t use a free one. Next finishes without one.' },
+  { screen: 'export', target: 'export-pdf', title: 'Save it', text: 'Press Export to save it, or Next to finish without a file.' },
 ];
 
 const stepOf = (target: string): number => TOUR_STEPS.findIndex((s) => s.target === target);

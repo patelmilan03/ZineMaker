@@ -55,7 +55,7 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   await snap(page, info, '01-home');
 
   // ---------------------------------------------------------------- new zine
-  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('button', { name: 'New zine', exact: true }).click();
   await expect(page).toHaveURL(/\/new$/);
   // D13f: characters the print font lacks are left out, with a note.
   await page.locator('#new-name').fill('Test Zine ☕');
@@ -237,7 +237,7 @@ test('standalone fold tutorial bundle (D4c) reports ready and steps', async ({ p
 test('rich text: bold a word, align, pick a font; every font is free; fonts measure like the tables', async ({ page }) => {
   const errors = watchErrors(page);
   await openHome(page);
-  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('button', { name: 'New zine', exact: true }).click();
   await page.getByRole('button', { name: 'Create mini-zine' }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved');
   await selectPage(page, 'Pages 2–3', 3);
@@ -286,4 +286,44 @@ test('rich text: bold a word, align, pick a font; every font is free; fonts meas
     }
   }
   expect(errors).toEqual([]);
+});
+
+test('front page: folds its zine on the desk, then opens the app', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Make a zine\s*out of one\s*sheet of paper/);
+  // The 3D scene, or the still picture where there is no WebGL.
+  await expect(page.locator('.lp-desk.live, .lp-track.flat')).toHaveCount(1, { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Privacy' }).click();
+  await expect(page.locator('.sheet')).toContainText('never uploaded');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Open the app' }).first().click();
+  await expect(page).toHaveURL(/\/library$/);
+  expect(errors).toEqual([]);
+});
+
+test('starters: a filled accordion that opens out in the preview', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openHome(page);
+  await page.getByRole('button', { name: 'New zine', exact: true }).click();
+  await page.locator('[data-start="travel"]').click();
+  await page.locator('[data-format="accordion"]').click();
+  await page.getByRole('button', { name: 'Create accordion' }).click();
+  await expect(page.locator('.save-status')).toHaveText('Saved', { timeout: 30_000 });
+  await expect(page.locator('.name-btn')).toHaveText('Three Days Away');
+  await page.getByRole('button', { name: 'Preview in 3D' }).click();
+  await expect(page.locator('.st-panel')).toHaveCount(8);
+  await page.getByRole('button', { name: 'Open it out' }).click();
+  await expect(page.locator('.bar-sub')).toContainText('Opening out');
+  expect(errors).toEqual([]);
+});
+
+test('themes: a mat and night mode stay after a reload', async ({ page }) => {
+  await openHome(page);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.locator('[data-theme-id="tangerine"]').click();
+  await page.getByRole('radio', { name: 'Night' }).click();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'tangerine');
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'night');
 });

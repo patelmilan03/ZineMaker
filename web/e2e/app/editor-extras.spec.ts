@@ -12,7 +12,7 @@ test('back cover has no swap, boxes snap to the centre, JPEG is one printable sh
   };
   await page.goto('/library');
   await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 30_000 });
-  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('button', { name: 'New zine', exact: true }).click();
   await page.getByRole('button', { name: 'Create mini-zine' }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved');
 

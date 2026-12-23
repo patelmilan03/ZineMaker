@@ -29,6 +29,12 @@ export function openPrivacy(): void {
   });
 }
 
+/** The colour the mat's lines are printed in, as "r,g,b" for the 3D scene. */
+function matInk(): string {
+  const hex = getComputedStyle(document.documentElement).getPropertyValue('--mat-pale').trim();
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
+}
+
 export async function mount(host: HTMLElement, _params: Params, app: App): Promise<ScreenApi> {
   const still = reducedMotion();
   const deep = holdDeepMat(true);
@@ -187,7 +193,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
         caps,
         end,
         still,
-        mat: { day: deep ? theme.night : theme.day, night: theme.night, ink: theme.id === 'mat' ? '206,244,226' : '236,236,236' },
+        mat: { day: deep ? theme.night : theme.day, night: theme.night, ink: matInk() },
         night: wantsNight(),
         onReady: () => box.classList.add('live'),
         onFail: flat,

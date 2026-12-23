@@ -118,7 +118,7 @@
         "Themed / Zine card"
       ],
       "web": [
-        ".zine3d"
+        ".cover"
       ],
       "flutter": [
         "ZineObject"
@@ -167,7 +167,7 @@
       ],
       "web": [
         ".film-ph",
-        ".film-add"
+        ".film-ph"
       ],
       "flutter": []
     },
@@ -351,9 +351,7 @@
       "penpot": [
         "Editor / Spread scrubber"
       ],
-      "web": [
-        ".phone-scrub"
-      ],
+      "web": [],
       "flutter": []
     },
     {
@@ -464,9 +462,7 @@
         "Pro Locked Row",
         "Themed / Pro locked row"
       ],
-      "web": [
-        ".lp-pro-row"
-      ],
+      "web": [],
       "flutter": []
     },
     {
@@ -475,7 +471,7 @@
         "Step Card"
       ],
       "web": [
-        ".lp-step"
+        ".lp-how"
       ],
       "flutter": []
     },
@@ -484,9 +480,7 @@
       "penpot": [
         "Sticker"
       ],
-      "web": [
-        ".lp-sticker"
-      ],
+      "web": [],
       "flutter": []
     },
     {

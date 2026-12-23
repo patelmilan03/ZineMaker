@@ -3,6 +3,7 @@
 
 import { createZine, newPhoto, type Page, type Zine } from '../core/model.ts';
 import type { FormatKey, PaperKey } from '../core/config.ts';
+import { drawArt } from '../art/art.js';
 import { importCanvas } from '../images/images.ts';
 import * as store from './storage.ts';
 
@@ -61,18 +62,29 @@ const SAMPLE_SET: SampleSpec[] = [
         textMode: 'full',
         body: 'Morning: fog on the lower field, light like milk. Counted eleven kinds of green before breakfast.',
       },
-      5: { textMode: 'caption', caption: 'The tide came in faster than the plan.' },
-      7: { textMode: 'caption', caption: 'Evening. The hills turn the colour of tea.' },
+      5: { textMode: 'caption', caption: 'Wild carrot, from beside the railway line.' },
+      7: { textMode: 'caption', caption: 'Evening. The sunflower faces the wall now.' },
       8: { backMode: 'text', backText: 'Made with paper, scissors and patience.' },
     },
   },
 ];
 
+/** Booklet pages are twice as wide, so their pictures need more pixels to print at 300 DPI. */
+function enlarged(art: HTMLCanvasElement, by: number): HTMLCanvasElement {
+  if (by === 1) return art;
+  const c = document.createElement('canvas');
+  c.width = Math.round(art.width * by);
+  c.height = Math.round(art.height * by);
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(art, 0, 0, c.width, c.height);
+  return c;
+}
+
 /** Build the sample zines; returns them in library order. */
 export const SAMPLE_NAMES = SAMPLE_SET.map((s) => s.name);
 
 export async function seedSamples(onProgress?: (f: number) => void, only?: readonly string[]): Promise<Zine[]> {
-  const { drawArt } = await import('../art/art.js');
   const out: Zine[] = [];
   let step = 0;
   const total = SAMPLE_SET.reduce((n, s) => n + (!only || only.includes(s.name) ? s.art.length : 0), 0);
@@ -85,7 +97,7 @@ export async function seedSamples(onProgress?: (f: number) => void, only?: reado
     zine.updatedAt = zine.createdAt;
     const photoPages = [1, 2, 4, 6];
     for (let i = 0; i < photoPages.length; i++) {
-      const canvas = drawArt(spec.art[i]!);
+      const canvas = enlarged(drawArt(spec.art[i]!), spec.format === 'booklet' ? 1.8 : 1);
       const id = await importCanvas(canvas, zine.id, 0.9);
       canvas.width = canvas.height = 0;
       zine.pages[photoPages[i]! - 1]!.photo = newPhoto(id);

@@ -170,14 +170,12 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const tbItems = h('div', { class: 'tb-items' });
   const toolbar = h('div', { class: 'page-toolbar', role: 'toolbar', 'aria-label': 'Quick tools for the selected page', 'data-testid': 'page-toolbar' }, grip, tbItems);
   const film = h('div', { class: 'film-strip', role: 'group', 'aria-label': 'Photos in this zine' });
-  // Phones: turn buttons, "Zoom in on page" and a scrubber over all spreads (Penpot: phone controls).
+  // Phones: turn buttons and "Zoom in on page"; the page strip below moves through the book.
   let zoomed = false;
   const turnBack = h('button', { class: 'pill-btn', type: 'button', text: '‹ Turn back', onClick: () => turnTo(spreadIdx - 1) });
   const turnFwd = h('button', { class: 'pill-btn', type: 'button', text: 'Turn page ›', onClick: () => turnTo(spreadIdx + 1) });
   const zoomBtn = h('button', { class: 'pill-btn', type: 'button', 'aria-pressed': 'false', text: 'Zoom in on page' });
-  const scrubLabel = h('span', { class: 'scrub-label', 'aria-live': 'polite' });
-  const scrub = h('input', { class: 'scrub', type: 'range', min: '0', max: '4', step: '1', value: '0', 'aria-label': 'Move through the book' }) as HTMLInputElement;
-  const phoneBar = h('div', { class: 'phone-bar' }, h('div', { class: 'phone-row' }, turnBack, zoomBtn, turnFwd), h('div', { class: 'phone-scrub' }, scrubLabel, scrub));
+  const phoneBar = h('div', { class: 'phone-bar' }, h('div', { class: 'phone-row' }, turnBack, zoomBtn, turnFwd));
   const stage = h('section', { class: 'stage', 'aria-label': 'Current spread' }, toolbar, spreadEl, stageHint, dots, film, phoneBar, prevBtn, nextBtn);
   const panel = h('aside', { class: 'panel', 'aria-label': 'Page settings' });
   const strip = h('nav', { class: 'strip', 'aria-label': 'Pages', 'data-tour': 'strip' });
@@ -370,9 +368,10 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   function sizeSpread(): void {
     const r = stage.getBoundingClientRect();
-    const hintH = window.innerWidth >= 960 ? 54 : 30;
+    // The hint and the row of dots under the spread; phones have neither.
+    const hintH = window.innerWidth >= 960 ? 54 : phoneLayout() ? 0 : 30;
     const tbH = (toolbar.offsetHeight ? toolbar.offsetHeight + 10 : 0) + (film.offsetHeight ? film.offsetHeight + 6 : 0) + (phoneBar.offsetHeight ? phoneBar.offsetHeight + 6 : 0);
-    const pad = 12;
+    const pad = phoneLayout() ? 6 : 12;
     const { widthMm: W, heightMm: H } = size();
     const aspect = W / H;
     const availW = Math.max(80, r.width - pad * 2);
@@ -1976,7 +1975,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   }
 
   // ------------------------------------------------------------ floating toolbar
-  // Quick tools above the book, 1.25 pages wide. It moves only by its grip
+  // Quick tools above the book, as wide as its buttons. It moves only by its grip
   // (left edge), so dragging never fights the page gestures.
   let tbPos: { x: number; y: number } | null = null;
   let lastTbH = 0;
@@ -1993,7 +1992,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const page = pageAt(selected);
     if (photoCapable(selected)) {
       const ph = page.photo;
-      tbItems.append(tbButton(ph ? 'Quick: change photo' : 'Quick: add a photo', h('span', {}, icon('imagePlus', 16), ph ? ' Replace' : ' Add photo'), () => openPicker(selected)));
       if (ph) {
         const bleed = pageFullBleed(zine, selected);
         const setMode = (m: Photo['mode']) => {
@@ -2073,15 +2071,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   }
 
   function placeToolbar(): void {
-    const pg = views[0]?.wrap;
-    if (!pg) return;
-    const pw = pg.offsetWidth;
-    // 1.25 pages wide, but never too narrow to hold its buttons (tall, narrow accordion pages).
-    const tbW = Math.min(Math.max(pw * 1.25, 340), Math.max(200, stage.clientWidth - 16));
-    toolbar.style.width = `${Math.round(tbW)}px`;
     if (tbPos) {
       const sr = stage.getBoundingClientRect();
-      const w = tbW;
+      const w = toolbar.offsetWidth;
       tbPos.x = clamp(tbPos.x, 4, Math.max(4, sr.width - w - 4));
       tbPos.y = clamp(tbPos.y, 4, Math.max(4, sr.height - toolbar.offsetHeight - 4));
       toolbar.classList.add('free');
@@ -2138,7 +2130,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       b.addEventListener('click', () => placeExisting(id));
       film.appendChild(b);
     }
-    film.appendChild(h('button', { class: 'film-add', type: 'button', onClick: () => openPicker(selected) }, icon('imagePlus', 16), ' Add'));
+    film.hidden = !ids.length;
     if (views.length && film.offsetHeight !== lastFilmH) {
       lastFilmH = film.offsetHeight;
       sizeSpread();
@@ -2159,12 +2151,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     commit();
   }
 
-  const scrubText = (i: number): string => {
-    const sp = spreads[i];
-    if (!sp) return '';
-    return `Spread ${i + 1} of ${spreads.length} · ${i === 0 || i === spreads.length - 1 ? 'outer cover' : `pages ${sp[0]} and ${sp[1]}`}`;
-  };
-
   function setZoomed(on: boolean): void {
     zoomed = on;
     stage.classList.toggle('zoomed', on);
@@ -2183,13 +2169,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   }
 
   zoomBtn.addEventListener('click', () => setZoomed(!zoomed));
-  scrub.addEventListener('input', () => (scrubLabel.textContent = scrubText(Number(scrub.value))));
-  scrub.addEventListener('change', () => turnTo(Number(scrub.value)));
 
   function syncDots(): void {
-    scrub.max = String(spreads.length - 1);
-    scrub.value = String(spreadIdx);
-    scrubLabel.textContent = scrubText(spreadIdx);
     turnBack.disabled = spreadIdx === 0;
     turnFwd.disabled = spreadIdx === spreads.length - 1;
     if (dots.children.length !== spreads.length) {
