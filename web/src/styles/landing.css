@@ -10,24 +10,70 @@
 .lp-h2 { font-weight: 800; font-size: clamp(40px, 5.6vw, 80px); line-height: 0.92; letter-spacing: -0.02em; }
 .lp-big { font-size: 20px; max-width: 30em; }
 
-/* ---------------------------------------------------------------- the desk */
-.lp-track { position: relative; height: 1230vh; }
-.lp-stick { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; }
-.lp-desk { position: absolute; inset: 0; background: var(--mat) url(/desk/poster.webp) center/cover; }
-:root[data-theme]:not([data-theme=mat]) .lp-desk { background-blend-mode: luminosity; }
-:root[data-mode=night] .lp-desk { background-image: url(/desk/poster-night.webp); }
-.lp-desk canvas { position: absolute; inset: 0; width: 100%; height: 100%; animation: lp-in 0.7s both; }
-@keyframes lp-in { from { opacity: 0; } }
-
-.lp-hero { position: absolute; inset: 0 0 auto; height: 100vh; height: 100dvh; z-index: 2; pointer-events: none; }
-.lp-hero a, .lp-hero button { pointer-events: auto; }
-.lp-nav { display: flex; align-items: center; gap: 30px; padding-top: 18px; }
+/* ---------------------------------------------------------------- the menu bar */
+/* Plain at the very top, away while reading on, back as a taped strip of tracing paper on the way up. */
+.lp-bar { position: sticky; top: 0; height: 0; z-index: 9; }
+.lp-strip { position: absolute; left: 0; right: 0; top: 0; transition: transform 0.5s var(--ease-out); }
+.lp-nav { position: relative; display: flex; align-items: center; gap: 30px; padding-top: 18px; transition: padding 0.35s, color 0.25s; }
 .lp-links { margin-left: auto; display: flex; gap: 30px; }
-.lp-link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--mat-pale); font-weight: 600; }
-.lp-link:hover { color: var(--on-mat); text-decoration: underline; text-underline-offset: 5px; }
-.lp-copy { position: absolute; left: max(40px, calc(50vw - 600px)); top: 50%; transform: translateY(-46%); width: min(52vw, 620px); display: flex; flex-direction: column; gap: 26px; }
-.lp-lede { font-size: 21px; max-width: 31em; color: var(--mat-pale); }
-.lp-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; color: var(--mat-pale); }
+.lp-link { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font-weight: 600; }
+.lp-link:hover { text-decoration: underline; text-underline-offset: 5px; }
+.lp-vellum {
+  position: absolute; left: 50%; top: 10px; width: min(1310px, calc(100% - 28px)); height: 70px; transform: translateX(-50%) rotate(-0.25deg); opacity: 0; transition: opacity 0.3s;
+  background:
+    linear-gradient(100deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 22% 60%, rgba(255, 255, 255, 0.16)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='120'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .35' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .4 0 0 0 0 .3 0 0 0 .5 -.16'/%3E%3C/filter%3E%3Crect width='220' height='120' filter='url(%23f)' opacity='.5'/%3E%3C/svg%3E"),
+    color-mix(in srgb, var(--zine-paper) 72%, transparent);
+  -webkit-backdrop-filter: blur(13px) saturate(1.35);
+  backdrop-filter: blur(13px) saturate(1.35);
+  /* torn edges */
+  clip-path: polygon(0 6%,1.6% 0.9%,3.1% 0.4%,4.7% 1.6%,6.2% 0.6%,7.8% 0.3%,9.4% 1.6%,10.9% 3.7%,12.5% 3.2%,14.1% 3.1%,15.6% 0.9%,17.2% 2.1%,18.8% 1.1%,20.3% 0.7%,21.9% 0.4%,23.4% 0.9%,25.0% 3.7%,26.6% 3.3%,28.1% 3.2%,29.7% 3.2%,31.2% 0.8%,32.8% 1.2%,34.4% 2.5%,35.9% 2.9%,37.5% 3.4%,39.1% 3.5%,40.6% 0.3%,42.2% 2.4%,43.8% 2.7%,45.3% 2.0%,46.9% 0.7%,48.4% 1.9%,50.0% 0.4%,51.6% 3.7%,53.1% 3.5%,54.7% 2.2%,56.2% 1.2%,57.8% 3.6%,59.4% 2.3%,60.9% 3.5%,62.5% 3.4%,64.1% 2.0%,65.6% 1.7%,67.2% 2.4%,68.8% 1.7%,70.3% 0.6%,71.9% 1.2%,73.4% 3.3%,75.0% 0.2%,76.6% 0.2%,78.1% 2.5%,79.7% 1.1%,81.2% 2.1%,82.8% 1.9%,84.4% 1.4%,85.9% 4.0%,87.5% 0.8%,89.1% 1.7%,90.6% 0.8%,92.2% 2.5%,93.8% 1.1%,95.3% 1.4%,96.9% 3.0%,98.4% 1.3%,100% 4%,99.7% 40%,100% 92%,98.4% 95.6%,96.9% 99.0%,95.3% 91.0%,93.8% 90.6%,92.2% 92.3%,90.6% 97.7%,89.1% 96.2%,87.5% 92.4%,85.9% 93.3%,84.4% 91.8%,82.8% 94.6%,81.2% 90.4%,79.7% 97.0%,78.1% 99.0%,76.6% 99.5%,75.0% 97.3%,73.4% 99.6%,71.9% 90.2%,70.3% 92.9%,68.8% 99.7%,67.2% 97.8%,65.6% 94.1%,64.1% 99.4%,62.5% 96.2%,60.9% 98.2%,59.4% 92.9%,57.8% 91.9%,56.2% 94.4%,54.7% 91.4%,53.1% 93.8%,51.6% 99.6%,50.0% 93.3%,48.4% 90.1%,46.9% 90.4%,45.3% 91.7%,43.8% 97.8%,42.2% 93.6%,40.6% 92.9%,39.1% 91.0%,37.5% 99.8%,35.9% 94.2%,34.4% 92.1%,32.8% 90.6%,31.2% 90.6%,29.7% 91.7%,28.1% 96.8%,26.6% 91.5%,25.0% 90.4%,23.4% 94.9%,21.9% 92.5%,20.3% 100.0%,18.8% 91.2%,17.2% 95.3%,15.6% 97.7%,14.1% 94.1%,12.5% 99.9%,10.9% 94.8%,9.4% 92.4%,7.8% 94.1%,6.2% 90.4%,4.7% 94.2%,3.1% 92.5%,1.6% 98.9%,0 95%,.3% 50%);
+}
+.lp-strip::before, .lp-strip::after { content: ''; position: absolute; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.lp-strip::before { left: max(24px, calc(50% - 612px)); right: max(24px, calc(50% - 612px)); top: 58px; height: 20px; border-radius: 50%; box-shadow: 0 10px 20px 2px color-mix(in srgb, var(--shadow-color) 50%, transparent); }
+.lp-strip::after {
+  --a: color-mix(in srgb, var(--accent) 94%, transparent);
+  --b: color-mix(in srgb, var(--action-2) 94%, transparent);
+  left: max(0px, calc(50% - 682px)); right: max(0px, calc(50% - 682px)); top: 3px; height: 46px; z-index: 2;
+  background:
+    repeating-linear-gradient(112deg, var(--a) 0 8px, color-mix(in srgb, var(--a) 60%, white) 8px 16px) 0 0 / 84px 22px no-repeat,
+    repeating-linear-gradient(68deg, var(--b) 0 8px, color-mix(in srgb, var(--b) 60%, white) 8px 16px) 100% 2px / 84px 22px no-repeat;
+}
+.lp-bar[data-state=away] .lp-strip:not(:focus-within) { transform: translateY(-130%) rotate(-1.2deg); pointer-events: none; }
+.lp-bar[data-state=paper] .lp-vellum, .lp-bar[data-state=paper] .lp-strip::before, .lp-bar[data-state=paper] .lp-strip::after { opacity: 1; }
+.lp-bar[data-state=paper] .lp-nav { color: var(--print-ink); padding-top: 22px; }
+
+/* ---------------------------------------------------------------- the desk */
+/* The first 335vh are the headline and the flying photos, the rest is the story. */
+.lp-track { position: relative; height: 1485vh; }
+.lp-stick { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; }
+.lp-lay { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 0.35s; }
+.lp-lay.in { opacity: 1; }
+.lp-lay img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; user-select: none; backface-visibility: hidden; }
+.lp-fly { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.lp-fly canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lp-blank { position: absolute; left: 0; top: 0; transform-origin: 0 0; opacity: 0; }
+/* The scene's own captions wait until it has taken over from the pictures. */
+.lp-desk:not(.live) ~ .lp-caps .dcap:not(.photo) { visibility: hidden; }
+/* The same soft corners as the 3D scene's lens. */
+.lp-vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(farthest-corner at 50% 50%, transparent 36%, rgba(0, 0, 0, 0.016) 60%, rgba(0, 0, 0, 0.044) 75%, rgba(0, 0, 0, 0.066) 90%); }
+.lp-desk { position: absolute; inset: 0; }
+.lp-desk canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.lp-desk.live canvas { opacity: 1; transition: opacity 0.4s linear; }
+
+/* Lies over the desk without pushing it down. */
+.lp-hero { position: relative; z-index: 4; pointer-events: none; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; padding-top: 66px; margin-bottom: -100vh; margin-bottom: -100dvh; }
+.lp-hero a, .lp-hero button { pointer-events: auto; }
+.lp-copy { flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: center; gap: 26px; padding-block: 26px 10px; }
+.lp-hero .lp-h1 { font-size: min(6.6vw, 96px, 13.5vh); }
+.lp-hero .lp-h1, .lp-lede { text-shadow: 0 2px 30px rgba(0, 0, 0, 0.5); }
+.lp-lede { font-size: 21px; max-width: 29em; color: var(--mat-pale); }
+.lp-hero .lp-lede { max-width: 620px; }
+.lp-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
+.lp-cta > span, .lp-cue { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 0 18px rgba(0, 0, 0, 0.6); }
+.lp-cue { align-self: center; display: flex; align-items: center; gap: 14px; min-height: 48px; margin: 4px 0 36px; padding: 0 16px; border: 0; background: none; color: white; font-weight: 700; font-size: 18px; }
+.lp-cue i { width: 11px; height: 11px; border: solid var(--accent); border-width: 0 3px 3px 0; transform: rotate(45deg); animation: lp-cue 1.1s ease-in-out infinite alternate; }
+@keyframes lp-cue { to { transform: translateY(6px) rotate(45deg); } }
 
 /* Words over the scene: always white with a soft shadow, because the light changes under them. */
 .lp-caps { position: absolute; inset: 0; z-index: 2; pointer-events: none; color: white; }
@@ -42,7 +88,13 @@
 .lp-end { position: absolute; left: 0; right: 0; bottom: 5.5vh; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 18px; color: white; opacity: 0; visibility: hidden; transform: translateY(18px); transition: opacity 0.45s, transform 0.5s var(--ease-out), visibility 0s 0.45s; }
 .lp-end.on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 .lp-end p { font-weight: 800; font-size: clamp(30px, 4.3vw, 62px); line-height: 0.95; letter-spacing: -0.02em; text-shadow: 0 2px 26px rgba(0, 0, 0, 0.6); }
+.lp-need, .lp-wait { position: absolute; left: 20px; right: 20px; z-index: 2; margin: 0; pointer-events: none; text-align: center; color: white; opacity: 0; transition: opacity 0.4s; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8), 0 0 16px rgba(0, 0, 0, 0.7); }
+.landing .lp-need { bottom: 2.6vh; font-weight: 600; font-size: 18px; }
+.landing .lp-wait { bottom: 9vh; font-weight: 700; font-size: clamp(20px, 2vw, 28px); }
+.lp-need.on, .lp-desk.late ~ .lp-wait { opacity: 1; }
+.lp-end p { padding: 0 24px; text-align: center; text-wrap: balance; }
 .lp-track.flat { height: 100vh; height: 100dvh; }
+.flat .lp-cue { visibility: hidden; }
 
 /* ---------------------------------------------------------------- how it works */
 .lp-how { padding: 110px 0 30px; }
@@ -110,14 +162,19 @@
 @media (max-width: 860px) {
   .lp-links { display: none; }
   .lp-nav { justify-content: space-between; }
-  .lp-track { height: 1000vh; }
-  .lp-desk { background-image: url(/desk/poster-phone.webp); }
-  :root[data-mode=night] .lp-desk { background-image: url(/desk/poster-phone-night.webp); }
+  .lp-vellum { width: calc(100% - 14px); }
+  .lp-strip::before { left: 16px; right: 16px; }
+  .lp-strip::after { background-size: 58px 18px; }
+  .lp-track { height: 1315vh; }
   .dcap.l, .dcap.r { left: 20px; right: 20px; top: auto; bottom: 9vh; text-align: center; }
   .dcap.c { bottom: 9vh; }
-  .lp-copy { left: 16px; right: 16px; top: 88px; width: auto; transform: none; gap: 18px; }
-  .lp-h1 { font-size: min(13.9vw, 84px); }
-  .lp-lede { font-size: 18px; }
+  .dcap.c.photo { bottom: 5.4vh; }
+  .landing .lp-need { left: 8px; right: 8px; bottom: 2vh; font-size: 14px; }
+  .lp-end p { font-size: clamp(26px, 7.4vw, 46px); }
+  .lp-hero { background: linear-gradient(rgba(0, 0, 0, 0.56), rgba(0, 0, 0, 0.44) 45%, transparent 66%); }
+  .lp-copy { justify-content: flex-start; gap: 18px; padding-top: 34px; }
+  .lp-h1, .lp-hero .lp-h1 { font-size: min(13.9vw, 84px); }
+  .lp-lede { font-size: 18px; max-width: 34ch; }
   .lp-how { padding: 80px 0 10px; }
   .lp-how ol { grid-template-columns: minmax(0, 1fr); gap: 46px; }
   .lp-how li:nth-child(2) { margin-top: 0; }
@@ -135,7 +192,21 @@
   .lp-way-grid > div, .lp-way-grid > .wide { grid-column: 1 / -1; }
   .lp-android-copy { padding: 80px 0 20px; }
 }
+@media (max-width: 860px) and (max-height: 720px) {
+  .lp-copy { gap: 14px; padding-top: 12px; }
+  .lp-lede { font-size: 16px; }
+  .lp-cta > span { display: none; }
+  .lp-cue { margin-bottom: 12px; }
+}
+/* A phone on its side: everything still fits on the first screen. */
+@media (max-height: 480px) {
+  .lp-hero { background: linear-gradient(90deg, rgba(0, 0, 0, 0.74), rgba(0, 0, 0, 0.66) 70%, rgba(0, 0, 0, 0.2)); }
+  .lp-hero .lp-h1 { font-size: min(13.9vw, 14vh); }
+  .lp-hero .lp-lede { max-width: 60ch; }
+  .lp-cue { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .lp-track { height: 200vh; }
+  .lp-track { height: 400vh; }
+  .lp-bar[data-state=away] .lp-strip:not(:focus-within) { opacity: 0; }
   .landing * { transition: none !important; animation: none !important; }
 }

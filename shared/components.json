@@ -492,6 +492,13 @@
   ],
   "codeOnly": [
     {
+      "name": "Panel tabs",
+      "web": [
+        ".panel-tabs"
+      ],
+      "flutter": []
+    },
+    {
       "name": "Link button",
       "web": [
         ".link-btn"

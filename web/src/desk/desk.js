@@ -3,13 +3,13 @@
    Units: 1 = 10 cm, so every object is at its real size. y is up, z is towards the viewer.
    Scans (all CC0): stapler, pencils, oak, studio light from Poly Haven; paper from ambientCG. */
 import * as T from 'three';
+import { BEATS, FOV, shot } from './camera.ts';
 
 const PI = Math.PI,
   MAT = 0.03,
   PW = 0.7425,
   PH = 1.05,
   RA = PH / PW,
-  FOV = 26,
   TANF = 2 * Math.tan(((FOV / 2) * PI) / 180);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
   lerp = (a, b, t) => a + (b - a) * t;
@@ -35,8 +35,7 @@ const rand = (s) => () => {
   return s / 2147483647;
 };
 
-/* ---- the story, in beats. One beat is a little under one screen of scrolling. ---- */
-export const BEATS = 13.8;
+/* ---- the story, in beats ---- */
 const CAPS = [
   [0.75, 1.55, 'c', 'One printed sheet of A4'],
   [1.7, 3.45, 'c', 'Creased into eight'],
@@ -47,23 +46,6 @@ const CAPS = [
   [9.95, 10.75, 'r', 'your words,'],
   [10.85, 11.65, 'l', 'your paper.'],
 ];
-/* camera: beat, width and height that must fit, pitch, yaw, target x y z, picture shift x y */
-const CAM = [
-  [0, 8.3, 5.0, 57, -8, 0, 0, 0, 0.29, 0.05],
-  [1, 4.4, 3.3, 66, -2, 0, 0, 0, 0, -0.075],
-  [1.6, 4.4, 3.3, 58, 4, 0, 0, 0, 0, -0.075],
-  [2.6, 4.6, 3.1, 40, 20, 0, 0.25, 0, 0, -0.06],
-  [3.6, 3.9, 2.75, 50, 4, 0, 0, 0, 0, -0.08],
-  [4.9, 3.7, 2.6, 43, -17, 0, 0, 0, 0, -0.095],
-  [6, 3.9, 2.35, 27, -14, 0, 0.42, 0, 0, -0.06],
-  [6.9, 3.2, 2.45, 44, 16, 0, 0.35, 0, 0, -0.07],
-  [7.9, 2.5, 2.0, 24, -10, 0.37, 0.5, 0, 0, -0.05],
-  [8.8, 1.74, 1.95, 40, 0, 0, 0.95, 0, 0, 0.02],
-  [12.4, 1.74, 1.95, 40, 0, 0, 0.95, 0, 0, 0.02],
-  [13.4, 4.5, 3.4, 57, 5, 0, 0, -0.1, 0, -0.11],
-];
-const SMALL0 = [0, 3.5, 2.6, 60, -10, 0, 0, 0, 0.0, 0.245];
-
 /* ---------------------------------------------------------------- textures made here */
 function matTexture(big, fill, onMat) {
   const W = 10.6,
@@ -296,13 +278,14 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,mat,fade*smoothstep(.34,.0,u.y));
 float g=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);gl_FragColor.rgb+=(g-.5)*.012;}`,
 };
 
-const rgb01 = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 const b64 = (s) => {
   const b = atob(s),
     a = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
   return a.buffer;
 };
+
+const rgb01 = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 export class Desk {
   constructor(box, o) {
@@ -330,7 +313,7 @@ export class Desk {
     cv.setAttribute('aria-hidden', 'true');
     const R = (this.R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance', alpha: false }));
     R.toneMapping = T.NeutralToneMapping;
-    R.toneMappingExposure = 1;
+    R.toneMappingExposure = 1.2;
     R.shadowMap.enabled = true;
     R.shadowMap.type = T.PCFShadowMap;
     R.shadowMap.autoUpdate = false;
@@ -384,37 +367,63 @@ export class Desk {
     if (document.fonts && document.fonts.load)
       await Promise.race([Promise.all([document.fonts.load('600 40px "Anek Latin Variable"')]), new Promise((r) => setTimeout(r, 1500))]).catch(() => 0);
     if (this.dead) return;
+    await this.rest();
+    if (this.dead) return;
     const env = new T.DataTexture(new Uint16Array(b64(M.env)), 128, 64, T.RGBAFormat, T.HalfFloatType);
     env.mapping = T.EquirectangularReflectionMapping;
     env.magFilter = env.minFilter = T.LinearFilter;
     env.needsUpdate = true;
     const pm = new T.PMREMGenerator(R);
+    pm.compileEquirectangularShader();
+    await this.done();
+    await this.rest();
+    if (this.dead) return;
     S.environment = pm.fromEquirectangular(env).texture;
     S.environmentIntensity = 0.42;
     pm.dispose();
     env.dispose();
+    await this.done();
+    await this.rest();
+    if (this.dead) return;
     this.lights();
     this.surface();
-    this.sam = this.o.A.samples();
+    await this.rest();
+    if (this.dead) return;
+    this.sam = this.pick();
     await Promise.race([Promise.all(this.sam.map((z) => this.o.A.ready({ pages: [z.pages[0]] }))), new Promise((r) => setTimeout(r, 4000))]);
     if (this.dead) return;
     this.props(M);
+    await this.rest();
+    if (this.dead) return;
     this.extras();
+    await this.rest();
+    if (this.dead) return;
     this.paper();
     this.book();
-    await this.art();
+    await this.art(1);
+    if (this.dead) return;
+    await this.rest();
     if (this.dead) return;
     this.post();
     this.caps();
     this.night(!!this.o.night);
+    let q0 = null;
+    try {
+      q0 = localStorage.getItem('azq');
+    } catch (e) {
+      q0 = null;
+    }
+    this.q0 = q0 = q0 === null ? null : clamp(+q0 || 0, 0, 3);
+    this.quality(q0 === null ? 3 : q0);
     this.size();
-    if (R.compileAsync) await R.compileAsync(S, this.cam);
+    await this.rest();
     if (this.dead) return;
     await this.warm();
     if (this.dead) return;
     this.box.appendChild(cv);
     this.ready = true;
     this.o.onReady();
+    await this.later();
   }
   draw() {
     const R = this.R,
@@ -431,9 +440,52 @@ export class Desk {
     R.setRenderTarget(null);
     R.render(this.qs, this.qc);
   }
-  finish() {
+  /* let the browser paint the page before the next piece of work */
+  rest() {
+    return document.hidden
+      ? this.tick()
+      : new Promise((r) => {
+          const t = setTimeout(r, 120);
+          requestAnimationFrame(() =>
+            this.tick().then(() => {
+              clearTimeout(t);
+              r();
+            }),
+          );
+        });
+  }
+  /* a yield without setTimeout's rounding (4 ms, or a full second in a hidden tab) */
+  tick() {
+    return new Promise((r) => {
+      const c = new MessageChannel();
+      c.port1.onmessage = () => {
+        c.port1.close();
+        r();
+      };
+      c.port2.postMessage(0);
+    });
+  }
+  /* wait for the graphics card without freezing the page */
+  async done() {
     const g = this.R.getContext();
-    g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
+    if (!g.fenceSync) return this.rest();
+    const f = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0),
+      t = performance.now();
+    g.flush();
+    while (!this.dead && performance.now() - t < 5000) {
+      await this.tick();
+      if (g.getSyncParameter(f, g.SYNC_STATUS) === g.SIGNALED) break;
+    }
+    g.deleteSync(f);
+  }
+  /* build the shaders for one scene in the background, for the target it will really be drawn to */
+  async build1(scene, cam, target) {
+    const R = this.R;
+    R.setRenderTarget(target);
+    const p = R.compileAsync ? R.compileAsync(scene, cam) : (R.compile(scene, cam), null);
+    R.setRenderTarget(null);
+    await p;
+    await this.rest();
   }
   quality(d) {
     /* 0 full, 1 lighter lens, 2 no lens blur and still leaves */
@@ -462,11 +514,13 @@ export class Desk {
     this.sz = '';
     this.size();
   }
+  /* behind the first screen, in small steps so the page never freezes: upload every texture, build the shaders,
+     draw each stage once at the lowest quality, then climb only as far as the graphics card allows */
   async warm() {
-    /* behind the poster: upload every texture, draw each stage once, then time a few frames to choose the quality */
     const R = this.R,
       seen = new Set(),
-      list = [];
+      list = [],
+      q = this.qs.children[0];
     this.S.traverse((o) =>
       [].concat(o.material || []).forEach((m) =>
         ['map', 'normalMap', 'roughnessMap'].forEach((k) => {
@@ -479,45 +533,124 @@ export class Desk {
     );
     for (const t of list) {
       R.initTexture(t);
-      await this.o.pause();
+      await this.done();
+      await this.rest();
       if (this.dead) return;
     }
-    for (const p of [0, 4.4, 9.4]) {
+    const shaders = async () => {
+      if (this.pm.defines.TAPS) {
+        q.material = this.dm;
+        await this.build1(this.qs, this.qc, this.rt2);
+        if (this.dead) return;
+      }
+      q.material = this.pm;
+      await this.build1(this.qs, this.qc, null);
+    };
+    await this.build1(this.S, this.cam, this.rt);
+    if (this.dead) return;
+    await shaders();
+    if (this.dead) return;
+    this.shaders = shaders;
+    this.pose(0);
+    R.shadowMap.needsUpdate = true;
+    this.draw();
+    await this.done();
+    await this.rest();
+    this.p = null;
+    this.force = true;
+  }
+  /* the opening picture needs none of this, so it waits until the scene can already take over: the inside pages,
+     one hidden draw of the later stages, then a climb to the best quality this computer can hold (remembered for next time).
+     It stops drawing the moment the live desk is on show. */
+  async later() {
+    const R = this.R,
+      shaders = this.shaders;
+    await this.art(2);
+    if (this.dead) return;
+    for (const m of this.leavesM)
+      for (const k of ['F', 'B'])
+        if (m[k].map) {
+          R.initTexture(m[k].map);
+          await this.done();
+          await this.rest();
+          if (this.dead) return;
+        }
+    for (const p of [4.4, 9.4]) {
+      if (this.shown) return;
       this.pose(p);
       R.shadowMap.needsUpdate = true;
       this.draw();
-      this.finish();
-      await this.o.pause();
+      await this.done();
+      await this.rest();
       if (this.dead) return;
     }
-    for (let d = this.drop || 0; d < 4; d++) {
-      this.quality(d);
-      let best = 1e9;
-      for (let i = 0; i < 4; i++) {
-        this.pose(4.4 + i * 0.01);
-        R.shadowMap.needsUpdate = true;
-        const t = performance.now();
-        this.draw();
-        this.finish();
-        if (i) best = Math.min(best, performance.now() - t);
+    const time = async () => {
+        let best = 1e9;
+        for (let i = 0; i < 4; i++) {
+          if (this.shown) return 1e9;
+          this.pose(4.4 + i * 0.01);
+          R.shadowMap.needsUpdate = true;
+          const t = performance.now();
+          this.draw();
+          await this.done();
+          if (this.dead) return 0;
+          if (i) best = Math.min(best, performance.now() - t);
+          await this.rest();
+        }
+        return best;
+      },
+      cap = (d) => (d < 2 ? 15 : 21);
+    let d = this.drop,
+      ms = await time();
+    if (this.dead) return;
+    while (d > 0 && ms < cap(d - 1) && !this.shown) {
+      this.quality(d - 1);
+      await shaders();
+      if (this.dead) return;
+      const m = await time();
+      if (this.dead) return;
+      if (this.shown) return;
+      if (m > cap(d - 1)) {
+        this.quality(d);
+        await shaders();
+        if (this.dead) return;
+        break;
       }
-      this.ms = best;
-      if (best < (d < 2 ? 15 : 21)) break;
-      await this.o.pause();
-      if (this.dead) return;
+      ms = m;
+      d--;
     }
+    this.ms = ms;
+    if (!this.shown) this.keep();
     this.p = null;
     this.force = true;
+  }
+  keep() {
+    try {
+      localStorage.setItem('azq', this.drop);
+    } catch (e) {
+      this.q0 = null;
+    }
+  }
+  /* take over from the opening picture at the same view */
+  show(p, l) {
+    this.shown = true;
+    this.p = p;
+    this.mx = l.mx;
+    this.my = l.my;
+    this.tx = l.tx;
+    this.ty = l.ty;
+    this.force = true;
+    this.g0 = performance.now() / 1000;
   }
   night(on) {
     /* after dark: the window goes blue and a desk lamp takes over */
     this.nt = on;
-    this.S.environmentIntensity = on ? 0.24 : 0.42;
+    this.S.environmentIntensity = on ? 0.4 : 0.66;
     this.sun.color.set(on ? '#ffe6cf' : '#ffd7a3');
-    this.sun.intensity = on ? 4.3 : 5.4;
+    this.sun.intensity = on ? 5.2 : 6.1;
     this.sun.map = this.gt;
     this.fillL.color.set(on ? '#8ea9d6' : '#9cc7d8');
-    this.fillL.intensity = on ? 0.5 : 0.34;
+    this.fillL.intensity = on ? 0.95 : 0.8;
     this.pm.uniforms.mat.value.set(...rgb01(on ? this.o.mat.night : this.o.mat.day));
     this.gobo(0);
     this.force = true;
@@ -591,18 +724,18 @@ export class Desk {
   gobo(t) {
     const x = this.gob.getContext('2d');
     if (this.nt) {
-      x.fillStyle = '#0c0c0c';
+      x.fillStyle = '#2c2c2c';
       x.fillRect(0, 0, 256, 256);
       const g = x.createRadialGradient(140, 128, 10, 140, 128, 122);
       g.addColorStop(0, '#fff');
       g.addColorStop(0.45, '#bdbdbd');
-      g.addColorStop(1, 'rgba(12,12,12,0)');
+      g.addColorStop(1, 'rgba(44,44,44,0)');
       x.fillStyle = g;
       x.fillRect(0, 0, 256, 256);
       this.gt.needsUpdate = true;
       return;
     }
-    x.fillStyle = '#4a4a4a';
+    x.fillStyle = '#686868';
     x.fillRect(0, 0, 256, 256);
     x.fillStyle = '#fff';
     x.shadowColor = '#fff';
@@ -629,11 +762,11 @@ export class Desk {
   surface() {
     const X = this.X,
       S = this.S,
-      d = this.mesh(new T.PlaneGeometry(40, 40), this.std({ map: X.oak_c, normalMap: X.oak_n, roughnessMap: X.oak_a, roughness: 0.95, color: '#a3805f' }), false);
+      d = this.mesh(new T.PlaneGeometry(40, 40), this.std({ map: X.oak_c, normalMap: X.oak_n, roughnessMap: X.oak_a, roughness: 0.95, color: '#d6ab84' }), false);
     d.rotation.x = -PI / 2;
     d.rotation.z = 0.05;
     S.add(d);
-    const { c, W, H } = matTexture(!this.lvl, this.o.mat.day, this.o.mat.ink),
+    const { c, W, H } = matTexture(!this.lvl, this.o.mat.fill || '#0c5142', this.o.mat.ink || '206,244,226'),
       r = 0.17,
       w = W / 2,
       h = H / 2,
@@ -926,12 +1059,43 @@ export class Desk {
       G.rotation.y = a;
       return G;
     };
-    const [night, soft, field] = this.sam; /* each with where it rests and where it slides to for the last view */
-    this.friends = [
-      [zine(night, 1.05, -3.35, 2.3, 0.2, 5), [-3.35, 2.3, 0.2], [-1.32, -0.22, 0.3]],
-      [zine(soft, PW, 2.75, 0.55, -0.24, 4), [2.75, 0.55, -0.24], [1.12, 0.12, -0.22]],
-      [zine(field, PW, -2.75, -3.05, 0.16, 4), [-2.75, -3.05, 0.16], [0.5, -1.22, 0.1]],
-    ];
+    /* the visitor's zines, all one size: where each rests on the desk and where it slides to for the last view */
+    const rest = [
+        [-3.35, 2.3, 0.2],
+        [2.75, 0.55, -0.24],
+        [-2.75, -3.05, 0.16],
+        [3.75, -0.95, 0.3],
+      ],
+      n = this.sam.length,
+      end =
+        n > 3
+          ? [
+              [-1.14, -0.02, 0.2],
+              [1.14, 0.12, -0.2],
+              [-0.52, -1.3, -0.08],
+              [0.6, -1.24, 0.13],
+            ]
+          : [
+              [-1.14, -0.12, 0.22],
+              [1.14, 0.12, -0.2],
+              [0.42, -1.26, 0.1],
+            ];
+    const smp = A.samples();
+    this.covers = [];
+    this.friends = this.sam.map((z, i) => {
+      const g = zine(z, PW * 1.08, ...rest[i], Math.min(6, Math.max(3, Math.round(z.pages.length / 3))));
+      g.userData.id = z.id;
+      const top = g.children[g.children.length - 1].material,
+        s0 = smp[i];
+      if (s0) {
+        const c = canvas(520, 736);
+        A.drawPage(c.getContext('2d'), s0, 0, 0, 0, 520, 736, { ph: true });
+        this.covers.push([top, this.tex(c), top.map]);
+        top.map = this.covers[i][1];
+      }
+      return [g, rest[i], end[i]];
+    });
+    this.lift = this.sam.map(() => 0);
     const r = rand(77),
       pinkp = this.std({ color: '#ff9fc0', roughness: 0.9 }),
       lem = this.std({ color: '#f3df62', roughness: 0.9 });
@@ -1299,7 +1463,7 @@ normal=normalize(normal+(ax*gx*sign(dot(ax,dFdx(-vViewPosition)*dFdx(q.x)+dFdy(-
       this.normals(g);
     });
   }
-  async art() {
+  async art(part) {
     /* print the artwork: called again when the photos and fonts have finished loading */
     const A = this.o.A,
       z = this.o.zine;
@@ -1317,7 +1481,8 @@ normal=normalize(normal+(ax*gx*sign(dot(ax,dFdx(-vViewPosition)*dFdx(q.x)+dFdy(-
       m.map = this.tex(k);
       if (o && o !== this.pl.map) o.dispose();
     };
-    set(this.front, c);
+    if (part !== 2) set(this.front, c);
+    if (part === 1) return;
     for (let i = 0; i < 8; i++) {
       if (i % 3 === 2) await this.o.pause();
       if (this.dead || run !== this.run) return;
@@ -1410,29 +1575,9 @@ normal=normalize(normal+(ax*gx*sign(dot(ax,dFdx(-vViewPosition)*dFdx(q.x)+dFdy(-
     this.cam.aspect = W / H;
     this.force = true;
   }
-  shot(p) {
-    let i = 0;
-    while (i < CAM.length - 2 && CAM[i + 1][0] <= p) i++;
-    const a = i === 0 && this.small ? SMALL0 : CAM[i],
-      b = CAM[i + 1],
-      pr = CAM[i - 1] || a,
-      nx = CAM[i + 2] || b,
-      u = clamp((p - a[0]) / (b[0] - a[0])),
-      d = b[0] - a[0];
-    return a.map((v, k) => {
-      if (!k) return p;
-      const m0 = i ? ((b[k] - pr[k]) / (b[0] - pr[0])) * d * 0.6 : 0,
-        m1 = nx === b ? 0 : ((nx[k] - v) / (nx[0] - a[0])) * d * 0.6,
-        same = b[k] === v,
-        u2 = u * u,
-        u3 = u2 * u;
-      return same ? v : (2 * u3 - 3 * u2 + 1) * v + (u3 - 2 * u2 + u) * (pr[k] === v ? 0 : m0) + (3 * u2 - 2 * u3) * b[k] + (u3 - u2) * (nx[k] === b[k] ? 0 : m1);
-    });
-  }
-
   pose(p) {
     /* camera */
-    const s = this.shot(p),
+    const s = shot(p, this.small),
       asp = this.W / this.H,
       look = lerp(1, 0.55, span(p, 7.9, 8.8));
     s[4] += this.mx * 3.4 * look;
@@ -1486,13 +1631,26 @@ normal=normalize(normal+(ax*gx*sign(dot(ax,dFdx(-vViewPosition)*dFdx(q.x)+dFdy(-
       zz.position.set(sh * PW * (t4 < 1 ? rise : 1), lerp(lerp(MAT + PH / 2, 0.98, rise), MAT + 0.02, down), 0);
       zz.rotation.set(lerp(lerp(0, -0.66, rise), -PI / 2, down), 0, lerp(0.0, 0.16, down) + (1 - down) * 0.025 * Math.sin(f * 1.6) * rise);
     }
+    const own = p > 9.6;
+    if (own !== this.own) {
+      this.own = own;
+      this.covers.forEach(([m, a, b]) => {
+        m.map = own ? b : a;
+      });
+      if (this.friends[3]) this.friends[3][0].visible = own;
+    }
     this.friends.forEach(([g, a, b], i) => {
       const u = span(p, 12.35 + i * 0.12, 13.15 + i * 0.12);
       g.position.set(lerp(a[0], b[0], u), MAT + Math.sin(PI * u) * 0.22 + 0.001 * u, lerp(a[1], b[1], u));
       g.rotation.y = lerp(a[2], b[2], u);
+      const f = this.lift[i];
+      if (f) {
+        g.position.y += f * 0.16;
+        g.rotation.y *= 1 - f * 0.75;
+      }
     });
     if (this.o.end) {
-      const on = p > 13.05;
+      const on = this.shown && p > 13.05;
       if (this.endOn !== on) {
         this.endOn = on;
         this.o.end.classList.toggle('on', on);
@@ -1521,16 +1679,40 @@ normal=normalize(normal+(ax*gx*sign(dot(ax,dFdx(-vViewPosition)*dFdx(q.x)+dFdy(-
         m.envMapIntensity = lerp(1, 0.12, dim);
       });
     }
-    U.vig.value = lerp(0.3, 0.75, dim);
+    U.vig.value = lerp(0.14, 0.75, dim);
     U.fade.value = span(p, 13.0, 13.7);
     this.cel.forEach((el, i) => {
-      const on = p > CAPS[i][0] && p < CAPS[i][1];
+      const on = this.shown && p > CAPS[i][0] && p < CAPS[i][1];
       if (el.__on !== on) {
         el.__on = on;
         el.classList.toggle('on', on);
         el.classList.toggle('past', p >= CAPS[i][1]);
       }
     });
+  }
+  /* up to four covers from the visitor's own library, topped up with the samples */
+  pick() {
+    const own = (this.o.mine || []).slice(0, 4),
+      have = new Set(own.map((z) => z.id));
+    return own.length >= 3 ? own : [...own, ...this.o.A.samples().filter((z) => !have.has(z.id))].slice(0, 3);
+  }
+  /* which of those covers is under the pointer, once they have gathered */
+  over(e) {
+    if (!this.ready || this.p < 13.05 || !this.friends) return -1;
+    const r = this.cv.getBoundingClientRect(),
+      v = new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2),
+      c = this.ray || (this.ray = new T.Raycaster());
+    c.setFromCamera(v, this.cam);
+    let best = -1,
+      d = 1e9;
+    this.friends.forEach(([g], i) => {
+      const h = c.intersectObjects(g.children, false)[0];
+      if (h && h.distance < d) {
+        d = h.distance;
+        best = i;
+      }
+    });
+    return best;
   }
   /* the pointer moves the camera a few degrees around the paper */
   watch() {
@@ -1542,10 +1724,21 @@ normal=normalize(normal+(ax*gx*sign(dot(ax,dFdx(-vViewPosition)*dFdx(q.x)+dFdy(-
       if (r.bottom < 0) return;
       this.tx = clamp((e.clientX - r.left) / r.width) * 2 - 1;
       this.ty = clamp((e.clientY - r.top) / r.height) * 2 - 1;
+      const h = this.over(e);
+      if (h !== this.hot) {
+        this.hot = h;
+        this.box.style.cursor = h < 0 ? '' : 'pointer';
+      }
       this.o.wake();
     };
+    this.onTap = (e) => {
+      const h = this.over(e);
+      if (h >= 0 && this.o.open) this.o.open(this.friends[h][0].userData.id);
+    };
+    this.box.addEventListener('click', this.onTap);
     this.offPt = () => {
       this.tx = this.ty = 0;
+      this.hot = -1;
       if (this.ready) this.o.wake();
     };
     this.ptEl = el;
@@ -1554,11 +1747,11 @@ normal=normalize(normal+(ax*gx*sign(dot(ax,dFdx(-vViewPosition)*dFdx(q.x)+dFdy(-
   }
   /* returns true while it wants another frame */
   frame(dt, target, still, now) {
-    if (!this.ready || this.dead) return false;
+    if (!this.ready || this.dead || !this.shown) return false;
     this.size();
     if (!this.W) return false;
     target = clamp(target, 0, BEATS);
-    if (still) target = target < 0.5 ? 0 : 10.55;
+    if (still) target = target < 6 ? 1.2 : 10.55;
     const was = this.p;
     if (this.p == null || still) this.p = target;
     else {
@@ -1577,6 +1770,16 @@ normal=normalize(normal+(ax*gx*sign(dot(ax,dFdx(-vViewPosition)*dFdx(q.x)+dFdy(-
         near = true;
       }
     } else this.mx = this.my = 0;
+    if (this.lift)
+      this.lift.forEach((v, i) => {
+        const to = this.hot === i && this.p > 13.05 ? 1 : 0,
+          d = to - v;
+        if (Math.abs(d) > 0.004) {
+          this.lift[i] = still ? to : v + d * (1 - Math.exp(-dt * 11));
+          near = true;
+          this.R.shadowMap.needsUpdate = true;
+        } else this.lift[i] = to;
+      });
     const moved = story || near;
     if (moved) {
       this.pose(this.p);
@@ -1584,9 +1787,9 @@ normal=normalize(normal+(ax*gx*sign(dot(ax,dFdx(-vViewPosition)*dFdx(q.x)+dFdy(-
     }
     if (!moved && (still || this.nt || this.drop > 1 || now - (this.last || 0) < 32)) return !still && !this.nt && !(this.drop > 1);
     if ((!still && !moved) || !this.gt0) {
-      this.gobo(now / 1000);
+      this.gobo(now / 1000 - this.g0);
       this.gt0 = 1;
-    } else if (!still && (this.gc = (this.gc || 0) + 1) % 2) this.gobo(now / 1000);
+    } else if (!still && (this.gc = (this.gc || 0) + 1) % 2) this.gobo(now / 1000 - this.g0);
     this.last = now;
     this.force = false;
     this.draw();
@@ -1598,6 +1801,7 @@ normal=normalize(normal+(ax*gx*sign(dot(ax,dFdx(-vViewPosition)*dFdx(q.x)+dFdy(-
         this.cnt = 0;
         this.slow = 0;
         this.quality((this.drop || 0) + 1);
+        this.keep();
       }
     }
     return !still && (moved || !(this.nt || this.drop > 1));
@@ -1605,6 +1809,8 @@ normal=normalize(normal+(ax*gx*sign(dot(ax,dFdx(-vViewPosition)*dFdx(q.x)+dFdy(-
   kill() {
     if (this.dead) return;
     this.dead = true;
+    if (this.onTap) this.box.removeEventListener('click', this.onTap);
+    this.box.style.cursor = '';
     if (this.ptEl) {
       this.ptEl.removeEventListener('pointermove', this.onPt);
       this.ptEl.removeEventListener('pointerleave', this.offPt);
