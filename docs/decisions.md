@@ -691,7 +691,7 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - The page strip went: the page buttons and the Pages grid do its work. "Change layout" and "Custom layout", which only said "Coming soon", went too; layouts come with #230.
 **Left for later parts.** Layouts, photo looks, stickers and drawing (#230); flip video and hands-free folding (#231). Their controls are not shown until they work.
 
-## D23. Preview pages bend and follow the finger on Android (Milan, 2026-12-23, #234)
+## D24. Preview pages bend and follow the finger on Android (Milan, 2026-12-23, #234)
 **Context.** Milan's handoff (`page-flip/PAGE-FLIP.md` beside the Android prototype) asks for a page that turns under the finger and stays put when held.
 **Decision.**
 - One number says how many leaves are turned; drags, taps, keys and single slider steps all move it (`app/lib/ui/preview/widgets/page_flip.dart`). A finger resting on a turning page stops it.
