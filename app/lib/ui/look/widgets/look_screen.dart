@@ -30,7 +30,7 @@ class LookScreen extends ConsumerWidget {
         onChanged: (m) => setMode(repo, m),
       ),
       const SizedBox(height: 10),
-      Text('At night the mat gets darker and the paper stays light. Dark is always dark.', style: zmNoteInk),
+      Text('At night the mat, menus and tools go dark. Your pages stay white. Dark is always dark.', style: zmNoteInk),
     ]);
   }
 }

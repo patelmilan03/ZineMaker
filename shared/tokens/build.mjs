@@ -73,13 +73,17 @@ const sizes = [
     `  --type-${t.name}-tracking: ${t.tracking === '0' ? '0' : `${t.tracking}em`};`,
   ]),
 ].join('\n');
+// The front page shows a light mat's night colours by day ('deep'), but its
+// sheets of paper stay as they are.
+const onMat = /^(mat|on-mat|ed-|on-ed|shadow-color|action|on-action$)/;
+const deep = (set) => Object.fromEntries(Object.entries(set).filter(([k]) => onMat.test(k)));
 const css = [
   `/* ${HEADER} */`,
   `:root {\n  color-scheme: light;\n${vars(withLines(deskBase, deskBase))}\n${vars(values(fixed))}\n${sizes}\n}`,
   ...desks.flatMap((t) => {
     const at = t.id === 'mat' ? ':root' : `:root[data-theme=${t.id}]`;
     const day = t.id === 'mat' ? [] : [`${at} {\n${t.dark ? '  color-scheme: dark;\n' : ''}${vars(withLines(t.set, { ...deskBase, ...t.set }))}\n}`];
-    return [...day, `${at}[data-mode=night] {\n${vars(withLines(t.night, t.night))}\n}`];
+    return [...day, `${at}[data-mode=night] {\n  color-scheme: dark;\n${vars(withLines(t.night, t.night))}\n}`, `${at}[data-mode=deep] {\n${vars(withLines(deep(t.night), t.night))}\n}`];
   }),
 ].join('\n') + '\n';
 

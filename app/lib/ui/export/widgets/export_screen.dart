@@ -371,7 +371,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
               child: Container(
                 width: 340,
                 padding: const EdgeInsets.all(20),
-                color: Zm.surface,
+                decoration: Zm.panelBox(),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text('Making your file', style: zmH1),
                   const SizedBox(height: 14),

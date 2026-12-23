@@ -42,8 +42,8 @@ void main() {
     }
 
     for (final p in zmPalettes) {
-      expect(ratio(p.text, p.surface), greaterThanOrEqualTo(4.5), reason: '${p.id} text on paper');
       for (final m in [p.day, p.night]) {
+        expect(ratio(m.text, m.surface), greaterThanOrEqualTo(4.5), reason: '${p.id} text on panels');
         expect(ratio(m.onAction, m.action), greaterThanOrEqualTo(4.5), reason: '${p.id} label on primary');
         // The outline of a chosen filter, which is filled with the main colour.
         expect(ratio(m.onMat, m.mat), greaterThanOrEqualTo(3), reason: '${p.id} filter on the mat');
@@ -91,6 +91,7 @@ void main() {
     await settle(tester);
     expect(Zm.night, isTrue);
     expect(Zm.mat, isNot(day));
+    expect(Zm.surface.computeLuminance(), lessThan(0.1)); // panels go dark too
     expect(await tester.runAsync(() => env.repo.getMeta(modeMetaKey)), 'night');
   });
 

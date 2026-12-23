@@ -78,7 +78,7 @@ components:
 - **Action:** one primary button per screen, with a folded corner. Everything else is an outline or an underlined link.
 - **Lemon** (secondary) is for notes, the tour, a finished export and the focus ring on the mat. On paper the focus ring is blue.
 - **Type:** Anek Latin, one variable family. Headings get their voice from weight 800 and the width axis. Nothing is smaller than 14px.
-- **Day and night:** the device decides, and Menu can override it (`data-mode` on `<html>`). Night dims the mat and leaves the paper light, except in Dark, where paper is dark too.
+- **Day and night:** the device decides, and Menu can override it (`data-mode` on `<html>`). At night the mat is darker and panels, menus, forms and sheets are dark in every look, with a thin top line in `option-border`. Zine pages, covers and printed sheets stay white. Dark has dark panels by day too.
 - **Colours** come from `color.desk` in `shared/tokens/tokens.json`. CI fails on a colour written by hand (`check-colours.mjs`) and on text that is hard to read in any mat, day or night (`check-contrast.mjs`).
 - **Drawn pictures** are the exception: `web/src/art/art.js` (sample photos) and `web/src/desk/desk.js` (the 3D desk) hold their own colours.
 - **Android** (page 16): a header on the mat, a sheet of paper that scrolls, and a bar with the main action. The editor is an open book with a drawer of tool tiles in four tabs (Photo, Text, Page, Zine); a tool with settings opens a tray in place of the tiles. Shared pieces are in `app/lib/ui/core/zm_widgets.dart`. Page 16 draws three looks; the app offers the website's nine.

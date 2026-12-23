@@ -240,7 +240,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                 constraints: const BoxConstraints(maxWidth: 300),
                 margin: const EdgeInsets.only(top: 12),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                color: mine ? Zm.action : Zm.surface,
+                decoration: mine ? BoxDecoration(color: Zm.action) : Zm.panelBox(),
                 child: Text(text, style: zmBody.copyWith(fontSize: 18, color: mine ? Zm.onAction : Zm.text)),
               ),
             ),
@@ -248,8 +248,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       ),
       ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
-        child: ColoredBox(
-          color: Zm.surface,
+        child: DecoratedBox(
+          decoration: Zm.panelBox(),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Flexible(
               child: SingleChildScrollView(
