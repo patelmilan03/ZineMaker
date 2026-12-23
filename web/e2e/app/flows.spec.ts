@@ -55,7 +55,7 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   await snap(page, info, '01-home');
 
   // ---------------------------------------------------------------- new zine
-  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('button', { name: 'New zine', exact: true }).click();
   await expect(page).toHaveURL(/\/new$/);
   // D13f: characters the print font lacks are left out, with a note.
   await page.locator('#new-name').fill('Test Zine ☕');
@@ -66,6 +66,7 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   await expect(page).toHaveURL(/\/zine\/[^/?]+$/);
   const editorUrl = page.url();
   await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.getByTestId('open-text').click();
   await expect(page.locator('#ctl-title')).toHaveValue('Test Zine');
 
   // ---------------------------------------------------------------- photo
@@ -75,7 +76,6 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   await expect(page.getByRole('button', { name: 'Replace photo' })).toBeVisible();
   await page.getByTestId('open-photo').click();
   await expect(page.locator('.dpi-line')).toContainText('DPI');
-  await page.getByTestId('panel-back').click();
 
   // ---------------------------------------------------------------- text
   await selectPage(page, 'Pages 2–3', 3);
@@ -112,7 +112,7 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   await expect(page.locator('#ctl-caption')).toHaveValue('Hello zine');
 
   // ---------------------------------------------------------------- preview
-  await page.getByRole('button', { name: 'Preview in 3D' }).click();
+  await page.getByRole('button', { name: /^3D/ }).click();
   await expect(page).toHaveURL(/\/preview\?page=3&from=editor$/);
   const label = page.locator('.screen.preview .bar-sub');
   await expect(label).toHaveText('Pages 2–3 of 8');
@@ -183,6 +183,7 @@ test('change format: a booklet becomes a mini-zine, and back in the editor with 
   // Editor: back to a booklet from the format line, then undo.
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.getByTestId('open-zine').click();
   await page.getByTestId('format-label').click();
   await page.locator('.sheet [data-format="booklet"]').click();
   await page.getByTestId('apply-format').click();
@@ -237,7 +238,7 @@ test('standalone fold tutorial bundle (D4c) reports ready and steps', async ({ p
 test('rich text: bold a word, align, pick a font; every font is free; fonts measure like the tables', async ({ page }) => {
   const errors = watchErrors(page);
   await openHome(page);
-  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('button', { name: 'New zine', exact: true }).click();
   await page.getByRole('button', { name: 'Create mini-zine' }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved');
   await selectPage(page, 'Pages 2–3', 3);
@@ -250,18 +251,18 @@ test('rich text: bold a word, align, pick a font; every font is free; fonts meas
   await bar.getByRole('button', { name: 'Bold' }).click();
   await expect(bar.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true');
   await bar.getByRole('radio', { name: 'Right' }).click();
-  await bar.getByLabel('Font').selectOption('serif');
+  await bar.getByRole('button', { name: 'Serif', exact: true }).click();
   // Characters still count as plain text.
   await expect(page.locator('.counter')).toHaveText('10 / 140');
   // Every font is free: the handwritten one is applied with no sheet.
-  await bar.getByLabel('Font').selectOption('hand');
-  await expect(bar.getByLabel('Font')).toHaveValue('hand');
+  await bar.getByRole('button', { name: 'Handwritten' }).click();
+  await expect(bar.locator('[data-font="hand"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.sheet')).toHaveCount(0);
   await expect(page.locator('.save-status')).toHaveText('Saved');
   await page.reload();
   await selectPage(page, 'Pages 2–3', 3);
   await tapWords(page, 3);
-  await expect(page.locator('.style-bar').getByLabel('Font')).toHaveValue('hand');
+  await expect(page.locator('.style-bar [data-font="hand"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.style-bar').getByRole('radio', { name: 'Right' })).toHaveAttribute('aria-checked', 'true');
 
   // The browser draws each bundled font as wide as the shared advance tables say.
@@ -286,4 +287,86 @@ test('rich text: bold a word, align, pick a font; every font is free; fonts meas
     }
   }
   expect(errors).toEqual([]);
+});
+
+test('front page: a still picture without a graphics chip, then opens the app', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Make a zine\s*out of one\s*sheet of paper/);
+  // The picture of the desk is there at once, with or without a graphics chip.
+  await expect(page.locator('.lp-lay.in img').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Privacy' }).click();
+  await expect(page.locator('.sheet')).toContainText('never uploaded');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Open the app' }).first().click();
+  await expect(page).toHaveURL(/\/library$/);
+  expect(errors).toEqual([]);
+});
+
+test('front page: the menu bar leaves on the way down and returns on the way up', async ({ page }) => {
+  await page.goto('/');
+  const bar = page.locator('.lp-bar');
+  await expect(bar).toHaveAttribute('data-state', 'top');
+  const scrollBy = (by: number) => page.locator('.landing').evaluate((el, n) => el.scrollBy({ top: n }), by);
+  await scrollBy(900);
+  await expect(bar).toHaveAttribute('data-state', 'away');
+  await scrollBy(-80);
+  await expect(bar).toHaveAttribute('data-state', 'paper');
+  await scrollBy(-2000);
+  await expect(bar).toHaveAttribute('data-state', 'top');
+});
+
+test('front page: the 3D desk loads', async ({ page }, info) => {
+  test.skip(info.project.name !== 'app-prod', 'slow without a graphics chip, so once, on the real build');
+  test.setTimeout(240_000);
+  // Test machines have no graphics chip: say there is one, so the page draws 3D on the processor.
+  await page.addInitScript(() => {
+    const canvas = HTMLCanvasElement.prototype;
+    const context = canvas.getContext as (this: HTMLCanvasElement, ...a: unknown[]) => unknown;
+    canvas.getContext = function (this: HTMLCanvasElement, type: string, o?: object) {
+      return context.call(this, type, o && { ...o, failIfMajorPerformanceCaveat: false });
+    } as typeof canvas.getContext;
+    const gl = WebGL2RenderingContext.prototype;
+    const parameter = gl.getParameter;
+    gl.getParameter = function (id) {
+      return id === 0x9246 || id === gl.RENDERER ? 'Test GPU' : parameter.call(this, id);
+    };
+  });
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await expect(page.locator('.lp-lay.in')).toHaveCount(1);
+  const scrollTo = (screens: number) => page.locator('.landing').evaluate((el, n) => el.scrollTo({ top: n * el.clientHeight }), screens);
+  await scrollTo(1.1);
+  await expect(page.locator('.dcap.photo.on')).toHaveText(/Pick eight photos/);
+  // The 3D desk takes over from the picture once the photos have landed.
+  await scrollTo(3.4);
+  await expect(page.locator('.lp-desk.live')).toHaveCount(1, { timeout: 200_000 });
+  await expect(page.locator('.lp-track.flat')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('starters: a filled accordion that opens out in the preview', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openHome(page);
+  await page.getByRole('button', { name: 'New zine', exact: true }).click();
+  await page.locator('[data-start="travel"]').click();
+  await page.locator('[data-format="accordion"]').click();
+  await page.getByRole('button', { name: 'Create accordion' }).click();
+  await expect(page.locator('.save-status')).toHaveText('Saved', { timeout: 30_000 });
+  await expect(page.getByLabel('Zine name')).toHaveValue('Three Days Away');
+  await page.getByRole('button', { name: /^3D/ }).click();
+  await expect(page.locator('.st-panel')).toHaveCount(8);
+  await page.getByRole('button', { name: 'Open it out' }).click();
+  await expect(page.locator('.bar-sub')).toContainText('Opening out');
+  expect(errors).toEqual([]);
+});
+
+test('themes: a mat and night mode stay after a reload', async ({ page }) => {
+  await openHome(page);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.locator('[data-theme-id="tangerine"]').click();
+  await page.getByRole('radio', { name: 'Night' }).click();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'tangerine');
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'night');
 });

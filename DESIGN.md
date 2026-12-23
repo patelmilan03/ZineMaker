@@ -68,6 +68,22 @@ components:
 
 **Source of truth: the Penpot file "amaazine"** (`https://design.penpot.app/?screen=workspace&team-id=abd6e11f-0a53-80b6-8009-2004cbd861b5&file-id=250bbed6-231d-8173-8009-2004d81b6732`). Design changes happen there first; code follows the file, never the other way round. This document is a snapshot of the locked design (2026-12-21) for agents working in the repo. If it disagrees with Penpot, Penpot wins and this file gets updated. It replaces the old lavender "Making Desk" look (ZineMaker, Nunito, lavender desk).
 
+## The cutting mat (web, 2026-12-23)
+
+**The website has a new look, chosen by Milan from the prototype on issue #227. It replaces the rules further down for everything in `web/`. Those rules and the front matter above still describe the Android app, which follows when Milan says so.** In Penpot, page 17 "Cutting mat: Website as built" shows the site, and the `cutting-mat-web*` token sets hold the nine mats. They win over the older drawings on pages 12 and 13.
+
+- **Idea:** you make a zine on a cutting mat. Tools and pages lie on the mat; sheets of paper hold the controls.
+- **Mat:** a grid every 40px with a stronger line every 200px. The default is cutting mat green `#0b4a3e`; the eight themes are eight other mats. The editor lies on its own, quieter mat so pages stand out.
+- **Paper:** flat and square-cornered with a soft shadow. No thick outlines and no hard offset shadows.
+- **Action:** one primary button per screen, with a folded corner. Everything else is an outline or an underlined link.
+- **Lemon** (secondary) is for notes, the tour, a finished export and the focus ring on the mat. On paper the focus ring is blue.
+- **Type:** Anek Latin, one variable family. Headings get their voice from weight 800 and the width axis. Nothing is smaller than 14px.
+- **Day and night:** the device decides, and Menu can override it (`data-mode` on `<html>`). Night dims the mat and leaves the paper light, except in Dark, where paper is dark too.
+- **Colours** come from `color.desk` in `shared/tokens/tokens.json`. CI fails on a colour written by hand (`check-colours.mjs`) and on text that is hard to read in any mat, day or night (`check-contrast.mjs`).
+- **Drawn pictures** are the exception: `web/src/art/art.js` (sample photos) and `web/src/desk/desk.js` (the 3D desk) hold their own colours.
+- **Front page menu bar:** plain at the very top, away while reading on, back as a taped strip of torn tracing paper (`--zine-paper`, see-through) on the way up.
+- **Motion:** springs for the shelf and the accordion, scroll for the front page's desk. Reduced motion gets still pictures or an instant change.
+
 ## In code
 
 Colour and size values live in `shared/tokens/tokens.json`. Run `node shared/tokens/build.mjs` after editing it; it writes the web CSS variables and the Flutter colours. CI fails on a colour written by hand in a screen, and on stale generated files. Component names shared by Penpot, web and Flutter are in `shared/components.json`. `shared/tokens/penpot.json` is a snapshot of Penpot's tokens and component names: refresh it with `penpot-sync.mjs` after changing Penpot, and CI checks `tokens.json` and the component list against it. Spacing, radius, border, shadow and type are generated straight from it.
@@ -174,6 +190,12 @@ Respect reduced motion: replace slides with 100ms dissolves and skip the page-tu
 ## Screens and flow
 
 Mobile boards are 390x844; Landing is 1440 wide. Flow "Make a zine" starts at Landing. Screens (page 03): Landing (web), Explore, Library, New zine, Editor, 3D preview, Export. **Explore** is the scrollable zine carousel home (demo and user zines). Web: everyone lands on the landing page first, which links to Explore. Android opens straight on Explore. Onboarding (page 07): Welcome, Press pass, two chat questions, Reveal, then the Menu theme picker.
+
+## Editor tools on the web (2026-12-23, #236)
+
+The web editor follows the desk site (`ZineMaker-desk-3d`). The bar holds the name, typed in place, the saved state, undo, redo, "3D preview" and "Export". The side panel has three tabs: Page, Background and Whole zine. Under Page, "On this page" lists the photo, words and boxes; the chosen one's tools follow, all together. On phones the last button in the tab row tucks the panel away.
+
+The earlier floating toolbar and one-view-at-a-time panel stay as Menu > Editor tools > Floating toolbar. A new editing tool must be added to both.
 
 ## Editor: "Open book" (locked)
 

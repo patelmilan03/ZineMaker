@@ -35,7 +35,7 @@ const steps: Step[] = [
   {
     name: 'new',
     run: async (page) => {
-      await page.getByRole('button', { name: 'New', exact: true }).click();
+      await page.getByRole('button', { name: 'New zine', exact: true }).click();
       // Ours adds the template choice (#125); the demo has none.
       await page.addStyleTag({ content: '.template-block { display: none !important; }' });
       await settle(page);

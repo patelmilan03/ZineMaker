@@ -17,6 +17,7 @@ const TEXTURE_W = 420;
 export type TutorialMode = 'yours' | 'numbers';
 
 export interface FoldTutorialOptions {
+  table?: { top: string; edge: string }; // missing = pale lilac
   pageWidthMm: number;
   pageHeightMm: number;
   /** Pages 1..8 as images, for each mode (plain renders; the cut line is added here). */
@@ -106,10 +107,10 @@ export function mountFoldTutorial(host: HTMLElement, opts: FoldTutorialOptions):
 
   // Low-poly desk: a hexagonal slab on a wider base.
   const R = Math.max(24, pw * 2 + 9);
-  const top = new THREE.Mesh(track(new THREE.CylinderGeometry(R, R - 1.2, 2.2, 6)), mat('#efecf6'));
+  const top = new THREE.Mesh(track(new THREE.CylinderGeometry(R, R - 1.2, 2.2, 6)), mat(opts.table?.top ?? '#efecf6'));
   top.position.y = -1.1;
   top.receiveShadow = true;
-  const baseSlab = new THREE.Mesh(track(new THREE.CylinderGeometry(R + 1.6, R + 2.4, 1.4, 6)), mat('#d6d1e6'));
+  const baseSlab = new THREE.Mesh(track(new THREE.CylinderGeometry(R + 1.6, R + 2.4, 1.4, 6)), mat(opts.table?.edge ?? '#d6d1e6'));
   baseSlab.position.y = -2.9;
   scene.add(top, baseSlab);
   addProps(scene, mat, track, R);

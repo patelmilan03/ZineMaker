@@ -1,11 +1,11 @@
 // Export: paper choice, a preview of the printed sheets, PDF + test sheet.
 // Ported from the demo's ui/export.js; the PDF comes from M3's pipeline.
 import { h, icon, fab, toast, segmented } from './dom.ts';
-import { impose, printInstructions, sheetsOfPlan, POSTER_PAGE, type Imposition } from '../core/imposition.ts';
+import { impose, printInstructions, sheetsOfPlan, type Imposition } from '../core/imposition.ts';
 import { PAPERS, isProFeature } from '../core/config.ts';
 import { suppliesFor } from '../core/imposition.ts';
-import { formatLabel, pageImageIds, posterSheetZine, type Zine } from '../core/model.ts';
-import { renderPageToCanvas } from '../render/render.ts';
+import { formatLabel, pageImageIds, type Zine } from '../core/model.ts';
+import { drawSide } from './sheetview.ts';
 import { peekPreview, preloadPreviews } from '../images/images.ts';
 import { pdfFilename, imagesFilename } from '../pdf/filename.ts';
 
@@ -15,11 +15,6 @@ import { onExportStep, takeFreeExport, tourExported, finish } from './tour.ts';
 import type { App, Params, ScreenApi } from '../app/app.ts';
 
 const fmtSize = (bytes: number) => (bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`);
-
-/** A token's value, for canvas drawing (CSS variables do not work there). */
-function token(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
-}
 
 export async function mount(host: HTMLElement, params: Params, app: App): Promise<ScreenApi> {
   const found = app.zine(params.id);
@@ -35,7 +30,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   void loadPdf().catch(() => {}); // warm up while the user reads
 
   const back = fab('back', 'Back', goBack, 'icon-btn');
-  const header = h('header', { class: 'bar' }, back, h('div', { class: 'bar-titles' }, h('h1', { class: 'bar-title', text: 'Export' }), h('p', { class: 'bar-sub', text: zine.name })));
+  const header = h('header', { class: 'bar' }, back, h('p', { class: 'bar-title', text: zine.name }));
 
   function goBack(): void {
     if (params.from === 'editor') void app.go('editor', { id: zine.id });
@@ -96,7 +91,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     testNote.hidden = fmt !== 'pdf';
     fmtNote.textContent =
       fmt === 'pdf'
-        ? 'Print-ready sheets, folded and cut as shown above.'
+        ? 'Print-ready sheets, ready to fold and cut.'
         : impose(zine.format, zine.pageCount, zine.paper).sides.length === 1
           ? `The same printable sheet as the PDF, saved as one ${fmt.toUpperCase()} picture.`
           : `The same sheets as the PDF, one ${fmt.toUpperCase()} picture per side, saved together in a zip.`;
@@ -138,31 +133,37 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     { class: 'scroll-area' },
     h(
       'div',
-      { class: 'col wide' },
-      h('section', { class: 'block' }, summary),
+      { class: 'wrap' },
+      h('h1', { class: 'screen-title', text: 'Export' }),
+      summary,
       h(
-        'section',
-        { class: 'block', 'aria-labelledby': 'paper-h2' },
-        h('h2', { id: 'paper-h2', text: 'Paper' }),
-        h('div', { class: 'chips wrap', role: 'group', 'aria-labelledby': 'paper-h2' }, paperChips),
-        paperNote,
-      ),
-      h('section', { class: 'block', 'aria-labelledby': 'sheets-h' }, h('h2', { id: 'sheets-h', text: 'What prints' }), sheetsGrid),
-      h('section', { class: 'block', 'aria-labelledby': 'print-h' }, h('h2', { id: 'print-h', text: 'Printer settings' }), steps, supplies),
-      h(
-        'section',
-        { class: 'block actions-block' },
-        fmtSeg,
-        fmtNote,
-        exportBtn,
-        testBtn,
-        testNote,
-        result,
-        h('p', { class: 'privacy dark' }, icon('shield', 16), h('span', { text: 'Your export is made on this device. Your photos are never uploaded.' })),
+        'div',
+        { class: 'exp' },
+        h(
+          'div',
+          {},
+          h('section', { class: 'block', 'aria-labelledby': 'sheets-h' }, h('h2', { id: 'sheets-h', text: 'What prints' }), sheetsGrid),
+          h('section', { class: 'block print-block', 'aria-labelledby': 'print-h' }, h('h2', { id: 'print-h', text: 'Printer settings' }), steps, supplies),
+        ),
+        h(
+          'section',
+          { class: 'block actions-block', 'aria-labelledby': 'paper-h2' },
+          h('h2', { id: 'paper-h2', text: 'Paper' }),
+          h('div', { class: 'chips wrap', role: 'group', 'aria-labelledby': 'paper-h2' }, paperChips),
+          paperNote,
+          h('h2', { text: 'File' }),
+          fmtSeg,
+          fmtNote,
+          exportBtn,
+          testBtn,
+          testNote,
+          result,
+          h('p', { class: 'privacy dark' }, icon('shield', 16), h('span', { text: 'Your export is made on this device. Your photos are never uploaded.' })),
+        ),
       ),
     ),
   );
-  const screen = h('main', { class: 'screen export light-ui' }, header, body, overlay);
+  const screen = h('main', { class: 'screen export' }, header, body, overlay);
   host.appendChild(screen);
 
   // ------------------------------------------------------------ rendering
@@ -188,61 +189,11 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   function drawSheets(plan: Imposition): void {
     sheetsGrid.textContent = '';
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const single = plan.sides.length === 1;
     const gw = sheetsGrid.clientWidth || 320;
-    const cssW = single ? Math.min(560, gw) : Math.min(340, Math.max(Math.min(220, gw), gw / 2 - 8));
-    const k = (cssW * dpr) / plan.sheetWidthMm;
+    const cssWidth = single || gw < 480 ? gw : gw / 2 - 12;
     plan.sides.forEach((side) => {
-      const c = document.createElement('canvas');
-      c.width = Math.round(plan.sheetWidthMm * k);
-      c.height = Math.round(plan.sheetHeightMm * k);
-      c.style.width = `${cssW}px`;
-      c.style.aspectRatio = `${plan.sheetWidthMm} / ${plan.sheetHeightMm}`;
-      c.style.height = 'auto';
-      const ctx = c.getContext('2d')!;
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, c.width, c.height);
-      side.cells.forEach((cell) => {
-        const poster = cell.page === POSTER_PAGE;
-        const { canvas } = renderPageToCanvas(poster ? posterSheetZine(zine) : zine, poster ? 1 : cell.page, cell.widthMm * k, {
-          target: 'print',
-          getImage: peekPreview,
-          rotate180: cell.rotation === 180,
-        });
-        ctx.drawImage(canvas, cell.xMm * k, cell.yMm * k, cell.widthMm * k, cell.heightMm * k);
-        // light page edge so the fold positions are visible on screen
-        ctx.strokeStyle = `${token('print-ink')}40`;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(cell.xMm * k + 0.5, cell.yMm * k + 0.5, cell.widthMm * k - 1, cell.heightMm * k - 1);
-        // page number tag
-        ctx.save();
-        const tag = poster ? 'Poster' : String(cell.page);
-        const fs = Math.max(10, 11 * dpr);
-        ctx.font = `800 ${fs}px "Nunito Variable", Nunito, system-ui, sans-serif`;
-        const tw = ctx.measureText(tag).width + fs * 0.9;
-        const tx = cell.xMm * k + 4 * dpr;
-        const ty = cell.rotation === 180 ? (cell.yMm + cell.heightMm) * k - fs * 1.6 - 4 * dpr : cell.yMm * k + 4 * dpr;
-        ctx.fillStyle = `${token('print-ink')}d1`;
-        ctx.beginPath();
-        ctx.roundRect(tx, ty, tw, fs * 1.6, fs * 0.8);
-        ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(tag, tx + fs * 0.45, ty + fs * 0.82);
-        ctx.restore();
-      });
-      side.marks.forEach((m) => {
-        ctx.save();
-        ctx.strokeStyle = token('cut-line');
-        ctx.lineWidth = 2 * dpr;
-        ctx.setLineDash([6 * dpr, 4 * dpr]);
-        ctx.beginPath();
-        ctx.moveTo(m.x1Mm * k, m.y1Mm * k);
-        ctx.lineTo(m.x2Mm * k, m.y2Mm * k);
-        ctx.stroke();
-        ctx.restore();
-      });
+      const c = drawSide(zine, plan, side, { cssWidth, target: 'print', getImage: peekPreview });
       const cap = zine.format === 'mini' ? 'One side · cut the dashed line' : `Sheet ${side.sheetIndex + 1} · ${side.side === 'front' ? 'front' : 'back'}`;
       sheetsGrid.appendChild(h('figure', { class: 'sheet-fig' }, c, h('figcaption', { text: cap })));
     });
@@ -319,7 +270,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     again.addEventListener('click', () => save());
     result.append(
       h('span', { class: 'result-ic' }, icon('check', 18)),
-      h('div', { class: 'result-copy' }, h('strong', { text: `${what} · ${fmtSize(lastResult.blob.size)}` }), h('span', { text: lastResult.name })),
+      h('div', { class: 'result-copy' }, h('strong', { text: `${what} · ${fmtSize(lastResult.blob.size)}` }), h('span', { text: lastResult.name }), h('span', { text: lastResult.test ? 'Fold this one first, on scrap paper.' : `“${zine.name}” is ready. Now for the scissors.` })),
       again,
     );
   }

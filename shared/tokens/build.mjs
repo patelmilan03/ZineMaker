@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const tokens = JSON.parse(readFileSync(resolve(root, 'shared/tokens/tokens.json'), 'utf8'));
-const { fixed, theme } = tokens.color;
+// `theme` is the look Android ships today; `desk` is the web's cutting mat look.
+const { fixed, theme, desk } = tokens.color;
 // Spacing, radius, border, shadow and type have one value in every theme, so
 // they come straight from the Penpot snapshot.
 const { sets } = JSON.parse(readFileSync(resolve(root, 'shared/tokens/penpot.json'), 'utf8'));
@@ -41,6 +42,22 @@ for (const t of themes) {
   }
 }
 
+// Grid lines are the mat's text colour, faint: a new theme never has to pick them.
+const alpha = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, '0');
+const withLines = (set, all) => {
+  const out = { ...set };
+  if (set['on-mat']) Object.assign(out, { 'mat-line': alpha(all['on-mat'], 0.09), 'mat-major': alpha(all['on-mat'], 0.18) });
+  if (set['on-ed']) Object.assign(out, { 'ed-line': alpha(all['on-ed'], 0.055), 'ed-major': alpha(all['on-ed'], 0.11) });
+  return out;
+};
+const deskBase = Object.fromEntries(entries(desk.mat).filter(([k]) => k !== 'night').map(([k, t]) => [k, t.$value]));
+const desks = entries(desk).map(([id, { night, ...group }]) => ({ id, ...group.$extensions, set: values(group), night: values(night) }));
+for (const t of desks) {
+  for (const slot of [...Object.keys(t.set), ...Object.keys(t.night)]) {
+    if (!(slot in deskBase)) throw new Error(`desk theme ${t.id}: unknown slot ${slot}`);
+  }
+}
+
 const vars = (set, indent = '  ') => Object.entries(set).map(([k, v]) => `${indent}--${k}: ${v};`).join('\n');
 const sizes = [
   ...spacing.map(([k, v]) => `  --space-${k}: ${px(v)};`),
@@ -57,10 +74,12 @@ const sizes = [
 ].join('\n');
 const css = [
   `/* ${HEADER} */`,
-  `:root {\n  color-scheme: light;\n${vars(base)}\n${vars(values(fixed))}\n${sizes}\n}`,
-  ...themes
-    .filter((t) => t.id !== 'lime')
-    .map((t) => `:root[data-theme=${t.id}] {\n${t.dark ? '  color-scheme: dark;\n' : ''}${vars(t.set)}\n}`),
+  `:root {\n  color-scheme: light;\n${vars(withLines(deskBase, deskBase))}\n${vars(values(fixed))}\n${sizes}\n}`,
+  ...desks.flatMap((t) => {
+    const at = t.id === 'mat' ? ':root' : `:root[data-theme=${t.id}]`;
+    const day = t.id === 'mat' ? [] : [`${at} {\n${t.dark ? '  color-scheme: dark;\n' : ''}${vars(withLines(t.set, { ...deskBase, ...t.set }))}\n}`];
+    return [...day, `${at}[data-mode=night] {\n${vars(withLines(t.night, t.night))}\n}`];
+  }),
 ].join('\n') + '\n';
 
 const q = (s) => `'${s}'`;
@@ -68,11 +87,11 @@ const ts = `// ${HEADER}
 import type { Theme } from './theme';
 
 export const THEMES: readonly Theme[] = [
-${themes
+${desks
   .map((t) => {
-    const c = { ...base, ...t.set };
-    const swatch = [c.paper, c.action, c['action-2'], c.accent].map(q).join(', ');
-    return `  { id: ${q(t.id)}, name: ${q(t.name)}, swatch: [${swatch}], color: ${q(c.paper)} },`;
+    const c = { ...deskBase, ...t.set };
+    const swatch = [c.mat, c.surface, c.action, c['action-2']].map(q).join(', ');
+    return `  { id: ${q(t.id)}, name: ${q(t.name)}, dark: ${t.dark}, swatch: [${swatch}], day: ${q(c.mat)}, night: ${q(t.night.mat)} },`;
   })
   .join('\n')}
 ];

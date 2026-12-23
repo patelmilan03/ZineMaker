@@ -657,3 +657,24 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 ## D20. Tap-to-edit editor panel (Milan, 2026-12-13, #122)
 **Context.** The editor's settings had grown into one long scroll (46 controls on a plain page, 71 with a text box selected) that mixed zine, page and box settings.
 **Decision.** Milan picked "tap to edit" over fixed tabs and collapsible sections. The panel shows one view: the page, its photo, its words, one added box, the page's background, or the whole zine. A tap on the page opens the view of what is there; Done, the back arrow, Esc and Android back return to the page view. Each view has one bottom row: tool groups inside a view, and the other views on the page view. Web and Android keep the same views and names.
+
+## D21. The cutting mat redesign, web first (Milan, 2026-12-23, #227)
+**Context.** Milan chose the cutting mat prototype as the final design, with "new look, keep strengths": the same tools, formats, carousel and engine. The eight colour themes stay, as mats. Android waits for his go.
+**Decision.**
+- Look: see "The cutting mat" in `DESIGN.md`. The web has its own colour group (`color.desk`), so Android's colours don't move.
+- One source each: Motion for web animation (plus a small spring in `ui/spring.ts` where many values share one frame), Google Fonts through Fontsource, pub.dev for Flutter.
+- The front page's 3D desk (`src/desk/`) loads on demand with three.js and draws its zine with the app's own page engine. Without a graphics chip it shows a still picture. Light mats show their night colour there, because the words on the scene are white.
+- The front page opens on pictures of that desk (`public/lay`), so there is something to see at once (#233). `src/desk/opening.ts` places them with the scene's own camera (`camera.ts`), flies eight loose photos onto the sheet (`flight.ts`), then lets the 3D desk take over from the same view. For the other eight mats `pictures.ts` swaps the green in the browser. After a change to the desk's objects, light or first camera stops, run `node scripts/desk-pictures.mjs`.
+- The desk's scans are CC0 (Poly Haven, ambientCG). The eight loose photos are CC0 or public domain: [cat](https://stocksnap.io/photo/sleeping-cat-CYUELCXZ74), [kite](https://www.rawpixel.com/image/5901198/photo-image-background-public-domain-kids), [slippers](https://commons.wikimedia.org/wiki/File:White_flip_flops_with_Brazilian_flag.jpg), [umbrella](https://stocksnap.io/photo/red-umbrella-45JIYYO371), [auto](https://www.rawpixel.com/image/3283878/free-photo-image-india-rickshaw-alloy-wheel), [tea](https://commons.wikimedia.org/wiki/File:Green_tea_on_glass.jpg), [crow](https://commons.wikimedia.org/wiki/File:Crow_bird_and_beach_11.jpg), [sunset](https://www.flickr.com/photos/89918055@N05/51345497776).
+- Starters (`src/art/zines.ts`) are ordinary zines: their drawn pictures are stored like the visitor's photos and can be replaced.
+- An accordion previews as a strip (`ui/strip3d.ts`), not as a book.
+- One Add photo button, in the panel. The phone scrubber went because the page strip does the same.
+- Delete is in the More menu.
+**Not changed.** The page engine, imposition, PDFs, storage and the Android app. `app/assets/tutorial/index.html` is not rebuilt; its next rebuild picks up the new shared styles.
+
+## D22. Editor tools in side panel tabs, floating toolbar as an option (Milan, 2026-12-23, #236)
+**Context.** Milan compared our editor toolbar with the desk site's and chose the desk site's, with ours kept as a Menu option.
+**Decision.**
+- Web only. Default: no bar above the page; the panel has Page, Background and Whole zine tabs with every tool (replaces D20's one view at a time on the web). Android keeps D20.
+- Menu > Editor tools > Floating toolbar brings back the bar and the D20 panel. The choice is stored per browser (`zm-toolbar`, `src/app/toolbar.ts`) and read when the editor opens.
+- Both layouts share the same control builders in `ui/editor.ts` (`tabbed` picks the layout), so a control changes in both.

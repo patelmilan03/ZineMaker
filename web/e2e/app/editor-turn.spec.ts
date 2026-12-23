@@ -42,8 +42,13 @@ test('a phone held sideways puts the stage left of the panel', async ({ page }) 
   await page.setViewportSize({ width: 915, height: 412 });
   await openEditor(page);
   await expect(page.locator('.screen-host')).toHaveCount(1); // the slide between screens has finished
-  const stage = (await page.locator('.stage').boundingBox())!;
-  const panel = (await page.locator('.panel').boundingBox())!;
-  expect(stage.x + stage.width).toBeLessThanOrEqual(panel.x + 1);
-  expect(panel.y).toBeLessThan(stage.y + stage.height / 2);
+  // Measured in one go: the screen may still be sliding in, which moves both by the same amount.
+  const [stage, panel] = await page.evaluate(() =>
+    ['.stage', '.panel'].map((s) => {
+      const { x, y, width, height } = document.querySelector(s)!.getBoundingClientRect();
+      return { x, y, width, height };
+    }),
+  );
+  expect(stage!.x + stage!.width).toBeLessThanOrEqual(panel!.x + 1);
+  expect(panel!.y).toBeLessThan(stage!.y + stage!.height / 2);
 });
