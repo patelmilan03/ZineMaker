@@ -127,6 +127,16 @@ void main() {
       await tester.tapAt(const Offset(300, 350));
       await _settle(tester);
       await shot('preview');
+      final book = tester.getRect(find.byKey(const Key('book')));
+      final page = await tester.startGesture(book.centerRight - const Offset(20, 0));
+      await page.moveBy(const Offset(-20, 0));
+      for (final (i, dx) in const [100.0, 80.0, 60.0].indexed) {
+        await page.moveBy(Offset(-dx, 0));
+        await tester.pump();
+        await shot('preview-turn${i + 1}');
+      }
+      await page.up();
+      await _settle(tester);
       await back();
       await open(find.byKey(const Key('edit-centre')));
       await open(find.byKey(const Key('next-spread')));
