@@ -81,6 +81,7 @@ components:
 - **Day and night:** the device decides, and Menu can override it (`data-mode` on `<html>`). Night dims the mat and leaves the paper light, except in Dark, where paper is dark too.
 - **Colours** come from `color.desk` in `shared/tokens/tokens.json`. CI fails on a colour written by hand (`check-colours.mjs`) and on text that is hard to read in any mat, day or night (`check-contrast.mjs`).
 - **Drawn pictures** are the exception: `web/src/art/art.js` (sample photos) and `web/src/desk/desk.js` (the 3D desk) hold their own colours.
+- **Front page menu bar:** plain at the very top, away while reading on, back as a taped strip of torn tracing paper (`--zine-paper`, see-through) on the way up.
 - **Motion:** springs for the shelf and the accordion, scroll for the front page's desk. Reduced motion gets still pictures or an instant change.
 
 ## In code

@@ -1,5 +1,6 @@
 // Front page. Every visitor to the site starts here: a sheet of paper on a
-// desk is folded into a zine as the page scrolls, then what the app does.
+// desk is folded into a zine as the page scrolls (desk/opening.ts), then what
+// the app does.
 import { inView, stagger } from 'motion';
 import { animate } from 'motion/mini';
 import { h, openSheet, reducedMotion } from './dom.ts';
@@ -9,8 +10,8 @@ import { artImage, dropArt, heroZine, readyArt, STARTERS, startWith } from '../a
 import { createZine, type Zine } from '../core/model.ts';
 import { renderPageToCanvas } from '../render/render.ts';
 import { ensureFonts } from '../render/fonts.ts';
-import { currentTheme, holdDeepMat, onThemeChange, wantsNight } from '../app/theme.ts';
-import type { Scene } from '../desk/scene.ts';
+import { currentTheme, holdDeepMat, onThemeChange, THEMES, wantsNight } from '../app/theme.ts';
+import { startOpening } from '../desk/opening.ts';
 import type { App, Params, ScreenApi } from '../app/app.ts';
 
 const APK = 'https://github.com/patelmilan03/ZineMaker/releases/latest';
@@ -42,6 +43,23 @@ export function openPrivacy(): void {
   });
 }
 
+/** The menu bar: plain at the very top, away while reading on, back as a taped strip of tracing paper on the way up. */
+function watchBar(bar: HTMLElement, scroller: HTMLElement): void {
+  let at = 0;
+  let run = 0; // how far the page has moved in one direction
+  scroller.addEventListener(
+    'scroll',
+    () => {
+      const moved = scroller.scrollTop - at;
+      at = scroller.scrollTop;
+      run = Math.sign(moved) === Math.sign(run) ? run + moved : moved;
+      const was = bar.dataset.state;
+      bar.dataset.state = at < 36 ? 'top' : run < -26 ? 'paper' : run > 10 || was === 'top' ? 'away' : was;
+    },
+    { passive: true },
+  );
+}
+
 /** The colour the mat's lines are printed in, as "r,g,b" for the 3D scene. */
 function matInk(): string {
   const hex = getComputedStyle(document.documentElement).getPropertyValue('--mat-pale').trim();
@@ -56,20 +74,14 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
   const jump = (label: string, to: () => HTMLElement) =>
     h('button', { class: 'lp-link', type: 'button', text: label, onClick: () => to().scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }) });
 
-  // ---------------------------------------------------------- hero and desk
-  const box = h('div', {
-    class: 'lp-desk',
-    role: 'img',
-    'aria-label': 'A wooden desk with a cutting mat. One printed sheet of paper is folded, cut once along a steel ruler and folded again into a small eight-page zine, which then flips open.',
-  });
-  const caps = h('div', { class: 'lp-caps', 'aria-hidden': 'true' });
-  const end = h('div', { class: 'lp-end' }, h('p', { text: 'Now make yours' }), open());
-  const track = h(
-    'section',
-    { class: 'lp-track' },
+  // ---------------------------------------------------------- menu bar, hero and desk
+  const bar = h(
+    'div',
+    { class: 'lp-bar', 'data-state': 'top' },
     h(
       'div',
-      { class: 'lp-hero' },
+      { class: 'lp-strip' },
+      h('i', { class: 'lp-vellum', 'aria-hidden': 'true' }),
       h(
         'header',
         { class: 'lp-nav wrap' },
@@ -77,16 +89,31 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
         h('nav', { class: 'lp-links', 'aria-label': 'On this page' }, jump('What it does', () => features), jump('More formats', () => ways), jump('Android app', () => android)),
         open('btn primary sm'),
       ),
-      h(
-        'div',
-        { class: 'lp-copy' },
-        h('h1', { class: 'lp-h1' }, h('span', { class: 'w1', text: 'Make a zine ' }), h('span', { class: 'w2', text: 'out of one ' }), h('span', { class: 'w3', text: 'sheet of paper' })),
-        h('p', { class: 'lp-lede', text: 'AmaaZine is a free web app that turns your photos and words into a little magazine. Flip through it on screen, then print it, fold it and hand it to someone.' }),
-        h('div', { class: 'lp-cta' }, open(), h('span', { text: 'No sign-up. Scroll to look inside.' })),
-      ),
     ),
-    h('div', { class: 'lp-stick' }, box, caps, end),
   );
+  const hero = h(
+    'div',
+    { class: 'lp-hero' },
+    h(
+      'div',
+      { class: 'lp-copy wrap' },
+      h('h1', { class: 'lp-h1' }, h('span', { class: 'w1', text: 'Make a zine ' }), h('span', { class: 'w2', text: 'out of one ' }), h('span', { class: 'w3', text: 'sheet of paper' })),
+      h('p', { class: 'lp-lede', text: 'AmaaZine is a free web app that turns your photos and words into a little magazine. Flip through it on screen, then print it, fold it and hand it to someone.' }),
+      h('div', { class: 'lp-cta' }, open(), h('span', { text: 'Free, and no sign-up.' })),
+    ),
+    h('button', { class: 'lp-cue', type: 'button', onClick: () => page.scrollTo({ top: page.clientHeight, behavior: still ? 'auto' : 'smooth' }) }, h('span', { text: 'Scroll to watch one being made' }), h('i', { 'aria-hidden': 'true' })),
+  );
+  const mine = app.state.zines.slice().sort((a, b) => b.updatedAt - a.updatedAt);
+  const own = mine.some((z) => !z.sample);
+  const end = h('div', { class: 'lp-end' }, h('p', { text: own ? 'Pick one up, or make another' : 'Now make yours' }), open());
+  const stick = h('div', { class: 'lp-stick' }, end);
+  const steps = h(
+    'section',
+    { class: 'sr-only' },
+    h('h2', { text: 'How to make a zine' }),
+    h('ol', {}, ['Pick eight photos and add a few words.', 'Print them on one sheet of A4 or Letter, on one side.', 'Fold it three times.', 'Make one cut and wrap the pages round.'].map((text) => h('li', { text }))),
+  );
+  const track = h('section', { class: 'lp-track' }, hero, steps, stick);
 
   // ---------------------------------------------------------- how it works
   const how = h(
@@ -184,41 +211,31 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     ),
   );
 
-  const page = h('main', { class: 'landing scroll' }, track, how, features, ways, android, finale);
+  const page = h('main', { class: 'landing scroll' }, bar, track, how, features, ways, android, finale);
   host.appendChild(page);
+  watchBar(bar, page);
 
   // ---------------------------------------------------------- pictures, once the page is up
   let dead = false;
-  let scene: Scene | null = null;
   const theme = currentTheme();
-  const flat = () => {
+  const fill = deep ? theme.night : theme.day;
+  const film = startOpening({
+    stick,
+    track,
+    hero,
+    scroller: page,
+    night: wantsNight(),
+    still,
+    live: fastWebGL(),
+    // The scene and its pictures have the green mat already; any other is printed over it.
+    mat: { day: fill, night: theme.night, ...(theme === THEMES[0] ? {} : { fill, ink: matInk() }) },
+    zine: heroZine,
+    mine,
+    open: (id) => void app.go('preview', { id, from: 'home' }),
+    end,
     // No 3D here: keep the still picture and drop the long scroll.
-    if (!dead) track.classList.add('flat');
-  };
-  const load = async () => {
-    if (!fastWebGL()) return flat();
-    try {
-      const mod = await import('../desk/scene.ts');
-      if (dead) return;
-      const made = await mod.openScene({
-        box,
-        track,
-        scroller: page,
-        caps,
-        end,
-        still,
-        mat: { day: deep ? theme.night : theme.day, night: theme.night, ink: matInk() },
-        night: wantsNight(),
-        onReady: () => box.classList.add('live'),
-        onFail: flat,
-      });
-      if (dead) made.destroy();
-      else scene = made;
-    } catch (e) {
-      console.warn('[desk]', e);
-      flat();
-    }
-  };
+    onFlat: () => track.classList.add('flat'),
+  });
   const drawCovers = async () => {
     await ensureFonts();
     const zines: Zine[] = [heroZine(), ...STARTERS.map((s) => startWith(createZine({ format: 'mini', pageCount: 8, paper: 'a4', name: s.title }), s))];
@@ -234,7 +251,6 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     void drawCovers();
   }, { root: page, rootMargin: '600px' });
   seen.observe(android);
-  void load();
   // Photos and format drawings land on the mat as they come into view.
   const drop = (section: HTMLElement, pieces: string) =>
     still
@@ -247,7 +263,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
           { root: page, amount: 0.25 },
         );
   const stopDrops = [drop(how, 'li'), drop(ways, '.lp-way-grid > div')];
-  const stop = onThemeChange(() => scene?.night(wantsNight()));
+  const stop = onThemeChange(() => film.night(wantsNight()));
 
   return {
     destroy: () => {
@@ -255,7 +271,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
       stop();
       stopDrops.forEach((end) => end());
       seen.disconnect();
-      scene?.destroy();
+      film.destroy();
       dropArt();
       holdDeepMat(false);
     },

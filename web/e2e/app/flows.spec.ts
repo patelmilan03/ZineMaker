@@ -292,14 +292,27 @@ test('front page: a still picture without a graphics chip, then opens the app', 
   const errors = watchErrors(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Make a zine\s*out of one\s*sheet of paper/);
-  // 3D where the machine has a graphics chip, otherwise the still picture.
-  await expect(page.locator('.lp-desk.live, .lp-track.flat')).toHaveCount(1, { timeout: 60_000 });
+  // The picture of the desk is there at once, with or without a graphics chip.
+  await expect(page.locator('.lp-lay.in img').first()).toBeVisible();
   await page.getByRole('button', { name: 'Privacy' }).click();
   await expect(page.locator('.sheet')).toContainText('never uploaded');
   await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Open the app' }).first().click();
   await expect(page).toHaveURL(/\/library$/);
   expect(errors).toEqual([]);
+});
+
+test('front page: the menu bar leaves on the way down and returns on the way up', async ({ page }) => {
+  await page.goto('/');
+  const bar = page.locator('.lp-bar');
+  await expect(bar).toHaveAttribute('data-state', 'top');
+  const scrollBy = (by: number) => page.locator('.landing').evaluate((el, n) => el.scrollBy({ top: n }), by);
+  await scrollBy(900);
+  await expect(bar).toHaveAttribute('data-state', 'away');
+  await scrollBy(-80);
+  await expect(bar).toHaveAttribute('data-state', 'paper');
+  await scrollBy(-2000);
+  await expect(bar).toHaveAttribute('data-state', 'top');
 });
 
 test('front page: the 3D desk loads', async ({ page }, info) => {
@@ -320,6 +333,12 @@ test('front page: the 3D desk loads', async ({ page }, info) => {
   });
   const errors = watchErrors(page);
   await page.goto('/');
+  await expect(page.locator('.lp-lay.in')).toHaveCount(1);
+  const scrollTo = (screens: number) => page.locator('.landing').evaluate((el, n) => el.scrollTo({ top: n * el.clientHeight }), screens);
+  await scrollTo(1.1);
+  await expect(page.locator('.dcap.photo.on')).toHaveText(/Pick eight photos/);
+  // The 3D desk takes over from the picture once the photos have landed.
+  await scrollTo(3.4);
   await expect(page.locator('.lp-desk.live')).toHaveCount(1, { timeout: 200_000 });
   await expect(page.locator('.lp-track.flat')).toHaveCount(0);
   expect(errors).toEqual([]);
