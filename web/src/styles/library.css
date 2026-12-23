@@ -64,7 +64,7 @@
 .ticks button:hover i { height: 22px; opacity: 1; }
 .ticks .on i { height: 26px; opacity: 1; }
 .tick-mark { position: absolute; left: 0; top: 0; max-width: 100%; height: 100%; pointer-events: none; z-index: 3; }
-.tick-mark b { position: absolute; left: -7px; top: 0; border: 7px solid transparent; border-top: 10px solid var(--action); border-bottom: 0; }
+.tick-mark b { position: absolute; left: -7px; top: 0; border: 7px solid transparent; border-top: 10px solid var(--pick); border-bottom: 0; }
 .shelf-privacy { justify-content: center; margin-top: 14px; }
 
 @media (max-width: 759.98px) {

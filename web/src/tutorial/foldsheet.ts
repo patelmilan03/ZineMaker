@@ -27,7 +27,11 @@ export async function openFoldTutorial(app: App, zine: Zine): Promise<void> {
   const { widthMm, heightMm } = zinePageSize(zine);
   const initialMode: TutorialMode = filledPageCount(zine) >= 3 ? 'yours' : 'numbers';
   loading.remove();
+  // The table is the theme's cutting mat.
+  const style = getComputedStyle(document.documentElement);
+  const colour = (token: string) => style.getPropertyValue(token).trim();
   tutorial = mountFoldTutorial(body, {
+    table: { top: colour('--mat'), edge: colour('--mat-deep') },
     pageWidthMm: widthMm,
     pageHeightMm: heightMm,
     pages: { yours: draw(false), numbers: draw(true) },

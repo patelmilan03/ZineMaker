@@ -17,6 +17,8 @@
   --lift: 0 18px 40px color-mix(in srgb, var(--shadow-color) 38%, transparent);
   --lift-sm: 0 6px 16px color-mix(in srgb, var(--shadow-color) 34%, transparent);
 
+  --pick: var(--action); /* marks what is selected on the mat */
+
   /* Short names used across screens and by tutorial.html */
   --ink: var(--text);
   --ink-2: var(--text-2);
@@ -24,6 +26,9 @@
   --surface-3: var(--subtle);
   --line: var(--subtle);
 }
+
+/* Pastel buttons are too pale to mark anything on its own pale mat. */
+:root[data-theme=pastel][data-mode=day] { --pick: var(--select); }
 
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; margin: 0; }
@@ -292,7 +297,7 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
 .spread .pg:last-child:not(:only-child)::after { left: 0; background: linear-gradient(90deg, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0)); }
 .pg.selected { z-index: 2; }
 .pg::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; transition: box-shadow 0.15s; }
-.pg.selected::before { box-shadow: 0 0 0 3px var(--action); }
+.pg.selected::before { box-shadow: 0 0 0 3px var(--pick); }
 .pg:focus-visible::before { box-shadow: 0 0 0 3px var(--action-2); }
 .pg.drop::before { inset: 6px; box-shadow: none; border: 3px dashed var(--select); }
 .pg-num { display: none; position: absolute; bottom: -28px; left: 0; right: 0; text-align: center; font-size: 15px; font-weight: 600; color: var(--mat-pale); pointer-events: none; }
@@ -409,7 +414,7 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
 .thumb-pages { display: flex; outline: 3px solid transparent; outline-offset: 2px; }
 .thumb:hover .thumb-pages { outline-color: color-mix(in srgb, var(--mat-pale) 55%, transparent); }
 .thumb[aria-current=true] { color: var(--on-mat); }
-.thumb[aria-current=true] .thumb-pages { outline-color: var(--action); }
+.thumb[aria-current=true] .thumb-pages { outline-color: var(--pick); }
 .thumb-pages canvas { display: block; }
 .thumb-label { font-size: 14.5px; line-height: 1.1; font-weight: 600; }
 .hide-xs { display: none; }
@@ -481,7 +486,7 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
 .preview-nav { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 6px 16px; }
 .turn-dots { display: flex; align-items: center; height: 26px; gap: 9px; justify-content: center; max-width: 260px; }
 .turn-dots span { width: 2px; height: 12px; background: var(--mat-pale); opacity: 0.65; transition: height 0.2s, opacity 0.2s, background 0.2s; }
-.turn-dots span.on { height: 26px; width: 4px; opacity: 1; background: var(--action); }
+.turn-dots span.on { height: 26px; width: 4px; opacity: 1; background: var(--pick); }
 .preview-corners { display: flex; justify-content: space-between; gap: 12px; padding: 8px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
 .preview-corners .pill { min-height: 48px; }
 @media (min-width: 760px) {

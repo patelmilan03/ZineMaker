@@ -657,3 +657,15 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 ## D20. Tap-to-edit editor panel (Milan, 2026-12-13, #122)
 **Context.** The editor's settings had grown into one long scroll (46 controls on a plain page, 71 with a text box selected) that mixed zine, page and box settings.
 **Decision.** Milan picked "tap to edit" over fixed tabs and collapsible sections. The panel shows one view: the page, its photo, its words, one added box, the page's background, or the whole zine. A tap on the page opens the view of what is there; Done, the back arrow, Esc and Android back return to the page view. Each view has one bottom row: tool groups inside a view, and the other views on the page view. Web and Android keep the same views and names.
+
+## D21. The cutting mat redesign, web first (Milan, 2026-12-23, #227)
+**Context.** Milan chose the cutting mat prototype as the final design, with "new look, keep strengths": the same tools, formats, carousel and engine. The eight colour themes stay, as mats. Android waits for his go.
+**Decision.**
+- Look: see "The cutting mat" in `DESIGN.md`. The web has its own colour group (`color.desk`), so Android's colours don't move.
+- One source each: Motion's ideas for interface animation (our own small spring in `ui/spring.ts`, no extra package), Google Fonts through Fontsource, pub.dev for Flutter.
+- The front page's 3D desk (`src/desk/`) loads on demand with three.js and draws its zine with the app's own page engine. Without WebGL it shows a still picture. Light mats show their night colour there, because the words on the scene are white.
+- Starters (`src/art/zines.ts`) are ordinary zines: their drawn pictures are stored like the visitor's photos and can be replaced.
+- An accordion previews as a strip (`ui/strip3d.ts`), not as a book.
+- One Add photo button, in the panel. The phone scrubber went because the page strip does the same.
+- Delete is in the More menu.
+**Not changed.** The page engine, imposition, PDFs, storage and the Android app. `app/assets/tutorial/index.html` is not rebuilt; its next rebuild picks up the new shared styles.
