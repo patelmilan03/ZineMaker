@@ -563,7 +563,7 @@ class _PageViewState extends ConsumerState<_PageView> {
           height: widget.height,
           margin: const EdgeInsets.symmetric(horizontal: 1),
           decoration: BoxDecoration(
-            boxShadow: const [BoxShadow(color: Color(0x4D1C1932), blurRadius: 18, offset: Offset(0, 6))],
+            boxShadow: [BoxShadow(color: ZmFixed.shade.withAlpha(0x4D), blurRadius: 18, offset: Offset(0, 6))],
             border: Border.all(color: selected ? Colors.white : Colors.transparent, width: 3),
             borderRadius: BorderRadius.circular(4),
           ),
@@ -595,8 +595,8 @@ class _PageViewState extends ConsumerState<_PageView> {
               child: ExcludeSemantics(child: Text(pageLabel(c.zine, widget.page), textAlign: TextAlign.center, style: zmSub)),
             ),
             if (widget.busy)
-              const ColoredBox(
-                color: Color(0xDBFBFAF6),
+              ColoredBox(
+                color: ZmFixed.zinePaper.withAlpha(0xDB),
                 child: Center(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: Zm.ink)),
@@ -704,10 +704,10 @@ class _Panel extends ConsumerWidget {
     }
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: Zm.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(22), bottom: Radius.circular(22)),
-        boxShadow: [BoxShadow(color: Color(0x331C1932), blurRadius: 24, offset: Offset(0, -8))],
+        boxShadow: [BoxShadow(color: ZmFixed.shade.withAlpha(0x33), blurRadius: 24, offset: Offset(0, -8))],
       ),
       margin: const EdgeInsets.only(top: 8),
       child: KeyedSubtree(
@@ -734,8 +734,8 @@ class _Panel extends ConsumerWidget {
   bool get _hasSides =>
       (controller.role == PageRole.photo || controller.role == PageRole.text) && controller.selected != controller.zine.pageCount;
 
-  static const _heading = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 18, color: Zm.ink);
-  static const _subheading = TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: Zm.ink2);
+  static TextStyle get _heading => TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 18, color: Zm.ink);
+  static TextStyle get _subheading => TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: Zm.ink2);
 
   /// The heading of a view below the page view, with the way back.
   Widget _viewHead(String title, String sub) {
@@ -849,7 +849,7 @@ class _Panel extends ConsumerWidget {
     final position = c.photoPosition();
     final Widget body = switch (on) {
       'rotate' => Row(children: [
-          const Expanded(child: Text('Rotate', style: zmLabel)),
+          Expanded(child: Text('Rotate', style: zmLabel)),
           ZmIconButton(icon: 'rotL', label: 'Rotate left 90°', ink: true, onPressed: () => c.quarterTurn(-1)),
           const SizedBox(width: 8),
           ZmIconButton(icon: 'rotR', label: 'Rotate right 90°', ink: true, onPressed: () => c.quarterTurn(1)),
@@ -888,7 +888,7 @@ class _Panel extends ConsumerWidget {
               onChangeEnd: (_) => c.endLive(),
             ),
           ],
-          const Text('50 is centred; 0 and 100 are the edges of how far the photo can move at this zoom.', style: zmNoteInk),
+          Text('50 is centred; 0 and 100 are the edges of how far the photo can move at this zoom.', style: zmNoteInk),
         ]),
       _ => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (!c.zine.pageFullBleed(c.selected)) ...[
@@ -991,7 +991,7 @@ class _Panel extends ConsumerWidget {
     children.addAll([
       _viewHead('Whole zine', '${c.zine.pageCount} pages'),
       if (_hasSides) ...[
-        const Text('Layout', style: zmLabel),
+        Text('Layout', style: zmLabel),
         const SizedBox(height: 6),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final (feature, icon, label) in const [
@@ -1113,11 +1113,11 @@ class _Panel extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             Row(children: [
-              const Expanded(child: Text('Rotate', style: zmLabel)),
+              Expanded(child: Text('Rotate', style: zmLabel)),
               ZmIconButton(icon: 'rotR', label: 'Rotate 90°', ink: true, onPressed: () => c.updateItem((it) => it.copyWith(rotation: (it.rotation + 90) % 360))),
             ]),
             const SizedBox(height: 8),
-            const Text('Drag it on the page to place it freely, or drag its corner to resize.', style: zmNoteInk),
+            Text('Drag it on the page to place it freely, or drag its corner to resize.', style: zmNoteInk),
           ],
       },
     ]);
@@ -1133,7 +1133,7 @@ class _ToolRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: Zm.surface2, width: 1.5))),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: Zm.surface2, width: 1.5))),
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
         child: Row(children: [
           for (final t in tools)
@@ -1189,7 +1189,7 @@ class _NavRow extends StatelessWidget {
               Expanded(child: Text(label, style: zmLabel)),
               Text(value, style: zmNoteInk),
               const SizedBox(width: 8),
-              const ZmIcon('next', size: 16, color: Zm.ink2),
+              ZmIcon('next', size: 16, color: Zm.ink2),
             ]),
           ),
         ),
@@ -1227,7 +1227,7 @@ class _AddBoxes extends StatelessWidget {
       ]),
       if (c.page.items.isNotEmpty) ...[
         const SizedBox(height: 6),
-        const Text('Tap an added item on the page to move or change it.', style: zmNoteInk),
+        Text('Tap an added item on the page to move or change it.', style: zmNoteInk),
       ],
     ]);
   }
@@ -1303,7 +1303,7 @@ class _BleedControls extends StatelessWidget {
       ),
       if (on) ...[
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'The photo covers this whole page, edge to edge. For a clean print, use borderless printing or a print shop: most home printers leave a thin white edge.',
           style: zmNoteInk,
         ),
@@ -1320,7 +1320,7 @@ class _BleedControls extends StatelessWidget {
         }),
         if (isCover) ...[
           const SizedBox(height: 10),
-          const Text('Title over the photo', style: zmLabel),
+          Text('Title over the photo', style: zmLabel),
           const SizedBox(height: 6),
           Segmented<TitleStyle>(
             label: 'Title over the photo',
@@ -1333,7 +1333,7 @@ class _BleedControls extends StatelessWidget {
             onChanged: c.setTitleStyle,
           ),
           const SizedBox(height: 6),
-          const Text('Outline is white lettering you see the photo through. White is solid. None hides the title.', style: zmNoteInk),
+          Text('Outline is white lettering you see the photo through. White is solid. None hides the title.', style: zmNoteInk),
         ],
       ],
     ]);
@@ -1407,7 +1407,7 @@ class _TextControls extends StatelessWidget {
           style: zmNoteInk,
         ),
       ] else
-        const Text('This page prints empty. Good for breathing room.', style: zmNoteInk),
+        Text('This page prints empty. Good for breathing room.', style: zmNoteInk),
     ]);
   }
 }
@@ -1533,7 +1533,7 @@ class _GuardedTextState extends State<_GuardedText> {
         Expanded(
           child: _note == null
               ? const SizedBox.shrink()
-              : Text(_note!, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: Zm.danger)),
+              : Text(_note!, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: Zm.danger)),
         ),
         Text('$n / $_limit',
             style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w700, fontSize: 13, color: n >= _limit * 0.9 ? Zm.near : Zm.ink2)),
@@ -1591,7 +1591,7 @@ class _StyleBar extends ConsumerWidget {
 
     Widget title(String t) => Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 4),
-          child: Text(t, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 12, color: Zm.ink2)),
+          child: Text(t, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 12, color: Zm.ink2)),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       title('Style'),
@@ -1649,7 +1649,7 @@ class _FontPicker extends ConsumerWidget {
           dropdownColor: Zm.surface,
           borderRadius: BorderRadius.circular(14),
           iconEnabledColor: Zm.ink2,
-          style: const TextStyle(fontFamily: Zm.font, fontSize: 15, color: Zm.ink),
+          style: TextStyle(fontFamily: Zm.font, fontSize: 15, color: Zm.ink),
           items: [
             for (final f in FontId.values)
               DropdownMenuItem(
@@ -1700,7 +1700,7 @@ class _Swatch extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Color(0xFF000000 | int.parse(color.hex.substring(1), radix: 16)),
-                border: Border.all(color: const Color(0x401D1C22), width: 1),
+                border: Border.all(color: ZmFixed.printInk.withAlpha(0x40), width: 1),
               ),
             ),
           ),
@@ -1767,7 +1767,7 @@ class _StripState extends ConsumerState<_Strip> {
             child: Container(
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
               decoration: BoxDecoration(
-                color: current ? const Color(0xFFF6F5FA) : Zm.glass,
+                color: current ? Zm.raised : Zm.glass,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [

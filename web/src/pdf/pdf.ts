@@ -4,13 +4,13 @@
 // the imposition describes. The fold test sheet gains a 5 cm check line.
 
 import { PDFDocument, StandardFonts, rgb, type PDFImage } from 'pdf-lib';
-import { impose } from '../core/imposition.ts';
+import { impose, sheetsOfPlan, POSTER_PAGE } from '../core/imposition.ts';
 import { renderPageToCanvas, type ImageSource } from '../render/render.ts';
 import { ensureFonts } from '../render/fonts.ts';
 import { loadPrintSource, imageInfo } from '../images/images.ts';
 import { resolvePhoto, pageBoxes, PT_PER_MM, type Box, type PhotoTransform } from '../core/layout.ts';
 import { contentBox } from '../core/items.ts';
-import { pageRole, pageFullBleed, zinePageSize, type Zine } from '../core/model.ts';
+import { pageRole, pageFullBleed, boxOptsOf, zinePageSize, posterSheetZine, type Zine } from '../core/model.ts';
 import { PRINT, APP } from '../core/config.ts';
 import { checkLine } from './testsheet.ts';
 import { zipStore } from './zip.ts';
@@ -52,7 +52,7 @@ async function printSourcesFor(zine: Zine, pageNumber: number, k: number): Promi
   const page = zine.pages[pageNumber - 1]!;
   const { widthMm: W, heightMm: H } = zinePageSize(zine);
   const wanted: Array<{ slot: Box; photo: PhotoTransform & { imageId: string } }> = [];
-  const main = pageBoxes(pageRole(zine, pageNumber), W, H, pageFullBleed(zine, pageNumber)).photo;
+  const main = pageBoxes(pageRole(zine, pageNumber), W, H, pageFullBleed(zine, pageNumber), boxOptsOf(zine, pageNumber)).photo;
   if (main && page.photo) wanted.push({ slot: main, photo: page.photo });
   for (const it of page.items ?? []) if (it.kind === 'photo' && it.photo) wanted.push({ slot: contentBox(it, W, H), photo: it.photo });
   // One decode per image, at the largest size any use of it prints.
@@ -88,7 +88,8 @@ export async function buildPdf(zine: Zine, { test = false, onProgress, isCancell
   const rotation = new Map<number, number>();
   plan.sides.forEach((s) => s.cells.forEach((c) => rotation.set(c.page, c.rotation)));
 
-  const total = zine.pageCount + plan.sides.length;
+  const hasPoster = plan.sides.some((s) => s.cells.some((c) => c.page === POSTER_PAGE));
+  const total = zine.pageCount + plan.sides.length + (hasPoster ? 1 : 0);
   let done = 0;
   const embedded = new Map<number, PDFImage>();
 
@@ -116,6 +117,19 @@ export async function buildPdf(zine: Zine, { test = false, onProgress, isCancell
         // ignore
       }
     }
+    done++;
+  }
+
+  if (hasPoster) {
+    // The poster side: page 1 drawn at the size of the whole sheet.
+    const pz = posterSheetZine(zine);
+    const sources = test ? new Map<string, ImageSource>() : await printSourcesFor(pz, 1, k);
+    const { canvas } = renderPageToCanvas(pz, 1, plan.sheetWidthMm * k, { target: 'print', getImage: (id) => sources.get(id) ?? null, test });
+    const photo = sources.size > 0;
+    const bytes = await canvasToBytes(canvas, photo ? 'image/jpeg' : 'image/png', PRINT.jpegQuality);
+    embedded.set(POSTER_PAGE, photo ? await doc.embedJpg(bytes) : await doc.embedPng(bytes));
+    canvas.width = 0;
+    canvas.height = 0;
     done++;
   }
 
@@ -150,6 +164,10 @@ export async function buildPdf(zine: Zine, { test = false, onProgress, isCancell
       const label =
         plan.format === 'mini'
           ? 'Fold test · print one side · cut the dashed line'
+          : plan.format === 'accordion'
+            ? `Fold test · strip sheet ${side.sheetIndex + 1} of 2 · print one side`
+            : plan.format === 'poster'
+              ? `Fold test · ${side.side === 'front' ? 'pages side · cut the dashed line' : 'poster side'}`
           : `Fold test · sheet ${side.sheetIndex + 1} of ${plan.sides.length / 2} · ${side.side} side`;
       const size = 8;
       const w = helv.widthOfTextAtSize(label, size);
@@ -176,7 +194,7 @@ export async function buildPdf(zine: Zine, { test = false, onProgress, isCancell
   return {
     bytes,
     blob: new Blob([bytes as BlobPart], { type: 'application/pdf' }),
-    sheets: plan.sides.length / (plan.format === 'mini' ? 1 : 2),
+    sheets: sheetsOfPlan(plan),
     sides: plan.sides.length,
   };
 }
@@ -222,8 +240,11 @@ export async function buildImages(
       if (isCancelled?.()) throw new ExportCancelled();
       onProgress?.(done / zine.pageCount, `Rendering page ${cell.page}`);
       await tick();
-      const sources = await printSourcesFor(zine, cell.page, k);
-      const { canvas } = renderPageToCanvas(zine, cell.page, cell.widthMm * k, {
+      const poster = cell.page === POSTER_PAGE;
+      const cz = poster ? posterSheetZine(zine) : zine;
+      const cp = poster ? 1 : cell.page;
+      const sources = await printSourcesFor(cz, cp, k);
+      const { canvas } = renderPageToCanvas(cz, cp, cell.widthMm * k, {
         target: 'print',
         getImage: (id) => sources.get(id) ?? null,
         rotate180: cell.rotation === 180,

@@ -68,6 +68,10 @@ components:
 
 **Source of truth: the Penpot file "amaazine"** (`https://design.penpot.app/?screen=workspace&team-id=abd6e11f-0a53-80b6-8009-2004cbd861b5&file-id=250bbed6-231d-8173-8009-2004d81b6732`). Design changes happen there first; code follows the file, never the other way round. This document is a snapshot of the locked design (2026-12-21) for agents working in the repo. If it disagrees with Penpot, Penpot wins and this file gets updated. It replaces the old lavender "Making Desk" look (ZineMaker, Nunito, lavender desk).
 
+## In code
+
+Colour and size values live in `shared/tokens/tokens.json`. Run `node shared/tokens/build.mjs` after editing it; it writes the web CSS variables and the Flutter colours. CI fails on a colour written by hand in a screen, and on stale generated files. Component names shared by Penpot, web and Flutter are in `shared/components.json`. `shared/tokens/penpot.json` is a snapshot of Penpot's tokens and component names: refresh it with `penpot-sync.mjs` after changing Penpot, and CI checks `tokens.json` and the component list against it. Spacing, radius, border, shadow and type are generated straight from it.
+
 ## Overview
 
 **Creative North Star: "The handmade desk"**
@@ -133,7 +137,7 @@ Ramp roles per theme: **Soft** = selected and hover fill, **Mid** = pressed and 
 | Bubblegum | `#FF4FA3` | `#C8F031` | `#FF8A3D` | `#FFB8DC` / `#FD3DB5` / `#8C1946` (mid not for text) |
 | Tangerine | `#FF8A3D` | `#FF4FA3` | `#C8F031` | `#F5F5DC` / `#F4A460` / `#A0522D` (`#E35336` badges only) |
 | Midnight ink | `#292572` | `#C8F031` | `#FF4FA3` | `#8686AC` / `#505081` / `#272757` (`#0F0E47` darkest) |
-| Dark ("Plum night") | `#A78BFA` (hover `#B79EFB`) | `#F9A8D4` | `#2A2640` | paper `#13111C`, surface `#1D1A2B`, raised `#2A2640`, text `#EDE9FE`, text-2 `#AFABBF`, outline `#8B8898`, hard shadow `#0B0A12`, text on action `#13111C` |
+| Dark ("Charcoal desk") | `#C8F031` (hover `#D6F852`) | `#FF77B8` | `#2A2A2D` | paper `#121212`, surface `#1C1C1E`, raised `#2A2A2D`, divider `#3A3A3E`, text `#ECECEC`, text-2 `#A8A8AD`, outline `#7C7C83`, hard shadow `#000000`, text on action `#121212` |
 | Minimal | `#1B1464` (hover `#292572`) | `#FFFFFF` | `#D81B7E` | surface `#FFFFFF`, text-2 `#474551`, disabled text `#8A8678`, locked bg `#EFECE4`, text on action `#F8F6F1`, shadow `#F8F6F1` |
 | Pastel (Figma #82 "Peach skyline") | `#FFDBBB` | `#BADDFF` | `#BAFFF5` | ink and outline `#496580`, text on secondary `#2F4357` |
 | Cotton candy skies (Figma #38) | `#B298E7` | `#F5B8D5` | `#B8E3E9` | pink soft `#F9BEDD`, ink `#1B1464` |

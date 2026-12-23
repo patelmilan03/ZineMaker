@@ -6,10 +6,10 @@ import { peekPreview, averageColor } from '../images/images.ts';
 import { pageImageIds, type Zine } from '../core/model.ts';
 
 export function spineColor(zine: Zine): string {
-  if (zine.format === 'mini') return '#f2efe7';
+  if (zine.format === 'mini') return 'var(--zine-spine)';
   const id = pageImageIds(zine.pages[0])[0];
   const c = id ? averageColor(id) : null;
-  if (!c) return '#8e8aa6';
+  if (!c) return 'var(--zine-spine-mute)';
   // Deepen it a little so it reads as a cloth spine.
   const k = 0.72;
   return `rgb(${Math.round(c.r * k)}, ${Math.round(c.g * k)}, ${Math.round(c.b * k)})`;

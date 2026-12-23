@@ -116,6 +116,58 @@ jobs:
             web/playwright-report/
           retention-days: 14
 
+  # One source for colours (shared/tokens): generated files current, no colour
+  # written by hand in a screen, component names still exist on both sides.
+  tokens:
+    runs-on: ubuntu-latest
+    env:
+      PENPOT_TOKEN: ${{ secrets.PENPOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node shared/tokens/build.mjs --check
+      - run: node shared/tokens/check-colours.mjs
+      - run: node --test shared/tokens/check-colours.test.mjs
+      - run: node shared/check-components.mjs
+      - run: node shared/tokens/check-penpot.mjs
+      # Compares with the live Penpot file, once the PENPOT_TOKEN secret exists.
+      - if: env.PENPOT_TOKEN != ''
+        run: node shared/tokens/penpot-sync.mjs --check
+
+  # Web and Android pictures of the main screens, side by side, to look at
+  # before merging. Download the "screens" artifact and open index.html.
+  screenshots:
+    needs: changes
+    if: github.event_name == 'pull_request' && (needs.changes.outputs.web == 'true' || needs.changes.outputs.app == 'true' || needs.changes.outputs.shared == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.2
+          channel: stable
+          cache: true
+          pub-cache: true
+      - run: npm ci && npx playwright install --with-deps chromium && npm run build && npm run screenshots
+        working-directory: web
+      - run: flutter pub get && flutter test test/screenshots_test.dart
+        working-directory: app
+        env:
+          SCREENSHOTS: '1'
+      - run: mkdir -p web/screenshots/android && cp app/build/screenshots/*.png web/screenshots/android/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screens
+          path: web/screenshots/
+          retention-days: 14
+
   # Two Flutter jobs side by side: generated files are committed, so the tests
   # do not wait for build_runner or the analyzer.
   app-analyze:

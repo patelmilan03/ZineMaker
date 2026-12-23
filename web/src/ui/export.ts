@@ -1,10 +1,10 @@
 // Export: paper choice, a preview of the printed sheets, PDF + test sheet.
 // Ported from the demo's ui/export.js; the PDF comes from M3's pipeline.
 import { h, icon, fab, toast, segmented } from './dom.ts';
-import { impose, printInstructions, type Imposition } from '../core/imposition.ts';
+import { impose, printInstructions, sheetsOfPlan, POSTER_PAGE, type Imposition } from '../core/imposition.ts';
 import { PAPERS, isProFeature } from '../core/config.ts';
 import { suppliesFor } from '../core/imposition.ts';
-import { formatLabel, pageImageIds, type Zine } from '../core/model.ts';
+import { formatLabel, pageImageIds, posterSheetZine, type Zine } from '../core/model.ts';
 import { renderPageToCanvas } from '../render/render.ts';
 import { peekPreview, preloadPreviews } from '../images/images.ts';
 import { pdfFilename, imagesFilename } from '../pdf/filename.ts';
@@ -15,6 +15,11 @@ import { onExportStep, takeFreeExport, tourExported, finish } from './tour.ts';
 import type { App, Params, ScreenApi } from '../app/app.ts';
 
 const fmtSize = (bytes: number) => (bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`);
+
+/** A token's value, for canvas drawing (CSS variables do not work there). */
+function token(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+}
 
 export async function mount(host: HTMLElement, params: Params, app: App): Promise<ScreenApi> {
   const found = app.zine(params.id);
@@ -163,7 +168,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ rendering
   function sync(): void {
     const plan = impose(zine.format, zine.pageCount, zine.paper);
-    const sheets = zine.format === 'mini' ? 1 : plan.sides.length / 2;
+    const sheets = sheetsOfPlan(plan);
     summary.textContent = `${formatLabel(zine)} · ${zine.pageCount} pages · ${sheets} ${sheets === 1 ? 'sheet' : 'sheets'}`;
     paperChips.forEach((c) => {
       c.setAttribute('aria-pressed', String(c.dataset.paper === zine.paper));
@@ -173,7 +178,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     suppliesList.textContent = '';
     suppliesFor(zine.format).forEach((s) => suppliesList.appendChild(h('li', { text: s })));
     printInstructions(zine.format).steps.forEach((s) => steps.appendChild(h('li', { text: s })));
-    if (zine.format === 'mini') steps.appendChild(h('li', { text: 'Cut only the dashed line in the middle, then fold (see How to fold).' }));
+    if (zine.format === 'mini' || zine.format === 'poster') steps.appendChild(h('li', { text: 'Cut only the dashed line in the middle, then fold (see How to fold).' }));
+    else if (zine.format === 'accordion') steps.appendChild(h('li', { text: 'Glue the right edge of sheet 1 to the left edge of sheet 2, then fold the strip zigzag.' }));
     else steps.appendChild(h('li', { text: 'Fold the stack in half and staple twice along the fold.' }));
     const foldLink = h('button', { class: 'link-btn', type: 'button', onClick: () => app.openFoldHelp(zine.format, zine) }, 'How to fold');
     steps.appendChild(h('li', { class: 'plain' }, foldLink));
@@ -198,25 +204,26 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, c.width, c.height);
       side.cells.forEach((cell) => {
-        const { canvas } = renderPageToCanvas(zine, cell.page, cell.widthMm * k, {
+        const poster = cell.page === POSTER_PAGE;
+        const { canvas } = renderPageToCanvas(poster ? posterSheetZine(zine) : zine, poster ? 1 : cell.page, cell.widthMm * k, {
           target: 'print',
           getImage: peekPreview,
           rotate180: cell.rotation === 180,
         });
         ctx.drawImage(canvas, cell.xMm * k, cell.yMm * k, cell.widthMm * k, cell.heightMm * k);
         // light page edge so the fold positions are visible on screen
-        ctx.strokeStyle = 'rgba(80,76,100,0.25)';
+        ctx.strokeStyle = `${token('print-ink')}40`;
         ctx.lineWidth = 1;
         ctx.strokeRect(cell.xMm * k + 0.5, cell.yMm * k + 0.5, cell.widthMm * k - 1, cell.heightMm * k - 1);
         // page number tag
         ctx.save();
-        const tag = String(cell.page);
+        const tag = poster ? 'Poster' : String(cell.page);
         const fs = Math.max(10, 11 * dpr);
         ctx.font = `800 ${fs}px "Nunito Variable", Nunito, system-ui, sans-serif`;
         const tw = ctx.measureText(tag).width + fs * 0.9;
         const tx = cell.xMm * k + 4 * dpr;
         const ty = cell.rotation === 180 ? (cell.yMm + cell.heightMm) * k - fs * 1.6 - 4 * dpr : cell.yMm * k + 4 * dpr;
-        ctx.fillStyle = 'rgba(35,34,43,0.82)';
+        ctx.fillStyle = `${token('print-ink')}d1`;
         ctx.beginPath();
         ctx.roundRect(tx, ty, tw, fs * 1.6, fs * 0.8);
         ctx.fill();
@@ -227,7 +234,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       });
       side.marks.forEach((m) => {
         ctx.save();
-        ctx.strokeStyle = '#c8553d';
+        ctx.strokeStyle = token('cut-line');
         ctx.lineWidth = 2 * dpr;
         ctx.setLineDash([6 * dpr, 4 * dpr]);
         ctx.beginPath();

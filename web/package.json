@@ -4,6 +4,7 @@
   "version": "0.5.0",
   "type": "module",
   "scripts": {
+    "predev": "node ../shared/tokens/build.mjs",
     "dev": "vite",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
@@ -14,7 +15,8 @@
     "fixtures:check": "node scripts/fixtures.ts --check",
     "e2e": "playwright test",
     "test-images": "node scripts/test-images.ts",
-    "goldens": "playwright test -c playwright.goldens.config.ts"
+    "goldens": "playwright test -c playwright.goldens.config.ts",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
@@ -28,6 +30,8 @@
   },
   "dependencies": {
     "@fontsource-variable/nunito": "5.3.0",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@fontsource-variable/rubik": "^5.3.1",
     "@fontsource/caveat": "5.3.0",
     "@fontsource/courier-prime": "5.3.0",
     "@fontsource/inter": "5.3.0",

@@ -104,12 +104,12 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
               child: Row(children: [
                 ZmIconButton(icon: 'back', label: 'Back', onPressed: () => Navigator.pop(context)),
                 const SizedBox(width: 12),
-                const Text('New zine', style: zmTitle),
+                Text('New zine', style: zmTitle),
               ]),
             ),
             Expanded(
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
-                const Text('Format', style: zmH2),
+                Text('Format', style: zmH2),
                 const SizedBox(height: 12),
                 TourTarget(
                     id: 'format',
@@ -119,7 +119,7 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                     bookletCardDiagram()),
                 if (_format == ZineFormat.booklet) ...[
                   const SizedBox(height: 14),
-                  const Text('Pages', style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: Zm.onBg)),
+                  Text('Pages', style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: Zm.onBg)),
                   const SizedBox(height: 6),
                   Wrap(spacing: 10, runSpacing: 10, children: [
                     for (final n in formats[ZineFormat.booklet]!.pageCounts)
@@ -135,7 +135,7 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                   ]),
                 ],
                 const SizedBox(height: 18),
-                const Text('More formats coming soon',
+                Text('More formats coming soon',
                     style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: Zm.onBg2)),
                 const SizedBox(height: 10),
                 Row(children: [
@@ -143,7 +143,7 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                     Expanded(child: _soonCard(k, label)),
                 ]),
                 const SizedBox(height: 22),
-                const Text('Template', style: zmH2),
+                Text('Template', style: zmH2),
                 const SizedBox(height: 12),
                 Wrap(spacing: 10, runSpacing: 10, children: [
                   for (final (photos, label) in const [(false, 'Photos and text'), (true, 'Full-screen photos')])
@@ -157,7 +157,7 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                   style: zmNote,
                 ),
                 const SizedBox(height: 22),
-                const Text('Paper', style: zmH2),
+                Text('Paper', style: zmH2),
                 const SizedBox(height: 12),
                 Wrap(spacing: 10, runSpacing: 10, children: [
                   for (final p in papers.values)
@@ -175,7 +175,7 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                 const SizedBox(height: 8),
                 Text(sizeNote(_format, _pageCount, _paper), style: zmNote),
                 const SizedBox(height: 22),
-                const Text('Background', style: zmH2),
+                Text('Background', style: zmH2),
                 const SizedBox(height: 12),
                 Wrap(spacing: 10, runSpacing: 10, children: [
                   for (final pt in background.patterns.values)
@@ -191,28 +191,28 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                     ),
                 ]),
                 const SizedBox(height: 8),
-                const Text('Prints faintly behind your pages. You can change it per page later.', style: zmNote),
+                Text('Prints faintly behind your pages. You can change it per page later.', style: zmNote),
                 const SizedBox(height: 22),
-                const Text('Title', style: zmH2),
+                Text('Title', style: zmH2),
                 const SizedBox(height: 12),
                 TextField(
                   key: const Key('new-title'),
                   controller: _name,
                   maxLength: textLimits.title,
-                  style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 16, color: Zm.ink),
+                  style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 16, color: Zm.ink),
                   decoration: zmFieldDecoration(hint: 'Untitled zine', onDesk: true),
                 ),
                 const SizedBox(height: 8),
-                const Text('Printed on the cover. You can change it later.', style: zmNote),
+                Text('Printed on the cover. You can change it later.', style: zmNote),
               ]),
             ),
             Container(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x004E4C64), Color(0x8C4E4C64)],
+                  colors: [Zm.paper.withAlpha(0), Zm.paper],
                 ),
               ),
               child: TourTarget(id: 'create', child: ZmButton(
@@ -249,7 +249,7 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
             color: Zm.surface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: on ? Zm.ink : Colors.transparent, width: 2),
-            boxShadow: const [BoxShadow(color: Color(0x2E1C1932), blurRadius: 22, offset: Offset(0, 8))],
+            boxShadow: [BoxShadow(color: ZmFixed.shade.withAlpha(0x2E), blurRadius: 22, offset: Offset(0, 8))],
           ),
           child: Stack(children: [
             Row(children: [
@@ -263,11 +263,11 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text(title, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 17, color: Zm.ink)),
+                    Text(title, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 17, color: Zm.ink)),
                     const ZmTag('Free'),
                   ]),
                   const SizedBox(height: 4),
-                  Text(text, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 14, color: Zm.ink2, height: 1.4)),
+                  Text(text, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 14, color: Zm.ink2, height: 1.4)),
                 ]),
               ),
             ]),
@@ -278,7 +278,7 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
                 child: Container(
                   width: 26,
                   height: 26,
-                  decoration: const BoxDecoration(color: Zm.ink, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: Zm.ink, shape: BoxShape.circle),
                   child: const Center(child: ZmIcon('check', size: 16, color: Colors.white)),
                 ),
               ),
@@ -299,7 +299,7 @@ class _NewZineScreenState extends ConsumerState<NewZineScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Opacity(opacity: 0.55, child: AspectRatio(aspectRatio: 132 / 80, child: SvgPicture.string(soonDiagram(kind)))),
           const SizedBox(height: 6),
-          Text(label, style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: Zm.onBg2)),
+          Text(label, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: Zm.onBg2)),
           const SizedBox(height: 4),
           const ZmTag('Soon', soon: true),
         ]),

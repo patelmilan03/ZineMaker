@@ -258,8 +258,8 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> with SingleTicker
                   width: closed ? pw : pw * 2,
                   top: 0,
                   bottom: 0,
-                  child: const DecoratedBox(
-                    decoration: BoxDecoration(boxShadow: [BoxShadow(color: Color(0x59242040), blurRadius: 30, offset: Offset(10, 18))]),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(boxShadow: [BoxShadow(color: ZmFixed.shade.withAlpha(0x59), blurRadius: 30, offset: Offset(10, 18))]),
                   ),
                 ),
                 for (final i in order)

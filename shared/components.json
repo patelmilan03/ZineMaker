@@ -1,0 +1,546 @@
+{
+  "$description": "One name per component. 'penpot' lists the names (or name prefixes before ' / ') it covers on page 02; every component in tokens/penpot.json must be covered once. An empty web or flutter list means that side has no shared piece. 'codeOnly' exists in code and is waiting to be drawn in Penpot.",
+  "components": [
+    {
+      "name": "Button",
+      "penpot": [
+        "Button",
+        "Themed / Button"
+      ],
+      "web": [
+        ".btn"
+      ],
+      "flutter": [
+        "ZmButton"
+      ]
+    },
+    {
+      "name": "Panel button",
+      "penpot": [
+        "Editor / Panel button"
+      ],
+      "web": [
+        ".btn"
+      ],
+      "flutter": [
+        "ZmButton"
+      ]
+    },
+    {
+      "name": "Chip",
+      "penpot": [
+        "Chip",
+        "Themed / Chip"
+      ],
+      "web": [
+        ".chip"
+      ],
+      "flutter": [
+        "ZmChip"
+      ]
+    },
+    {
+      "name": "Layout pill",
+      "penpot": [
+        "Editor / Layout pill",
+        "Themed / Layout pill"
+      ],
+      "web": [
+        ".chip"
+      ],
+      "flutter": [
+        "ZmChip"
+      ]
+    },
+    {
+      "name": "Coming Soon Tag",
+      "penpot": [
+        "Coming Soon Tag"
+      ],
+      "web": [
+        ".tag"
+      ],
+      "flutter": [
+        "ZmTag"
+      ]
+    },
+    {
+      "name": "Feature Pill",
+      "penpot": [
+        "Feature Pill"
+      ],
+      "web": [
+        ".pill"
+      ],
+      "flutter": [
+        "ZmPill"
+      ]
+    },
+    {
+      "name": "Icon Tile",
+      "penpot": [
+        "Icon Tile"
+      ],
+      "web": [
+        ".li-ic"
+      ],
+      "flutter": [
+        "ListItem"
+      ]
+    },
+    {
+      "name": "Input",
+      "penpot": [
+        "Input",
+        "Themed / Input"
+      ],
+      "web": [
+        ".field"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Text field with counter",
+      "penpot": [
+        "Editor / Text field with counter"
+      ],
+      "web": [
+        ".field-meta"
+      ],
+      "flutter": [
+        "_GuardedText"
+      ]
+    },
+    {
+      "name": "Zine Card",
+      "penpot": [
+        "Zine Card",
+        "Themed / Zine card"
+      ],
+      "web": [
+        ".zine3d"
+      ],
+      "flutter": [
+        "ZineObject"
+      ]
+    },
+    {
+      "name": "Page",
+      "penpot": [
+        "Editor / Page"
+      ],
+      "web": [
+        ".pg"
+      ],
+      "flutter": [
+        "PageCanvas"
+      ]
+    },
+    {
+      "name": "Spread",
+      "penpot": [
+        "Editor / Spread"
+      ],
+      "web": [
+        ".book"
+      ],
+      "flutter": [
+        "_Stage"
+      ]
+    },
+    {
+      "name": "Page Thumbnail",
+      "penpot": [
+        "Page Thumbnail"
+      ],
+      "web": [
+        ".thumb"
+      ],
+      "flutter": [
+        "_Strip"
+      ]
+    },
+    {
+      "name": "Photo thumb",
+      "penpot": [
+        "Editor / Photo thumb"
+      ],
+      "web": [
+        ".film-ph",
+        ".film-add"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Photo film-strip",
+      "penpot": [
+        "Editor / Photo film-strip"
+      ],
+      "web": [
+        ".film-strip"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Slider row",
+      "penpot": [
+        "Editor / Slider row",
+        "Themed / Slider"
+      ],
+      "web": [
+        ".slider-row"
+      ],
+      "flutter": [
+        "LabeledSlider"
+      ]
+    },
+    {
+      "name": "Segmented control",
+      "penpot": [
+        "Editor / Segmented control",
+        "Themed / Segmented control"
+      ],
+      "web": [
+        ".seg"
+      ],
+      "flutter": [
+        "Segmented"
+      ]
+    },
+    {
+      "name": "Select with style toggles",
+      "penpot": [
+        "Editor / Select with style toggles"
+      ],
+      "web": [
+        ".style-bar"
+      ],
+      "flutter": [
+        "_StyleBar"
+      ]
+    },
+    {
+      "name": "Colour dot",
+      "penpot": [
+        "Editor / Colour dot"
+      ],
+      "web": [
+        ".swatch"
+      ],
+      "flutter": [
+        "_Swatch"
+      ]
+    },
+    {
+      "name": "Theme option",
+      "penpot": [
+        "Editor / Theme option"
+      ],
+      "web": [
+        ".theme-tile"
+      ],
+      "flutter": [
+        "_ThemeTile"
+      ]
+    },
+    {
+      "name": "Print quality chip",
+      "penpot": [
+        "Editor / Print quality chip"
+      ],
+      "web": [
+        ".dpi-badge"
+      ],
+      "flutter": [
+        "_DpiLine"
+      ]
+    },
+    {
+      "name": "Editing tag",
+      "penpot": [
+        "Editor / Editing tag",
+        "Themed / Editing tag"
+      ],
+      "web": [
+        ".pg-tag"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Cover tag",
+      "penpot": [
+        "Editor / Cover tag"
+      ],
+      "web": [],
+      "flutter": []
+    },
+    {
+      "name": "Action bar",
+      "penpot": [
+        "Editor / Action bar"
+      ],
+      "web": [
+        ".tool-row"
+      ],
+      "flutter": [
+        "_ToolRow"
+      ]
+    },
+    {
+      "name": "Tab pill",
+      "penpot": [
+        "Editor / Tab pill",
+        "Themed / Tab pill"
+      ],
+      "web": [
+        ".tool"
+      ],
+      "flutter": [
+        "_ToolRow"
+      ]
+    },
+    {
+      "name": "Page tools card",
+      "penpot": [
+        "Editor / Page tools card"
+      ],
+      "web": [
+        ".panel"
+      ],
+      "flutter": [
+        "_Panel"
+      ]
+    },
+    {
+      "name": "Bottom sheet",
+      "penpot": [
+        "Editor / Bottom sheet"
+      ],
+      "web": [
+        ".panel-handle"
+      ],
+      "flutter": [
+        "_Panel"
+      ]
+    },
+    {
+      "name": "Arrow button",
+      "penpot": [
+        "Editor / Arrow button",
+        "Themed / Arrow button"
+      ],
+      "web": [
+        ".stage-arrow"
+      ],
+      "flutter": [
+        "_NavRow"
+      ]
+    },
+    {
+      "name": "Turn buttons",
+      "penpot": [
+        "Editor / Turn buttons"
+      ],
+      "web": [
+        ".phone-row"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Spread scrubber",
+      "penpot": [
+        "Editor / Spread scrubber"
+      ],
+      "web": [
+        ".phone-scrub"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Spread dots",
+      "penpot": [
+        "Editor / Spread dot",
+        "Editor / Spread dots"
+      ],
+      "web": [
+        ".stage-dots"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Toolbar",
+      "penpot": [
+        "Editor / Toolbar",
+        "Themed / Toolbar (photo page)"
+      ],
+      "web": [
+        ".page-toolbar"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Toolbar button",
+      "penpot": [
+        "Editor / Toolbar button"
+      ],
+      "web": [
+        ".tb-btn"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Toolbar grip",
+      "penpot": [
+        "Editor / Toolbar grip"
+      ],
+      "web": [
+        ".tb-grip"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Undo pill",
+      "penpot": [
+        "Editor / Undo pill",
+        "Themed / Undo pill"
+      ],
+      "web": [
+        ".icon-btn"
+      ],
+      "flutter": [
+        "ZmIconButton"
+      ]
+    },
+    {
+      "name": "Top bar",
+      "penpot": [
+        "Editor / Top bar",
+        "Themed / Top bar"
+      ],
+      "web": [
+        ".bar"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Top Nav",
+      "penpot": [
+        "Top Nav"
+      ],
+      "web": [
+        ".lp-nav"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Menu popup",
+      "penpot": [
+        "Editor / Menu popup"
+      ],
+      "web": [],
+      "flutter": []
+    },
+    {
+      "name": "Export dialog",
+      "penpot": [
+        "Editor / Export dialog"
+      ],
+      "web": [],
+      "flutter": []
+    },
+    {
+      "name": "Toast",
+      "penpot": [
+        "Editor / Toast"
+      ],
+      "web": [
+        ".toast"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Pro Locked Row",
+      "penpot": [
+        "Pro Locked Row",
+        "Themed / Pro locked row"
+      ],
+      "web": [
+        ".lp-pro-row"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Step Card",
+      "penpot": [
+        "Step Card"
+      ],
+      "web": [
+        ".lp-step"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Sticker",
+      "penpot": [
+        "Sticker"
+      ],
+      "web": [
+        ".lp-sticker"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Tape",
+      "penpot": [
+        "Tape"
+      ],
+      "web": [],
+      "flutter": []
+    }
+  ],
+  "codeOnly": [
+    {
+      "name": "Link button",
+      "web": [
+        ".link-btn"
+      ],
+      "flutter": [
+        "LinkButton"
+      ]
+    },
+    {
+      "name": "Icon button",
+      "web": [
+        ".icon-btn"
+      ],
+      "flutter": [
+        "ZmIconButton"
+      ]
+    },
+    {
+      "name": "Round button",
+      "web": [
+        ".fab"
+      ],
+      "flutter": [
+        "RoundFab"
+      ]
+    },
+    {
+      "name": "List row",
+      "web": [
+        ".list-item"
+      ],
+      "flutter": [
+        "ListItem"
+      ]
+    },
+    {
+      "name": "Sheet",
+      "web": [
+        ".sheet"
+      ],
+      "flutter": []
+    }
+  ]
+}

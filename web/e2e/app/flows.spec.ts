@@ -31,7 +31,7 @@ function watchErrors(page: Page): string[] {
 }
 
 async function openHome(page: Page): Promise<void> {
-  await page.goto('/');
+  await page.goto('/library');
   // First visit seeds three sample zines and centres the middle one.
   await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 30_000 });
 }
@@ -96,7 +96,7 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   await expect(page.locator('#ctl-caption')).toHaveValue('Hello zine');
   await undo.click();
   await undo.click(); // removes the photo again
-  await selectPage(page, 'Front cover', 1);
+  await selectPage(page, 'Cover sheet, back and front cover', 1);
   await expect(page.getByRole('button', { name: 'Add photo' })).toBeVisible();
   await redo.click();
   await redo.click();
@@ -194,7 +194,7 @@ test('change format: a booklet becomes a mini-zine, and back in the editor with 
 
 test('a link to a missing zine goes to the library', async ({ page }) => {
   await page.goto('/zine/does-not-exist/export');
-  await expect(page).toHaveURL(/\/$/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/library$/, { timeout: 30_000 });
   await expect(page.locator('#home-title')).toBeVisible();
 });
 
