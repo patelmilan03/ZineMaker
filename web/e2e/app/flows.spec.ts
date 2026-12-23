@@ -308,11 +308,14 @@ test('front page: a still picture without a graphics chip, then opens the app', 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Make a zine\s*out of one\s*sheet of paper/);
   // The picture of the desk is there at once, with or without a graphics chip.
   await expect(page.locator('.lp-lay.in img').first()).toBeVisible();
+  // The samples wait until the app opens, so a first visit doesn't wait for them.
+  await expect(page.locator('.boot')).toHaveCount(0);
   await page.getByRole('button', { name: 'Privacy' }).click();
   await expect(page.locator('.sheet')).toContainText('never uploaded');
   await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Open the app' }).first().click();
   await expect(page).toHaveURL(/\/library$/);
+  await expect(page.locator('.zine3d')).toHaveCount(3, { timeout: 30_000 });
   expect(errors).toEqual([]);
 });
 
