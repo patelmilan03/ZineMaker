@@ -437,10 +437,13 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await open(tester, _zine('Steady'));
       // The text that only holds the row's height open is for no one.
-      expect(find.bySemanticsLabel('Show both pages'), findsNothing);
+      final semantics = tester.ensureSemantics();
+      await tester.pump();
+      expect(find.semantics.byLabel('Show both pages'), findsNothing);
       await tester.tapAt(tester.getCenter(find.text('Show both pages', skipOffstage: false)));
       await settle(tester);
-      expect(find.bySemanticsLabel(RegExp('^Spread 1 of')), findsWidgets);
+      expect(find.semantics.byLabel(RegExp('Spread')), findsOne);
+      semantics.dispose();
       expect(find.text('Zoom in'), findsNothing);
       final cover = tester.getRect(page(1));
       final button = tester.getRect(find.byKey(const Key('next-spread')));
