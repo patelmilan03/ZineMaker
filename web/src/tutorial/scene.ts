@@ -5,7 +5,7 @@
 // web app (foldsheet.ts) and as the standalone bundle Android shows in a
 // WebView (standalone.ts, D4c; interface in docs/fold-tutorial-bundle.md).
 import * as THREE from 'three';
-import { h, icon, fab, segmented, reducedMotion, closestOf } from '../ui/dom.ts';
+import { h, fab, segmented, reducedMotion, closestOf } from '../ui/dom.ts';
 import { createFoldMotion, ease } from '../core/foldmotion.ts';
 
 const PAPER = '#fbfaf6';
@@ -17,13 +17,16 @@ const TEXTURE_W = 420;
 export type TutorialMode = 'yours' | 'numbers';
 
 export interface FoldTutorialOptions {
-  table?: { top: string; edge: string }; // missing = pale lilac
   pageWidthMm: number;
   pageHeightMm: number;
   /** Pages 1..8 as images, for each mode (plain renders; the cut line is added here). */
   pages: Record<TutorialMode, CanvasImageSource[]>;
   initialMode: TutorialMode;
+  /** Plays the current fold again; made by foldHeader. */
+  again: HTMLButtonElement;
   onStep?: (index: number) => void;
+  /** The button after the last fold. */
+  onDone?: () => void;
   /** 3D can't run here: show the picture steps instead. */
   onFallback?: (reason: string) => void;
   /** The user asked for the picture steps. */
@@ -34,26 +37,28 @@ export interface FoldTutorial {
   destroy: () => void;
 }
 
+/** The bar on the mat: leave, the title, and the current fold once more. */
+export function foldHeader(onClose: () => void, titleId = 'f3-heading'): { el: HTMLElement; again: HTMLButtonElement } {
+  const again = h('button', { class: 'pill-btn f3-again', type: 'button', text: 'Play again' });
+  return { el: h('header', { class: 'f3-head' }, fab('back', 'Close', onClose, 'icon-btn'), h('h2', { id: titleId, text: 'How to fold' }), again), again };
+}
+
 /** Builds the tutorial into `host`. Returns null if it fell back (onFallback was called). */
 export function mountFoldTutorial(host: HTMLElement, opts: FoldTutorialOptions): FoldTutorial | null {
   // ------------------------------------------------------------ DOM
   const canvasHost = h('div', { class: 'f3-canvas', role: 'img', 'aria-label': 'Animated 3D folding steps' });
-  const stepChip = h('span', { class: 'f3-chip' });
   const resetBtn = fab('rotL', 'Reset camera', () => resetView(), 'icon-btn f3-reset');
   const hint = h('span', { class: 'f3-hint', text: 'Drag to look around' });
-  const stage = h('div', { class: 'f3-stage' }, canvasHost, stepChip, resetBtn, hint);
+  const stage = h('div', { class: 'f3-stage' }, canvasHost, resetBtn, hint);
 
+  const pips = h('div', { class: 'f3-pips', role: 'group', 'aria-label': 'Steps' });
+  const stepChip = h('p', { class: 'f3-chip' });
   const stepTitle = h('h3', { class: 'f3-title' });
   const stepText = h('p', { class: 'f3-text' });
-  const caption = h('div', { class: 'f3-caption', 'aria-live': 'polite' }, stepTitle, stepText);
+  const caption = h('div', { class: 'f3-caption', 'aria-live': 'polite' }, stepChip, stepTitle, stepText);
 
-  const scrub = h('input', { type: 'range', class: 'range f3-scrub', min: '0', max: '1', step: '0.01', 'aria-label': 'Folding timeline' });
-  const ticks = h('div', { class: 'f3-ticks', 'aria-hidden': 'true' });
-  const scrubWrap = h('div', { class: 'f3-scrubwrap' }, scrub, ticks);
-
-  const backBtn = fab('back', 'Previous step', () => goBack());
-  const playBtn = h('button', { class: 'fab f3-play', type: 'button', 'aria-label': 'Play all steps' }, icon('next'));
-  const nextBtn = fab('next', 'Next step', () => goNext());
+  const backBtn = h('button', { class: 'btn secondary', type: 'button', text: 'Back' });
+  const nextBtn = h('button', { class: 'btn primary f3-next', type: 'button', autofocus: true, text: 'Next fold' });
   const modeSeg = segmented({
     label: 'Printed on the sheet',
     small: true,
@@ -64,9 +69,9 @@ export function mountFoldTutorial(host: HTMLElement, opts: FoldTutorialOptions):
     value: opts.initialMode,
     onChange: (v) => setMode(v as TutorialMode),
   });
-  const controls = h('div', { class: 'f3-controls' }, h('div', { class: 'f3-nav' }, backBtn, playBtn, nextBtn), modeSeg);
   const pictures = h('button', { class: 'link-btn', type: 'button', text: 'See the steps as pictures instead' });
   pictures.addEventListener('click', () => opts.onPictures?.());
+  const paper = h('div', { class: 'f3-paper' }, pips, caption, h('div', { class: 'f3-nav' }, backBtn, nextBtn), h('div', { class: 'f3-more' }, modeSeg, pictures));
 
   let renderer: THREE.WebGLRenderer;
   try {
@@ -75,7 +80,7 @@ export function mountFoldTutorial(host: HTMLElement, opts: FoldTutorialOptions):
     opts.onFallback?.('This device can’t show 3D right now.');
     return null;
   }
-  host.append(stage, caption, scrubWrap, controls, pictures);
+  host.append(stage, paper);
 
   // ------------------------------------------------------------ scene
   const pw = opts.pageWidthMm / 10;
@@ -105,15 +110,27 @@ export function mountFoldTutorial(host: HTMLElement, opts: FoldTutorialOptions):
   sun.shadow.normalBias = 0.02;
   scene.add(sun);
 
-  // Low-poly desk: a hexagonal slab on a wider base.
-  const R = Math.max(24, pw * 2 + 9);
-  const top = new THREE.Mesh(track(new THREE.CylinderGeometry(R, R - 1.2, 2.2, 6)), mat(opts.table?.top ?? '#efecf6'));
-  top.position.y = -1.1;
-  top.receiveShadow = true;
-  const baseSlab = new THREE.Mesh(track(new THREE.CylinderGeometry(R + 1.6, R + 2.4, 1.4, 6)), mat(opts.table?.edge ?? '#d6d1e6'));
-  baseSlab.position.y = -2.9;
-  scene.add(top, baseSlab);
-  addProps(scene, mat, track, R);
+  // The mat is the page's own colour behind the canvas. The scene adds its
+  // printed lines, which fade out before the horizon, and the shadows on it.
+  const floor = track(new THREE.PlaneGeometry(MAT_SIZE, MAT_SIZE));
+  const shade = new THREE.Mesh(floor, track(new THREE.ShadowMaterial({ opacity: 0.32 })));
+  shade.receiveShadow = true;
+  const lines = new THREE.Mesh(
+    floor,
+    track(
+      new THREE.MeshBasicMaterial({
+        color: getComputedStyle(host).getPropertyValue('--on-mat').trim() || '#ffffff',
+        map: track(matLines(renderer.capabilities.getMaxAnisotropy())),
+        alphaMap: track(matFade()),
+        transparent: true,
+        depthWrite: false,
+      }),
+    ),
+  );
+  shade.rotation.x = lines.rotation.x = -Math.PI / 2;
+  shade.position.y = -0.02;
+  lines.position.y = -0.01;
+  scene.add(shade, lines);
 
   // Paper panels: thin boxes, printed face on +z.
   const panelGeo = track(new THREE.BoxGeometry(pw, ph, t));
@@ -245,11 +262,8 @@ export function mountFoldTutorial(host: HTMLElement, opts: FoldTutorialOptions):
   }
 
   let shownStep = -1;
-  let playState = '';
   let playing = false;
   function updateUi(step: number): void {
-    scrub.value = String(T);
-    scrub.style.setProperty('--pct', `${(T / m.total) * 100}%`);
     if (step !== shownStep) {
       shownStep = step;
       const st = m.steps[step]!;
@@ -257,16 +271,15 @@ export function mountFoldTutorial(host: HTMLElement, opts: FoldTutorialOptions):
       stepTitle.textContent = st.title;
       stepText.textContent = st.caption;
       canvasHost.setAttribute('aria-label', `3D animation, step ${step + 1}: ${st.title}`);
+      pipBtns.forEach((b, i) => {
+        b.classList.toggle('on', i <= step);
+        if (i === step) b.setAttribute('aria-current', 'step');
+        else b.removeAttribute('aria-current');
+      });
+      if (step > 0) hint.classList.add('gone');
+      backBtn.disabled = step === 0;
+      nextBtn.textContent = step === m.steps.length - 1 ? 'That was the last one' : 'Next fold';
       opts.onStep?.(step);
-    }
-    backBtn.disabled = T <= 0.001;
-    nextBtn.disabled = T >= m.total - 0.01;
-    const state = playing ? 'pause' : T >= m.total - 0.01 ? 'again' : 'play';
-    if (state !== playState) {
-      playState = state;
-      playBtn.textContent = '';
-      playBtn.appendChild(icon(state === 'pause' ? 'pause' : state === 'again' ? 'rotL' : 'play'));
-      playBtn.setAttribute('aria-label', state === 'pause' ? 'Pause' : state === 'again' ? 'Play again from the start' : 'Play all steps');
     }
   }
 
@@ -315,38 +328,26 @@ export function mountFoldTutorial(host: HTMLElement, opts: FoldTutorialOptions):
   }
   const EPS = 0.0005;
   const stepAt = (time: number) => m.stepIndexAt(Math.min(m.total - EPS, time));
-  function goNext(): void {
-    const i = stepAt(T);
-    const st = m.steps[i]!;
-    if (T < st.end - 0.02) playTo(T, st.end - EPS);
-    else if (i + 1 < m.steps.length) playTo(m.steps[i + 1]!.start, m.steps[i + 1]!.end - EPS);
+  /** Plays fold [i] from its start. */
+  function goTo(i: number): void {
+    const st = m.steps[Math.min(m.steps.length - 1, Math.max(0, i))]!;
+    playTo(st.start, st.end - EPS);
   }
-  function goBack(): void {
-    const i = stepAt(T);
-    const j = Math.max(0, i - 1);
-    playTo(m.steps[j]!.start, m.steps[j]!.end - EPS);
-  }
-  playBtn.addEventListener('click', () => {
-    if (playing) {
-      playing = false;
-      requestRender();
-      return;
-    }
-    if (T >= m.total - 0.01) T = 0;
-    playTo(T, m.total);
+  const goBack = () => goTo(stepAt(T) - 1);
+  const goNext = () => goTo(stepAt(T) + 1);
+  const pipBtns = m.steps.map((st, i) => {
+    const b = h('button', { type: 'button', 'aria-label': `Step ${i + 1}: ${st.title}` });
+    b.addEventListener('click', () => goTo(i));
+    pips.appendChild(b);
+    return b;
   });
-  scrub.max = String(m.total);
-  scrub.addEventListener('input', () => {
-    playing = false;
-    T = Number(scrub.value);
-    requestRender();
+  backBtn.addEventListener('click', goBack);
+  nextBtn.addEventListener('click', () => {
+    if (stepAt(T) === m.steps.length - 1) opts.onDone?.();
+    else goNext();
   });
-  m.steps.forEach((st, i) => {
-    if (i === 0) return;
-    const tick = h('span');
-    tick.style.left = `${(st.start / m.total) * 100}%`;
-    ticks.appendChild(tick);
-  });
+  const again = () => goTo(stepAt(T));
+  opts.again.addEventListener('click', again);
 
   // ------------------------------------------------------------ orbit
   const pointers = new Map<number, { x: number; y: number }>();
@@ -391,15 +392,15 @@ export function mountFoldTutorial(host: HTMLElement, opts: FoldTutorialOptions):
     { passive: false },
   );
 
-  // keyboard: left/right arrows step (sliders and pickers keep their own arrows)
+  // keyboard: left/right arrows step (pickers keep their own arrows)
   const onKey = (e: KeyboardEvent) => {
     if (closestOf(e.target, 'input, textarea, .seg')) return;
     if (e.key === 'ArrowRight') {
       e.preventDefault();
-      goNext();
+      if (stepAt(T) < m.steps.length - 1) goNext();
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      goBack();
+      if (stepAt(T) > 0) goBack();
     }
   };
   const keyTarget = host.closest<HTMLElement>('.sheet') || document.body;
@@ -411,13 +412,7 @@ export function mountFoldTutorial(host: HTMLElement, opts: FoldTutorialOptions):
   // ------------------------------------------------------------ start
   setMode(opts.initialMode);
   resize();
-  if (reducedMotion()) {
-    playBtn.hidden = true;
-    T = m.steps[0]!.end - EPS;
-    requestRender();
-  } else {
-    playTo(0, m.steps[0]!.end - EPS);
-  }
+  goTo(0);
 
   return {
     destroy() {
@@ -425,6 +420,7 @@ export function mountFoldTutorial(host: HTMLElement, opts: FoldTutorialOptions):
       cancelAnimationFrame(raf);
       ro.disconnect();
       keyTarget.removeEventListener('keydown', onKey);
+      opts.again.removeEventListener('click', again);
       disposables.forEach((d) => d.dispose?.());
       renderer.dispose();
       renderer.forceContextLoss?.();
@@ -483,40 +479,35 @@ function buildScissors(mat: MatFn, track: TrackFn): { root: THREE.Group; setOpen
   };
 }
 
-function addProps(scene: THREE.Scene, mat: MatFn, track: TrackFn, R: number): void {
-  // A mug, back left.
-  const mug = new THREE.Group();
-  const body = new THREE.Mesh(track(new THREE.CylinderGeometry(1.9, 1.7, 4.2, 8)), mat('#9cc5b5'));
-  body.position.y = 2.1;
-  const coffee = new THREE.Mesh(track(new THREE.CylinderGeometry(1.65, 1.65, 0.1, 8)), mat('#6b4a3a'));
-  coffee.position.y = 3.9;
-  const handle = new THREE.Mesh(track(new THREE.TorusGeometry(1.05, 0.28, 4, 6, Math.PI)), mat('#9cc5b5'));
-  handle.position.set(1.85, 2.2, 0);
-  handle.rotation.z = -Math.PI / 2;
-  mug.add(body, coffee, handle);
-  mug.position.set(-R * 0.72, 0, -R * 0.42);
-  // A pencil, back right.
-  const pencil = new THREE.Group();
-  const len = 11;
-  const shaft = new THREE.Mesh(track(new THREE.CylinderGeometry(0.45, 0.45, len, 6)), mat('#f2c14e'));
-  const wood = new THREE.Mesh(track(new THREE.ConeGeometry(0.45, 1.4, 6)), mat('#e8cfa4'));
-  wood.position.y = len / 2 + 0.7;
-  const lead = new THREE.Mesh(track(new THREE.ConeGeometry(0.15, 0.45, 6)), mat('#3a3a40'));
-  lead.position.y = len / 2 + 1.25;
-  const ferrule = new THREE.Mesh(track(new THREE.CylinderGeometry(0.47, 0.47, 0.8, 6)), mat('#c9ccd6', { metalness: 0.5, roughness: 0.4 }));
-  ferrule.position.y = -len / 2 - 0.4;
-  const eraser = new THREE.Mesh(track(new THREE.CylinderGeometry(0.45, 0.45, 0.8, 6)), mat('#e88fa0'));
-  eraser.position.y = -len / 2 - 1.2;
-  pencil.add(shaft, wood, lead, ferrule, eraser);
-  pencil.rotation.set(0, -0.35, Math.PI / 2);
-  pencil.position.set(R * 0.28, 0.45, -R * 0.62);
-  [mug, pencil].forEach((g) =>
-    g.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-      }
-    }),
-  );
-  scene.add(mug, pencil);
+// ---------------------------------------------------------------- the mat
+const MAT_SIZE = 120; // cm
+const MAT_CELL = 3;
+
+/** Five cells of the mat's grid, the outer line a little stronger; repeats. */
+function matLines(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  const size = (canvas.width = canvas.height = 640);
+  const ctx = canvas.getContext('2d')!;
+  for (let i = 0; i < 5; i++) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${i ? 0.13 : 0.26})`;
+    ctx.fillRect((i * size) / 5, 0, 3, size);
+    ctx.fillRect(0, (i * size) / 5, size, 3);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.setScalar(MAT_SIZE / (MAT_CELL * 5));
+  tex.anisotropy = Math.min(8, anisotropy);
+  return tex;
+}
+
+function matFade(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const g = ctx.createRadialGradient(128, 128, 40, 128, 128, 128);
+  g.addColorStop(0, '#fff');
+  g.addColorStop(1, '#000');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(canvas);
 }

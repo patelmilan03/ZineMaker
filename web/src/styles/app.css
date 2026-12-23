@@ -28,7 +28,7 @@
 }
 
 /* At night panels are close to the mat's colour, so a thin line shows where one starts. */
-:root[data-mode=night] :is(.sheet, .panel, .paper-card, .actions-block, .tour-card, .page-toolbar) { border-top: 1px solid var(--option-border); }
+:root[data-mode=night] :is(.sheet, .panel, .paper-card, .actions-block, .page-toolbar) { border-top: 1px solid var(--option-border); }
 
 /* Pastel buttons are too pale to mark anything on its own pale mat. */
 :root[data-theme=pastel][data-mode=day] { --pick: var(--select); }
@@ -697,35 +697,45 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
 .swatch[aria-checked=true] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px var(--border); }
 
 /* ---------------------------------------------------------------- 3D fold tutorial */
-.fold3d { max-width: 940px; }
-.fold3d .sheet-body { gap: 14px; }
-.f3-body { display: grid; gap: 14px; }
-.f3-stage { position: relative; height: clamp(260px, 46vh, 520px); overflow: hidden; background: var(--sunken); }
+/* The guide lies on the mat; the folds and buttons are on paper below it. */
+.fold3d { display: flex; flex-direction: column; max-width: 760px; height: min(92vh, 860px); max-height: none; padding: 0; background: var(--mat); color: var(--on-mat); }
+.fold3d > .sheet-grip { display: none; }
+.fold3d .sheet-body, .f3-body { flex: 1; display: flex; flex-direction: column; gap: 0; }
+.f3-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 6px 8px; }
+.f3-head h2 { flex: 1; margin: 0; font-size: 20px; font-weight: 700; line-height: 1.1; }
+.f3-again { flex: none; min-height: 48px; padding: 0 12px; border: 0; }
+.f3-stage { position: relative; flex: 1 0 220px; overflow: hidden; }
 .f3-canvas { position: absolute; inset: 0; }
 .f3-canvas canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .f3-canvas canvas:active { cursor: grabbing; }
-.f3-loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--text-2); font-weight: 600; }
-.f3-chip, .f3-hint { position: absolute; padding: 4px 12px; background: color-mix(in srgb, var(--print-ink) 82%, transparent); color: #fff; font-size: 15px; font-weight: 600; pointer-events: none; }
-.f3-chip { top: 12px; left: 12px; }
-.f3-reset { position: absolute; top: 8px; right: 8px; }
-.f3-hint { bottom: 10px; left: 50%; transform: translateX(-50%); transition: opacity 0.4s; white-space: nowrap; }
+.f3-loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--mat-pale); font-weight: 600; }
+.f3-reset { position: absolute; bottom: 6px; right: 8px; }
+.f3-hint { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); color: var(--mat-pale); font-size: 15px; font-weight: 600; white-space: nowrap; pointer-events: none; transition: opacity 0.4s; }
 .f3-hint.gone { opacity: 0; }
-.f3-caption { min-height: 78px; }
-.f3-title { margin: 0; font-size: 22px; line-height: 1.15; font-weight: 800; }
-.f3-text { margin: 4px 0 0; font-size: 17px; color: var(--text-2); max-width: 62ch; }
-.f3-scrubwrap { position: relative; }
-.f3-scrub { display: block; }
-.f3-ticks { position: absolute; left: 7px; right: 7px; top: 50%; height: 0; pointer-events: none; }
-.f3-ticks span { position: absolute; top: -7px; width: 2px; height: 14px; background: var(--text-2); opacity: 0.45; transform: translateX(-1px); }
-.f3-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.f3-nav { display: flex; gap: 10px; align-items: center; }
-.f3-play { width: 56px; height: 56px; background: var(--solid); color: var(--on-solid); }
-.f3-play:hover:not(:disabled) { background: var(--solid); }
-.f3-controls .seg { flex: 0 1 300px; }
-@media (max-width: 639px) {
-  .f3-stage { height: 42vh; min-height: 240px; }
-  .f3-controls { justify-content: center; }
-  .f3-controls .seg { flex: 1 1 100%; }
+.f3-paper { flex: none; display: grid; gap: 14px; padding: 20px 20px calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--surface); color: var(--text); }
+:root[data-mode=night] .f3-paper { border-top: 1px solid var(--option-border); }
+.f3-pips { display: flex; gap: 4px; }
+.f3-pips button { flex: 1; height: 44px; margin: -20px 0; padding: 0; border: 0; background: none; display: flex; align-items: center; }
+.f3-pips button::before { content: ''; width: 100%; height: 5px; background: var(--border-disabled); }
+.f3-pips button.on::before { background: var(--text); }
+.f3-caption { min-height: 136px; }
+.f3-chip { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: var(--text-2); }
+.f3-title { margin: 0; font-size: 30px; line-height: 1.03; }
+.f3-text { margin: 8px 0 0; font-size: 18px; line-height: 1.35; max-width: 62ch; }
+.f3-nav { display: flex; gap: 10px; }
+.f3-nav .btn { min-height: 56px; }
+.f3-next { flex: 1; }
+.f3-more { display: flex; align-items: center; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; }
+.f3-more .seg { flex: 0 1 260px; }
+.f3-more .link-btn { min-height: 44px; font-size: 15.5px; }
+@media (max-width: 639.98px) { .fold3d { height: 100vh; height: 100dvh; } }
+/* A phone on its side: the sheet left, the words right. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .fold3d { max-width: none; height: 100vh; height: 100dvh; }
+  .f3-body { flex-direction: row; }
+  .f3-stage { flex: 1 1 50%; }
+  .f3-paper { flex: 1 1 50%; align-content: start; overflow-y: auto; }
+  .f3-caption { min-height: 0; }
 }
 
 /* ---------------------------------------------------------------- account (hidden for now) */

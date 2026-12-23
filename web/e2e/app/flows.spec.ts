@@ -229,7 +229,15 @@ test('standalone fold tutorial bundle (D4c) reports ready and steps', async ({ p
   const log = await page.evaluate(() => (window as unknown as { zmTutorialLog: unknown[] }).zmTutorialLog);
   expect(log).toContainEqual({ type: 'ready' });
   expect(log).toContainEqual({ type: 'step', index: 0 });
-  await page.getByRole('button', { name: 'Close' }).click();
+  // One button goes from step to step; after the last it leaves.
+  for (let n = 2; n <= 7; n++) {
+    await page.getByRole('button', { name: 'Next fold' }).click();
+    await expect(page.locator('.f3-chip')).toHaveText(`Step ${n} of 7`);
+  }
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.locator('.f3-chip')).toHaveText('Step 6 of 7');
+  await page.getByRole('button', { name: 'Step 7: Fold it flat' }).click();
+  await page.getByRole('button', { name: 'That was the last one' }).click();
   const after = await page.evaluate(() => (window as unknown as { zmTutorialLog: unknown[] }).zmTutorialLog);
   expect(after).toContainEqual({ type: 'close' });
   expect(errors).toEqual([]);
