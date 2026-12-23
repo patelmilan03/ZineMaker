@@ -29,6 +29,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@fontsource-variable/anek-latin": "5.3.1",
     "@fontsource-variable/nunito": "5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@fontsource-variable/rubik": "^5.3.1",
@@ -40,6 +41,7 @@
     "@fontsource/playfair-display": "5.3.0",
     "@supabase/supabase-js": "2.120.0",
     "ajv": "8.20.0",
+    "motion": "15.0.3",
     "pdf-lib": "1.17.1",
     "three": "0.187.0"
   }
