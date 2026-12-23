@@ -147,7 +147,7 @@ class EditorStage extends StatelessWidget {
         // As high as its longest text on every spread, so the book doesn't
         // shift between a cover and an open spread.
         Stack(alignment: Alignment.center, children: [
-          Visibility.maintain(visible: false, child: _where('Spread ${last + 1} of ${last + 1}, pages ${last * 2 - 2} and ${last * 2 - 1}', link: 'Show both pages')),
+          ExcludeSemantics(child: IgnorePointer(child: Visibility.maintain(visible: false, child: _where('Spread ${last + 1} of ${last + 1}, pages ${last * 2 - 2} and ${last * 2 - 1}', link: 'Show both pages')))),
           _where('Spread ${i + 1} of ${last + 1}, $where', link: pages.length > 1 || zoom ? (zoom ? 'Show both pages' : 'Zoom in') : null),
         ]),
       ]),
