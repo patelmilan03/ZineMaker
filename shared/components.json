@@ -108,7 +108,7 @@
         ".field-meta"
       ],
       "flutter": [
-        "_GuardedText"
+        "_PageText"
       ]
     },
     {
@@ -145,7 +145,7 @@
         ".book"
       ],
       "flutter": [
-        "_Stage"
+        "EditorStage"
       ]
     },
     {
@@ -157,7 +157,7 @@
         ".thumb"
       ],
       "flutter": [
-        "_Strip"
+        "PageGrid"
       ]
     },
     {
@@ -216,7 +216,7 @@
         ".style-bar"
       ],
       "flutter": [
-        "_StyleBar"
+        "_FontGrid"
       ]
     },
     {
@@ -283,7 +283,7 @@
         ".tool-row"
       ],
       "flutter": [
-        "_ToolRow"
+        "ToolTile"
       ]
     },
     {
@@ -296,7 +296,7 @@
         ".tool"
       ],
       "flutter": [
-        "_ToolRow"
+        "EditorDock"
       ]
     },
     {
@@ -308,7 +308,7 @@
         ".panel"
       ],
       "flutter": [
-        "_Panel"
+        "EditorDock"
       ]
     },
     {
@@ -320,7 +320,7 @@
         ".panel-handle"
       ],
       "flutter": [
-        "_Panel"
+        "EditorDock"
       ]
     },
     {
@@ -332,9 +332,7 @@
       "web": [
         ".stage-arrow"
       ],
-      "flutter": [
-        "_NavRow"
-      ]
+      "flutter": []
     },
     {
       "name": "Turn buttons",

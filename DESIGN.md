@@ -68,9 +68,9 @@ components:
 
 **Source of truth: the Penpot file "amaazine"** (`https://design.penpot.app/?screen=workspace&team-id=abd6e11f-0a53-80b6-8009-2004cbd861b5&file-id=250bbed6-231d-8173-8009-2004d81b6732`). Design changes happen there first; code follows the file, never the other way round. This document is a snapshot of the locked design (2026-12-21) for agents working in the repo. If it disagrees with Penpot, Penpot wins and this file gets updated. It replaces the old lavender "Making Desk" look (ZineMaker, Nunito, lavender desk).
 
-## The cutting mat (web, 2026-12-23)
+## The cutting mat (web and Android, 2026-12-23)
 
-**The website has a new look, chosen by Milan from the prototype on issue #227. It replaces the rules further down for everything in `web/`. Those rules and the front matter above still describe the Android app, which follows when Milan says so.** In Penpot, page 17 "Cutting mat: Website as built" shows the site, and the `cutting-mat-web*` token sets hold the nine mats. They win over the older drawings on pages 12 and 13.
+**The look of both apps, chosen by Milan from the prototype on issue #227. It replaces the rules further down and the front matter above, which describe the look before it.** In Penpot, page 17 "Cutting mat: Website as built" shows the site, page 16 "Cutting mat: Android, full app" the app, and the `cutting-mat-web*` token sets hold the nine mats.
 
 - **Idea:** you make a zine on a cutting mat. Tools and pages lie on the mat; sheets of paper hold the controls.
 - **Mat:** a grid every 40px with a stronger line every 200px. The default is cutting mat green `#0b4a3e`; the eight themes are eight other mats. The editor lies on its own, quieter mat so pages stand out.
@@ -81,12 +81,13 @@ components:
 - **Day and night:** the device decides, and Menu can override it (`data-mode` on `<html>`). Night dims the mat and leaves the paper light, except in Dark, where paper is dark too.
 - **Colours** come from `color.desk` in `shared/tokens/tokens.json`. CI fails on a colour written by hand (`check-colours.mjs`) and on text that is hard to read in any mat, day or night (`check-contrast.mjs`).
 - **Drawn pictures** are the exception: `web/src/art/art.js` (sample photos) and `web/src/desk/desk.js` (the 3D desk) hold their own colours.
+- **Android** (page 16): a header on the mat, a sheet of paper that scrolls, and a bar with the main action. The editor is an open book with a drawer of tool tiles in four tabs (Photo, Text, Page, Zine); a tool with settings opens a tray in place of the tiles. Shared pieces are in `app/lib/ui/core/zm_widgets.dart`. Page 16 draws three looks; the app offers the website's nine.
 - **Front page menu bar:** plain at the very top, away while reading on, back as a taped strip of torn tracing paper (`--zine-paper`, see-through) on the way up.
 - **Motion:** springs for the shelf and the accordion, scroll for the front page's desk. Reduced motion gets still pictures or an instant change.
 
 ## In code
 
-Colour and size values live in `shared/tokens/tokens.json`. Run `node shared/tokens/build.mjs` after editing it; it writes the web CSS variables and the Flutter colours. CI fails on a colour written by hand in a screen, and on stale generated files. Component names shared by Penpot, web and Flutter are in `shared/components.json`. `shared/tokens/penpot.json` is a snapshot of Penpot's tokens and component names: refresh it with `penpot-sync.mjs` after changing Penpot, and CI checks `tokens.json` and the component list against it. Spacing, radius, border, shadow and type are generated straight from it.
+Colour and size values live in `shared/tokens/tokens.json`. Run `node shared/tokens/build.mjs` after editing it; it writes the web CSS variables and the Flutter colours. Both apps use `color.desk`; `color.theme` is the look before it. CI fails on a colour written by hand in a screen, and on stale generated files. Component names shared by Penpot, web and Flutter are in `shared/components.json`. `shared/tokens/penpot.json` is a snapshot of Penpot's tokens and component names: refresh it with `penpot-sync.mjs` after changing Penpot, and CI checks `tokens.json` and the component list against it. Spacing, radius, border, shadow and type are generated straight from it.
 
 ## Overview
 

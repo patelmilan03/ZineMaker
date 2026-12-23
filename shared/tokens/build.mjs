@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const tokens = JSON.parse(readFileSync(resolve(root, 'shared/tokens/tokens.json'), 'utf8'));
-// `theme` is the look Android ships today; `desk` is the web's cutting mat look.
+// `desk` is the cutting mat look both apps use. `theme` is the look before it,
+// kept because Penpot's older pages still hold it.
 const { fixed, theme, desk } = tokens.color;
 // Spacing, radius, border, shadow and type have one value in every theme, so
 // they come straight from the Penpot snapshot.
@@ -103,8 +104,10 @@ const argb = (hex) => {
   const a = h.length === 8 ? h.slice(6) : 'ff';
   return `Color(0x${(a + h.slice(0, 6)).toUpperCase()})`;
 };
-// --action-hover exists only for the web's mouse pointer.
-const appSlots = Object.keys(base).filter((k) => k !== 'action-hover');
+// --action-hover exists only for the web's mouse pointer. The slots a night
+// can change are one group, so a palette holds a day set and a night set.
+const matSlots = Object.keys(desk.mat.night);
+const sheetSlots = Object.keys(deskBase).filter((k) => k !== 'action-hover' && !matSlots.includes(k));
 const dartName = { 'action-2': 'action2', 'on-action-2': 'onAction2', 'text-2': 'text2', 'shadow-color': 'shadow' };
 const dn = (k) => dartName[k] ?? camel(k);
 const dartStep = { '2xs': 'xxs', '2xl': 'xxl', '3xl': 'xxxl', '4xl': 'xxxxl' };
@@ -133,28 +136,42 @@ ${entries(fixed).map(([k, t]) => `  /// ${t.$description}\n  static const ${dn(k
 
 ${dartSizes}
 
+/// The surface things lie on. Grid lines are its text colour, faint.
+class ZmMat {
+  const ZmMat({
+${matSlots.map((k) => `    required this.${dn(k)},`).join('\n')}
+  });
+
+${matSlots.map((k) => `  final Color ${dn(k)};`).join('\n')}
+}
+
 class ZmPalette {
   const ZmPalette({
     required this.id,
     required this.name,
     this.dark = false,
-${appSlots.map((k) => `    required this.${dn(k)},`).join('\n')}
+    required this.day,
+    required this.night,
+${sheetSlots.map((k) => `    required this.${dn(k)},`).join('\n')}
   });
 
   final String id;
   final String name;
   final bool dark;
-${appSlots.map((k) => `  final Color ${dn(k)};`).join('\n')}
+  final ZmMat day;
+  final ZmMat night;
+${sheetSlots.map((k) => `  final Color ${dn(k)};`).join('\n')}
 
-  /// Paper, primary, secondary, accent: the four dots on a picker tile.
-  List<Color> get swatch => [paper, action, action2, accent];
+  /// Mat, paper, primary, secondary: the colours on a picker tile.
+  List<Color> get swatch => [day.mat, surface, action, action2];
 }
 
 const zmPalettes = <ZmPalette>[
-${themes
+${desks
   .map((t) => {
-    const c = { ...base, ...t.set };
-    return `  ZmPalette(\n    id: ${q(t.id)},\n    name: ${q(t.name)},\n${t.dark ? '    dark: true,\n' : ''}${appSlots.map((k) => `    ${dn(k)}: ${argb(c[k])},`).join('\n')}\n  ),`;
+    const c = { ...deskBase, ...t.set };
+    const mat = (set) => `ZmMat(\n${matSlots.map((k) => `      ${dn(k)}: ${argb(set[k])},`).join('\n')}\n    )`;
+    return `  ZmPalette(\n    id: ${q(t.id)},\n    name: ${q(t.name)},\n${t.dark ? '    dark: true,\n' : ''}    day: ${mat(c)},\n    night: ${mat({ ...c, ...t.night })},\n${sheetSlots.map((k) => `    ${dn(k)}: ${argb(c[k])},`).join('\n')}\n  ),`;
   })
   .join('\n')}
 ];

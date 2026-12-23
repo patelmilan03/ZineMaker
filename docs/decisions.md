@@ -649,7 +649,7 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - Same rule and UI on web and Android. Page counts above 8 stay Pro (D18).
 
 ## D19. First-run tour and the free zine limit (Milan, 2026-12-05)
-**Tour.** A 17-step spotlight (12 before 2026-12-13: page type, margins, added boxes, file type and tap to edit were added) over the real screens on Android (`app/lib/ui/tour/`) and web (`web/src/ui/tour.ts`); keep the two step lists the same. Tapping the spot and "Next" do the same. It starts by itself on a first install or first visit, and from "Replay the tour" in the menu. The library hides Field Notes until the Create step, which opens the ready-made sample instead of making a zine. The tour's export uses no free export, once; on a replay the last step ends without a PDF.
+**Tour.** A 17-step spotlight (12 before 2026-12-13: page type, margins, added boxes, file type and tap to edit were added) over the real screens on Android (until D23) and web (`web/src/ui/tour.ts`); keep the two step lists the same. Tapping the spot and "Next" do the same. It starts by itself on a first install or first visit, and from "Replay the tour" in the menu. The library hides Field Notes until the Create step, which opens the ready-made sample instead of making a zine. The tour's export uses no free export, once; on a replay the last step ends without a PDF.
 **Zine limit (replaces the 3 lifetime creations of D5-T3).** The 3 samples don't count; free users get 1 zine of their own, ever. New and Duplicate count; deleting never gives it back. Zines made before the limit stay usable. Counted per device (`zinesCreated` in meta), so clearing data resets it (accepted, as for exports).
 **Samples.** Free users can edit them but not change their layout (format, page count, swap sides). Only missing samples can be added back, so there are never more than 3. Field Notes is now a mini-zine, so the tour can show the 3D fold tutorial.
 **Not built here.** Intro slides (instructions to come), custom layouts.
@@ -678,3 +678,22 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - Web only. Default: no bar above the page; the panel has Page, Background and Whole zine tabs with every tool (replaces D20's one view at a time on the web). Android keeps D20.
 - Menu > Editor tools > Floating toolbar brings back the bar and the D20 panel. The choice is stored per browser (`zm-toolbar`, `src/app/toolbar.ts`) and read when the editor opens.
 - Both layouts share the same control builders in `ui/editor.ts` (`tabbed` picks the layout), so a control changes in both.
+
+## D23. The cutting mat on Android (Milan, 2026-12-23, #229)
+**Context.** Penpot page 16 (45 screens) and its clickable prototype are the approved Android design. Milan asked that controls which led nowhere in the prototype, such as Share, get real behaviour as they come up.
+**Decision.**
+- Looks: the website's nine mats with day and night, because Milan asked to keep the eight themes (D21). Page 16 draws three; dropping six later is a change to one list.
+- First launch: Staple's chat makes a real zine, and four one-time tips replace the 17-step tour (D19) on Android. The web keeps its tour.
+- Print or share: Print opens Android's print screen (PrintManager), Share its share sheet (a FileProvider over a cache folder), Save its "Save to" picker, and Pictures go to the gallery (MediaStore, Android 10 and newer; a zip through "Save to" before that). No new permissions.
+- "From my photos" uses Android's photo picker directly. The prototype drew its own gallery, which would need access to all photos.
+- Printed marks and photos of folded zines are kept beside the zines (`meta` keys `printed` and `shelfPhotos`), because they belong to the phone's shelf. The zine format does not change.
+- Reordering pages keeps each page a photo or a text page wherever it lands (`domain/editing/page_order.dart`, Android only for now).
+- The page strip went: the page buttons and the Pages grid do its work. "Change layout" and "Custom layout", which only said "Coming soon", went too; layouts come with #230.
+**Left for later parts.** Layouts, photo looks, stickers and drawing (#230); flip video and hands-free folding (#231). Their controls are not shown until they work.
+
+## D24. Preview pages bend and follow the finger on Android (Milan, 2026-12-23, #234)
+**Context.** Milan's handoff (`page-flip/PAGE-FLIP.md` beside the Android prototype) asks for a page that turns under the finger and stays put when held.
+**Decision.**
+- One number says how many leaves are turned; drags, taps, keys and single slider steps all move it (`app/lib/ui/preview/widgets/page_flip.dart`). A finger resting on a turning page stops it.
+- Page pictures are drawn with `toImageSync`, not `renderPageToImage` as the handoff suggested: the picture is there in the same frame, so no blank paper shows while turning or jumping. At most six are kept.
+- The editor keeps its own page turn, because dragging there also moves photos.
