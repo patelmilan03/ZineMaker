@@ -66,6 +66,7 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   await expect(page).toHaveURL(/\/zine\/[^/?]+$/);
   const editorUrl = page.url();
   await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.getByTestId('open-text').click();
   await expect(page.locator('#ctl-title')).toHaveValue('Test Zine');
 
   // ---------------------------------------------------------------- photo
@@ -75,7 +76,6 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   await expect(page.getByRole('button', { name: 'Replace photo' })).toBeVisible();
   await page.getByTestId('open-photo').click();
   await expect(page.locator('.dpi-line')).toContainText('DPI');
-  await page.getByTestId('panel-back').click();
 
   // ---------------------------------------------------------------- text
   await selectPage(page, 'Pages 2–3', 3);
@@ -112,7 +112,7 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   await expect(page.locator('#ctl-caption')).toHaveValue('Hello zine');
 
   // ---------------------------------------------------------------- preview
-  await page.getByRole('button', { name: 'Preview in 3D' }).click();
+  await page.getByRole('button', { name: /^3D/ }).click();
   await expect(page).toHaveURL(/\/preview\?page=3&from=editor$/);
   const label = page.locator('.screen.preview .bar-sub');
   await expect(label).toHaveText('Pages 2–3 of 8');
@@ -183,6 +183,7 @@ test('change format: a booklet becomes a mini-zine, and back in the editor with 
   // Editor: back to a booklet from the format line, then undo.
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.getByTestId('open-zine').click();
   await page.getByTestId('format-label').click();
   await page.locator('.sheet [data-format="booklet"]').click();
   await page.getByTestId('apply-format').click();
@@ -250,18 +251,18 @@ test('rich text: bold a word, align, pick a font; every font is free; fonts meas
   await bar.getByRole('button', { name: 'Bold' }).click();
   await expect(bar.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true');
   await bar.getByRole('radio', { name: 'Right' }).click();
-  await bar.getByLabel('Font').selectOption('serif');
+  await bar.getByRole('button', { name: 'Serif', exact: true }).click();
   // Characters still count as plain text.
   await expect(page.locator('.counter')).toHaveText('10 / 140');
   // Every font is free: the handwritten one is applied with no sheet.
-  await bar.getByLabel('Font').selectOption('hand');
-  await expect(bar.getByLabel('Font')).toHaveValue('hand');
+  await bar.getByRole('button', { name: 'Handwritten' }).click();
+  await expect(bar.locator('[data-font="hand"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.sheet')).toHaveCount(0);
   await expect(page.locator('.save-status')).toHaveText('Saved');
   await page.reload();
   await selectPage(page, 'Pages 2–3', 3);
   await tapWords(page, 3);
-  await expect(page.locator('.style-bar').getByLabel('Font')).toHaveValue('hand');
+  await expect(page.locator('.style-bar [data-font="hand"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.style-bar').getByRole('radio', { name: 'Right' })).toHaveAttribute('aria-checked', 'true');
 
   // The browser draws each bundled font as wide as the shared advance tables say.
@@ -352,8 +353,8 @@ test('starters: a filled accordion that opens out in the preview', async ({ page
   await page.locator('[data-format="accordion"]').click();
   await page.getByRole('button', { name: 'Create accordion' }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved', { timeout: 30_000 });
-  await expect(page.locator('.name-btn')).toHaveText('Three Days Away');
-  await page.getByRole('button', { name: 'Preview in 3D' }).click();
+  await expect(page.getByLabel('Zine name')).toHaveValue('Three Days Away');
+  await page.getByRole('button', { name: /^3D/ }).click();
   await expect(page.locator('.st-panel')).toHaveCount(8);
   await page.getByRole('button', { name: 'Open it out' }).click();
   await expect(page.locator('.bar-sub')).toContainText('Opening out');

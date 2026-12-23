@@ -671,3 +671,10 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - One Add photo button, in the panel. The phone scrubber went because the page strip does the same.
 - Delete is in the More menu.
 **Not changed.** The page engine, imposition, PDFs, storage and the Android app. `app/assets/tutorial/index.html` is not rebuilt; its next rebuild picks up the new shared styles.
+
+## D22. Editor tools in side panel tabs, floating toolbar as an option (Milan, 2026-12-23, #236)
+**Context.** Milan compared our editor toolbar with the desk site's and chose the desk site's, with ours kept as a Menu option.
+**Decision.**
+- Web only. Default: no bar above the page; the panel has Page, Background and Whole zine tabs with every tool (replaces D20's one view at a time on the web). Android keeps D20.
+- Menu > Editor tools > Floating toolbar brings back the bar and the D20 panel. The choice is stored per browser (`zm-toolbar`, `src/app/toolbar.ts`) and read when the editor opens.
+- Both layouts share the same control builders in `ui/editor.ts` (`tabbed` picks the layout), so a control changes in both.

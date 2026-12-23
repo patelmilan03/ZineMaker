@@ -191,6 +191,12 @@ Respect reduced motion: replace slides with 100ms dissolves and skip the page-tu
 
 Mobile boards are 390x844; Landing is 1440 wide. Flow "Make a zine" starts at Landing. Screens (page 03): Landing (web), Explore, Library, New zine, Editor, 3D preview, Export. **Explore** is the scrollable zine carousel home (demo and user zines). Web: everyone lands on the landing page first, which links to Explore. Android opens straight on Explore. Onboarding (page 07): Welcome, Press pass, two chat questions, Reveal, then the Menu theme picker.
 
+## Editor tools on the web (2026-12-23, #236)
+
+The web editor follows the desk site (`ZineMaker-desk-3d`). The bar holds the name, typed in place, the saved state, undo, redo, "3D preview" and "Export". The side panel has three tabs: Page, Background and Whole zine. Under Page, "On this page" lists the photo, words and boxes; the chosen one's tools follow, all together. On phones the last button in the tab row tucks the panel away.
+
+The earlier floating toolbar and one-view-at-a-time panel stay as Menu > Editor tools > Floating toolbar. A new editing tool must be added to both.
+
 ## Editor: "Open book" (locked)
 
 - Web layout (window wider than 760px): spread 760px wide, each page 380px (A5, 148:210). Page tools drawer 350px on the right, 24px gap.
