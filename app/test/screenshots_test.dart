@@ -10,21 +10,26 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zinemaker/domain/core/config.dart';
 import 'package:zinemaker/domain/core/model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zinemaker/data/services/starters.dart';
+import 'package:zinemaker/ui/core/app_providers.dart';
+import 'package:zinemaker/ui/core/theme.dart';
 import 'package:zinemaker/ui/core/theme_controller.dart';
+import 'package:zinemaker/ui/welcome/widgets/welcome_screen.dart';
 
 import 'ui/support/test_app.dart';
 
 Future<void> _loadFonts() async {
   const families = {
-    'Rubik': ['Rubik-SemiBold', 'Rubik-Bold', 'Rubik-ExtraBold'],
-    'PlusJakartaSans': [
-      'PlusJakartaSans-Regular',
-      'PlusJakartaSans-Medium',
-      'PlusJakartaSans-SemiBold',
-      'PlusJakartaSans-Bold',
-      'PlusJakartaSans-ExtraBold',
-    ],
+    'AnekLatin': ['AnekLatin-Regular', 'AnekLatin-Medium', 'AnekLatin-SemiBold', 'AnekLatin-Bold', 'AnekLatin-ExtraBold'],
+    'AnekLatinNarrow': ['AnekLatinNarrow-ExtraBold'],
+    'AnekLatinWide': ['AnekLatinWide-ExtraBold'],
     'Courier Prime': ['CourierPrime-Regular', 'CourierPrime-Bold'],
+    'Lora': ['Lora-Regular', 'Lora-Bold'],
+    'Caveat': ['Caveat-Regular', 'Caveat-Bold'],
+    'Inter': ['Inter-Regular', 'Inter-Bold'],
+    'Oswald': ['Oswald-Regular', 'Oswald-Bold'],
+    'Playfair Display': ['PlayfairDisplay-Bold', 'PlayfairDisplay-Black'],
   };
   for (final entry in families.entries) {
     final loader = FontLoader(entry.key);
@@ -47,26 +52,30 @@ Future<void> _settle(WidgetTester tester) async {
 void main() {
   final wanted = Platform.environment['SCREENSHOTS'] == '1';
 
-  for (final theme in ['lime', 'dark']) {
-    testWidgets('screenshots, $theme', (tester) async {
+  for (final (theme, mode) in const [('mat', 'day'), ('mat', 'night'), ('lime', 'day'), ('dark', 'day')]) {
+    final label = mode == 'night' ? '$theme-night' : theme;
+    testWidgets('screenshots, $label', (tester) async {
       await tester.runAsync(_loadFonts);
-      final env = (await tester.runAsync(TestEnv.create))!;
-      await tester.runAsync(
-        () => env.repo.put(
-          createZine(
-            CreateZineOptions(
-              format: ZineFormat.mini,
-              pageCount: 8,
-              paper: Paper.a4,
-              name: 'Field Notes',
-            ),
-            ModelDeps(now: () => 1000),
-          ),
-        ),
-      );
+      // Tests draw shadows as solid blocks; these pictures want the real ones.
+      debugDisableShadows = false;
+      final env = (await tester.runAsync(() => TestEnv.create()))!;
       await tester.runAsync(() async {
         await env.repo.setMeta(themeMetaKey, theme);
+        await env.repo.setMeta(modeMetaKey, mode);
         await loadSavedTheme(env.repo);
+        // The three starters as made zines, so every screen has real pages.
+        for (final (i, s) in starters.indexed) {
+          final zine = createZine(
+            CreateZineOptions(
+              format: i == 1 ? ZineFormat.booklet : ZineFormat.mini,
+              pageCount: 8,
+              paper: Paper.a4,
+              name: s.title,
+            ),
+            ModelDeps(now: () => 1000 + i),
+          );
+          await env.repo.put(await keepArt(startWith(zine, s), images: env.services.images, importer: env.services.importer));
+        }
       });
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 2.75;
@@ -77,12 +86,10 @@ void main() {
 
       Future<void> shot(String name) async {
         await tester.runAsync(() async {
-          final box =
-              boundary.currentContext!.findRenderObject()!
-                  as RenderRepaintBoundary;
+          final box = boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
           final image = await box.toImage(pixelRatio: 2);
           final data = await image.toByteData(format: ui.ImageByteFormat.png);
-          final file = File('build/screenshots/$theme-$name.png');
+          final file = File('build/screenshots/$label-$name.png');
           await file.create(recursive: true);
           await file.writeAsBytes(data!.buffer.asUint8List());
         });
@@ -99,23 +106,93 @@ void main() {
       }
 
       await shot('home');
+      await open(find.byTooltip('Show as a grid'));
+      await shot('grid');
+      await open(find.byTooltip('Show big covers'));
       await open(find.byTooltip('Menu'));
       await shot('menu');
+      await open(find.text('Look'));
+      await shot('look');
       await back();
-      await open(find.byTooltip('New'));
+      await open(find.byKey(const Key('new-zine')));
       await shot('new');
+      await open(find.byKey(const Key('starter-photo')));
+      await shot('starter');
+      await open(find.byKey(const Key('use-starter')));
+      await shot('details');
       await back();
-      await open(find.byTooltip('Edit'));
+      await back();
+      await back();
+      await open(find.byType(PageView));
+      await tester.tapAt(const Offset(300, 350));
+      await _settle(tester);
+      await shot('preview');
+      await back();
+      await open(find.byKey(const Key('edit-centre')));
+      await open(find.byKey(const Key('next-spread')));
       await shot('editor');
-      await open(
-        find.byTooltip('Export').evaluate().isEmpty
-            ? find.text('Export')
-            : find.byTooltip('Export'),
-      );
+      await open(find.byKey(const Key('tab-text')));
+      await shot('editor-text');
+      await open(find.byKey(const Key('tab-page')));
+      await open(find.byKey(const Key('tool-background')));
+      await shot('editor-tray');
+      await open(find.byKey(const Key('tray-done')));
+      await open(find.byKey(const Key('tab-zine')));
+      await open(find.byKey(const Key('tool-pages')));
+      await shot('pages');
+      await back();
+      await open(find.byTooltip('Print or share'));
+      await shot('check');
+      await open(find.byKey(const Key('check-next')));
       await shot('export');
+      await open(find.byKey(const Key('way-pictures')));
+      await open(find.byKey(const Key('export-pictures')));
+      await shot('pictures');
 
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(env.dispose);
+      debugDisableShadows = true;
     }, skip: !wanted);
   }
+
+  testWidgets('screenshots, first launch', (tester) async {
+    await tester.runAsync(_loadFonts);
+    debugDisableShadows = false;
+    final env = (await tester.runAsync(() => TestEnv.create()))!;
+    await tester.runAsync(() => loadSavedTheme(env.repo));
+    await tester.runAsync(() => env.services.previews.load(borrowedPhotos));
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    final boundary = GlobalKey();
+    await tester.pumpWidget(RepaintBoundary(
+      key: boundary,
+      child: ProviderScope(
+        overrides: [appServicesProvider.overrideWithValue(env.services)],
+        child: MaterialApp(debugShowCheckedModeBanner: false, theme: zmTheme(), home: WelcomeScreen(onDone: (_) {})),
+      ),
+    ));
+    await _settle(tester);
+    var n = 0;
+    Future<void> shot() => tester.runAsync(() async {
+          final box = boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          final data = await (await box.toImage(pixelRatio: 2)).toByteData(format: ui.ImageByteFormat.png);
+          final file = File('build/screenshots/welcome-${++n}.png');
+          await file.create(recursive: true);
+          await file.writeAsBytes(data!.buffer.asUint8List());
+        });
+    await shot();
+    for (final next in [find.byKey(const Key('welcome-start')), find.text('A trip or a walk'), find.byKey(const Key('welcome-next')), find.byKey(const Key('welcome-borrow'))]) {
+      await tester.tap(next);
+      await _settle(tester);
+      await shot();
+    }
+    for (var i = 0; i < 10 && find.byKey(const Key('welcome-flip')).evaluate().isEmpty; i++) {
+      await _settle(tester);
+    }
+    await shot();
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(env.dispose);
+    debugDisableShadows = true;
+  }, skip: !wanted);
 }

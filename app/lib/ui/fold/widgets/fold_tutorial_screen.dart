@@ -19,6 +19,9 @@ import '../../core/app_providers.dart';
 import '../../core/app_sheets.dart';
 import '../../core/theme.dart';
 
+/// The bundle's last step (web/src/tutorial), counted from 0.
+const _lastStep = 6;
+
 const tutorialAsset = 'assets/tutorial/index.html';
 
 /// Start message for the bundle: page size and the 8 pages as JPEG data URLs
@@ -125,6 +128,7 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
   final _host = TutorialHost.instance;
   bool _left = false;
   Timer? _closing;
+  bool _finished = false;
 
   @override
   void initState() {
@@ -146,8 +150,10 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
       case 'fallback':
         _closing?.cancel();
         _fallback(msg['reason'] as String?);
+      case 'step':
+        if (((msg['index'] as num?) ?? 0) >= _lastStep) _finished = true;
       default:
-        break; // 'ready', 'step': nothing to do in the app
+        break; // 'ready': nothing to do in the app
     }
   }
 
@@ -164,19 +170,22 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
       _host.reset();
       return _fallback('The 3D view couldn’t load here.');
     }
+    // The same look as the app; the bundle carries every mat's colours.
+    final look = jsonEncode({'theme': Zm.palette.id, 'mode': Zm.night ? 'night' : 'day'});
+    await web.runJavaScript('Object.assign(document.documentElement.dataset, $look);');
     await web.runJavaScript('window.zmTutorial.start(${jsonEncode(msg)});');
   }
 
   void _fallback(String? reason) =>
       _leave(pictures: true, note: '${reason ?? 'This device can’t show 3D right now.'} Here are the steps as pictures.');
 
-  void _leave({bool pictures = false, String? note}) {
+  /// The picture steps open over this screen, so whoever opened the guide
+  /// hears about its end once.
+  Future<void> _leave({bool pictures = false, String? note}) async {
     if (_left || !mounted) return;
     _left = true;
-    final nav = Navigator.of(context);
-    final ctx = nav.context;
-    nav.pop();
-    if (pictures) openFoldSteps(ctx, mini: true, note: note);
+    final done = pictures ? await openFoldSteps(context, mini: true, note: note) : _finished;
+    if (mounted) Navigator.of(context).pop(done);
   }
 
   @override

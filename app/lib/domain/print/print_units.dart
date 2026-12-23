@@ -75,13 +75,15 @@ CheckLine checkLine(double sheetWidthMm, double sheetHeightMm) {
 final _nonSlug = RegExp('[^a-z0-9]+');
 final _edgeDashes = RegExp(r'^-+|-+$');
 
-/// Slug of the zine name, the paper, and a suffix for the fold test sheet.
-String pdfFilename(String name, Paper paper, {required bool test}) {
+/// The zine's name in letters, digits and dashes.
+String safeFilename(String name) {
   var base = (name.isEmpty ? 'zine' : name).toLowerCase().replaceAll(_nonSlug, '-').replaceAll(_edgeDashes, '');
   if (base.length > 40) base = base.substring(0, 40);
-  if (base.isEmpty) base = 'zine';
-  return '$base${test ? '-fold-test' : ''}-${paper.key}.pdf';
+  return base.isEmpty ? 'zine' : base;
 }
+
+/// Slug of the zine name, the paper, and a suffix for the fold test sheet.
+String pdfFilename(String name, Paper paper, {required bool test}) => '${safeFilename(name)}${test ? '-fold-test' : ''}-${paper.key}.pdf';
 
 /// Sheet pictures: one side saves as `<name>-<paper>.jpg` / `.png`; several
 /// sides go in `<name>-<paper>-jpeg.zip` / `-png.zip`.

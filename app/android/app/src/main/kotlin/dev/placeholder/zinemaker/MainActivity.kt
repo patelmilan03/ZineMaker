@@ -1,18 +1,39 @@
 package dev.placeholder.zinemaker
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintJob
+import android.print.PrintManager
+import android.provider.MediaStore
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
+
+/** Hands the share sheet's files to other apps. Its own class, so it can't clash with a plugin's provider. */
+class ShareProvider : FileProvider()
+
+private class OutFile(val name: String, val mime: String, val bytes: ByteArray)
 
 class MainActivity : FlutterActivity() {
     // One background thread: pages are encoded one at a time, off the UI thread.
@@ -26,25 +47,18 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zinemaker/files").setMethodCallHandler { call, result ->
-            if (call.method != "saveDocument") {
-                result.notImplemented()
-                return@setMethodCallHandler
-            }
-            if (pendingSave != null) {
-                result.error("busy", "A save is already open", null)
-                return@setMethodCallHandler
-            }
-            pendingSave = result
-            pendingBytes = call.argument<ByteArray>("bytes")
-            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = call.argument<String>("mime") ?: "application/pdf"
-                putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
-            }
-            try {
-                startActivityForResult(intent, SAVE_REQUEST)
-            } catch (e: Throwable) {
-                finishSave { it.error("no_picker", e.toString(), null) }
+            when (call.method) {
+                "saveDocument" -> saveDocument(call, result)
+                "shareFiles" -> inBackground(result) {
+                    val shared = writeShared(call)
+                    mainHandler.post { openShare(shared, result) }
+                }
+                "savePictures" -> inBackground(result) {
+                    savePictures(call)
+                    mainHandler.post { result.success(true) }
+                }
+                "printPdf" -> printPdf(call, result)
+                else -> result.notImplemented()
             }
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zinemaker/jpeg").setMethodCallHandler { call, result ->
@@ -90,6 +104,131 @@ class MainActivity : FlutterActivity() {
                     mainHandler.post { result.error("encode_failed", e.toString(), null) }
                 }
             }
+        }
+    }
+
+    private fun saveDocument(call: MethodCall, result: MethodChannel.Result) {
+        if (pendingSave != null) {
+            result.error("busy", "A save is already open", null)
+            return
+        }
+        pendingSave = result
+        pendingBytes = call.argument<ByteArray>("bytes")
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = call.argument<String>("mime") ?: "application/pdf"
+            putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
+        }
+        try {
+            startActivityForResult(intent, SAVE_REQUEST)
+        } catch (e: Throwable) {
+            finishSave { it.error("no_picker", e.toString(), null) }
+        }
+    }
+
+    private fun inBackground(result: MethodChannel.Result, work: () -> Unit) = encoderThread.execute {
+        try {
+            work()
+        } catch (e: Throwable) {
+            mainHandler.post { result.error("failed", e.toString(), null) }
+        }
+    }
+
+    private fun filesOf(call: MethodCall): List<OutFile> =
+        call.argument<List<Map<String, Any>>>("files")!!.map {
+            OutFile(File(it["name"] as String).name, it["mime"] as String, it["bytes"] as ByteArray)
+        }
+
+    /** Copies for the share sheet, in a cache folder only ShareProvider can hand out. */
+    private fun writeShared(call: MethodCall): List<Pair<Uri, String>> {
+        val dir = File(cacheDir, "shared").apply {
+            deleteRecursively() // the last share's copies
+            mkdirs()
+        }
+        return filesOf(call).map {
+            val file = File(dir, it.name).apply { writeBytes(it.bytes) }
+            FileProvider.getUriForFile(this, "$packageName.share", file) to it.mime
+        }
+    }
+
+    private fun openShare(files: List<Pair<Uri, String>>, result: MethodChannel.Result) {
+        val uris = ArrayList(files.map { it.first })
+        val send = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
+            type = files.first().second
+            if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris.first()) else putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            // The preview and the chosen app both read the files through this.
+            clipData = ClipData.newUri(contentResolver, null, uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(Intent.createChooser(send, null))
+            result.success(true)
+        } catch (e: Throwable) {
+            result.error("no_share", e.toString(), null)
+        }
+    }
+
+    /** Into Pictures/AmaaZine. Needs Android 10, where apps add pictures without a permission. */
+    private fun savePictures(call: MethodCall) {
+        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { "needs Android 10" }
+        for (file in filesOf(call)) {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+                put(MediaStore.MediaColumns.MIME_TYPE, file.mime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/AmaaZine")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)!!
+            try {
+                contentResolver.openOutputStream(uri)!!.use { it.write(file.bytes) }
+            } catch (e: Throwable) {
+                contentResolver.delete(uri, null, null)
+                throw e
+            }
+            contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        }
+    }
+
+    private fun printPdf(call: MethodCall, result: MethodChannel.Result) {
+        val name = call.argument<String>("name")!!
+        val bytes = call.argument<ByteArray>("bytes")!!
+        val size = when (call.argument<String>("paper")) {
+            "letter" -> PrintAttributes.MediaSize.NA_LETTER
+            "a3" -> PrintAttributes.MediaSize.ISO_A3
+            "a5" -> PrintAttributes.MediaSize.ISO_A5
+            else -> PrintAttributes.MediaSize.ISO_A4
+        }
+        val attributes = PrintAttributes.Builder()
+            .setMediaSize(size.asLandscape())
+            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+            .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+            .setDuplexMode(if (call.argument<Boolean>("twoSided") == true) PrintAttributes.DUPLEX_MODE_SHORT_EDGE else PrintAttributes.DUPLEX_MODE_NONE)
+            .build()
+        var job: PrintJob? = null
+        val adapter = object : PrintDocumentAdapter() {
+            override fun onLayout(old: PrintAttributes?, new: PrintAttributes, cancel: CancellationSignal, callback: LayoutResultCallback, extras: Bundle?) {
+                if (cancel.isCanceled) callback.onLayoutCancelled()
+                else callback.onLayoutFinished(PrintDocumentInfo.Builder(name).setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).build(), true)
+            }
+
+            override fun onWrite(pages: Array<PageRange>, target: ParcelFileDescriptor, cancel: CancellationSignal, callback: WriteResultCallback) {
+                try {
+                    ParcelFileDescriptor.AutoCloseOutputStream(target).use { it.write(bytes) }
+                    callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+                } catch (e: Throwable) {
+                    callback.onWriteFailed(e.message)
+                }
+            }
+
+            // The print screen closed. A closed screen without printing is a cancelled job.
+            override fun onFinish() {
+                mainHandler.postDelayed({ result.success(job?.isCancelled == false) }, 300)
+            }
+        }
+        try {
+            job = (getSystemService(PRINT_SERVICE) as PrintManager).print(name, adapter, attributes)
+        } catch (e: Throwable) {
+            result.error("no_print", e.toString(), null)
         }
     }
 

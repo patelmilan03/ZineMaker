@@ -16,8 +16,8 @@ import '../../core/app_providers.dart';
 import '../../core/app_sheets.dart';
 import '../../core/page_canvas.dart';
 import '../../core/theme.dart';
+import '../../core/tips.dart';
 import '../../core/zm_widgets.dart';
-import '../../tour/tour.dart';
 
 const _turnMs = 760;
 
@@ -91,105 +91,109 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> with SingleTicker
     final previews = ref.read(appServicesProvider).previews;
     final ls = leaves(zine.pageCount);
     final n = ls.length;
-    final label = _turned == 0
-        ? 'Front cover · ${zine.pageCount} pages'
+    final where = _turned == 0
+        ? 'Front cover'
         : _turned == n
             ? 'Back cover'
-            : 'Pages ${_turned * 2}–${_turned * 2 + 1} of ${zine.pageCount}';
+            : 'Pages ${_turned * 2} and ${_turned * 2 + 1}';
+    final page = _pageForTurn(zine, n);
+    void edit() => widget.from == From.editor ? Navigator.pop(context) : openEditor(context, zine.id, page: page, replace: true);
     return Scaffold(
       body: ZmBackground(
-        child: SafeArea(
-          child: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.arrowRight): () => _turn(1, n),
-              const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _turn(-1, n),
-              const SingleActivator(LogicalKeyboardKey.home): () => _jump(0),
-              const SingleActivator(LogicalKeyboardKey.end): () => _jump(n),
-            },
-            child: Focus(
-              autofocus: true,
-              child: Column(children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Row(children: [
+        child: TipHost(
+          tip: Tip.preview,
+          child: SafeArea(
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.arrowRight): () => _turn(1, n),
+                const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _turn(-1, n),
+                const SingleActivator(LogicalKeyboardKey.home): () => _jump(0),
+                const SingleActivator(LogicalKeyboardKey.end): () => _jump(n),
+              },
+              child: Focus(
+                autofocus: true,
+                child: Column(children: [
+                  ZmHeader(title: zine.name, actions: [
                     ZmIconButton(
-                      icon: 'back',
-                      label: widget.from == From.editor ? 'Back to editor' : 'Back to library',
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(zine.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: zmTitle),
-                        Semantics(liveRegion: true, child: Text(label, style: zmSub)),
-                      ]),
-                    ),
-                    ZmIconButton(
-                      icon: 'edit',
-                      label: 'Edit zine',
-                      onPressed: () => widget.from == From.editor
-                          ? Navigator.pop(context)
-                          : openEditor(context, zine.id, page: _pageForTurn(zine, n), replace: true),
+                      icon: 'more',
+                      label: 'More for this zine',
+                      onPressed: () => openMore(context, ref, zine, preview: false, onDeleted: () {
+                        if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+                      }),
                     ),
                   ]),
-                ),
-                Expanded(
-                  child: TourTarget(
-                    id: 'book',
-                    child: Column(children: [
-                Expanded(
-                  child: Semantics(
-                    label: '${zine.name}. Swipe or tap the sides to turn pages.',
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onPanEnd: (d) {
-                        final v = d.velocity.pixelsPerSecond.dx;
-                        if (v.abs() > 120) _turn(v < 0 ? 1 : -1, n);
-                      },
-                      onTapUp: (d) {
-                        final box = context.size;
-                        if (box == null) return;
-                        _turn(d.localPosition.dx > box.width / 2 ? 1 : -1, n);
-                      },
-                      child: LayoutBuilder(builder: (context, box) => _book(zine, ls, previews, box)),
+                  Expanded(
+                    child: Semantics(
+                      label: '${zine.name}. Swipe or tap the sides to turn pages.',
+                      onIncrease: () => _turn(1, n),
+                      onDecrease: () => _turn(-1, n),
+                      child: GestureDetector(
+                        key: const Key('book'),
+                        behavior: HitTestBehavior.opaque,
+                        onPanEnd: (d) {
+                          final v = d.velocity.pixelsPerSecond.dx;
+                          if (v.abs() > 120) _turn(v < 0 ? 1 : -1, n);
+                        },
+                        onTapUp: (d) => _turn(d.localPosition.dx > (context.size?.width ?? 0) / 2 ? 1 : -1, n),
+                        child: LayoutBuilder(builder: (context, box) => _book(zine, ls, previews, box)),
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    RoundFab(icon: 'back', label: 'Previous page', onPressed: _turned == 0 ? null : () => _turn(-1, n)),
-                    const SizedBox(width: 18),
-                    for (var i = 0; i <= n; i++)
-                      Container(
-                        width: i == _turned ? 18 : 7,
-                        height: 7,
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        decoration: BoxDecoration(
-                          color: i == _turned ? Zm.onBg : Zm.glassLine,
-                          borderRadius: BorderRadius.circular(4),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                    child: Column(children: [
+                      Semantics(
+                        liveRegion: true,
+                        child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(text: where),
+                            TextSpan(text: ' of ${zine.pageCount}', style: TextStyle(fontWeight: FontWeight.w500, color: Zm.matPale)),
+                          ]),
+                          style: zmTitle.copyWith(fontSize: 19),
                         ),
                       ),
-                    const SizedBox(width: 18),
-                    RoundFab(icon: 'next', label: 'Next page', onPressed: _turned == n ? null : () => _turn(1, n)),
-                  ]),
-                ),
+                      SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          activeTrackColor: Zm.action,
+                          inactiveTrackColor: Zm.matPale.withValues(alpha: 0.35),
+                          thumbColor: Zm.action,
+                          overlayColor: Zm.onMat.withValues(alpha: 0.1),
+                          trackHeight: 5,
+                          tickMarkShape: SliderTickMarkShape.noTickMark,
+                          trackShape: const RectangularSliderTrackShape(),
+                        ),
+                        child: Slider(
+                          value: _turned.toDouble(),
+                          max: n.toDouble(),
+                          divisions: n,
+                          semanticFormatterCallback: (_) => where,
+                          onChanged: (v) => _seek(v.round(), n),
+                        ),
+                      ),
+                      Row(children: [
+                        Expanded(child: ZmButton(label: 'Fold', kind: ZmButtonKind.onDesk, wide: true, onPressed: () => openFoldHelp(context, zine))),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ZmButton(key: const Key('to-print'), label: 'Print', kind: ZmButtonKind.onDesk, wide: true, onPressed: () => openPrintCheck(context, zine.id)),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(flex: 2, child: ZmButton(label: 'Edit', wide: true, onPressed: edit)),
+                      ]),
                     ]),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    TourTarget(id: 'fold', child: ZmPill(label: 'How to fold', icon: 'fold', onPressed: () => openFoldHelp(context, zine))),
-                    TourTarget(id: 'to-export', child: ZmPill(label: 'Export PDF', icon: 'download', primary: true, onPressed: () => openExport(context, zine.id))),
-                  ]),
-                ),
-              ]),
+                ]),
+              ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  /// One step on the slider turns the page; a longer drag jumps.
+  void _seek(int to, int n) {
+    if (to == _turned) return;
+    (to - _turned).abs() == 1 ? _turn(to - _turned, n) : _jump(to);
   }
 
   Widget _book(Zine zine, List<Leaf> ls, PreviewCache previews, BoxConstraints box) {
