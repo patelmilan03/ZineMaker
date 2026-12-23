@@ -232,17 +232,22 @@ BoxDecoration optionBox(bool on, {bool filled = false}) => BoxDecoration(
 
 /// Choice chip on paper.
 class ZmChip extends StatelessWidget {
-  const ZmChip({super.key, required this.label, required this.selected, required this.onPressed, this.sub, this.leading});
+  const ZmChip({super.key, required this.label, required this.selected, required this.onPressed, this.sub, this.leading, this.onMat = false});
 
   final String label;
   final String? sub;
   final bool selected;
   final Widget? leading;
+
+  /// Lies on the mat: the chosen one takes the main colour, outlined so it
+  /// stands out in every look.
+  final bool onMat;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? Zm.onSolid : Zm.text;
+    final lit = selected && onMat;
+    final fg = lit ? Zm.onAction : (selected ? Zm.onSolid : Zm.text);
     return Semantics(
       button: true,
       selected: selected,
@@ -250,7 +255,7 @@ class ZmChip extends StatelessWidget {
       onTap: onPressed,
       excludeSemantics: true,
       child: DecoratedBox(
-        decoration: optionBox(selected, filled: true),
+        decoration: lit ? BoxDecoration(color: Zm.action, border: Border.all(color: Zm.onMat, width: 3)) : optionBox(selected, filled: true),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(

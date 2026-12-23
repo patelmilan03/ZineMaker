@@ -106,7 +106,7 @@ const argb = (hex) => {
 };
 // --action-hover exists only for the web's mouse pointer. The slots a night
 // can change are one group, so a palette holds a day set and a night set.
-const matSlots = Object.keys(desk.mat.night);
+const matSlots = [...new Set(desks.flatMap((t) => Object.keys(t.night)))].filter((k) => k !== 'action-hover');
 const sheetSlots = Object.keys(deskBase).filter((k) => k !== 'action-hover' && !matSlots.includes(k));
 const dartName = { 'action-2': 'action2', 'on-action-2': 'onAction2', 'text-2': 'text2', 'shadow-color': 'shadow' };
 const dn = (k) => dartName[k] ?? camel(k);
@@ -163,7 +163,7 @@ ${sheetSlots.map((k) => `    required this.${dn(k)},`).join('\n')}
 ${sheetSlots.map((k) => `  final Color ${dn(k)};`).join('\n')}
 
   /// Mat, paper, primary, secondary: the colours on a picker tile.
-  List<Color> get swatch => [day.mat, surface, action, action2];
+  List<Color> get swatch => [${['mat', 'surface', 'action', 'action-2'].map((k) => (matSlots.includes(k) ? 'day.' : '') + dn(k)).join(', ')}];
 }
 
 const zmPalettes = <ZmPalette>[

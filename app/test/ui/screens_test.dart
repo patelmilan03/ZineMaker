@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zinemaker/data/services/starters.dart' show artBytes;
 import 'package:zinemaker/domain/core/config.dart';
+import 'package:zinemaker/domain/core/items.dart';
 import 'package:zinemaker/domain/core/layout.dart' show PhotoMode;
 import 'package:zinemaker/domain/core/model.dart';
 import 'package:zinemaker/ui/core/tips.dart';
@@ -366,6 +367,90 @@ void main() {
       await tapKey(tester, 'tray-done');
       await tapKey(tester, 'tool-remove');
       expect((await stored(tester)).pages.first.photo, isNull);
+    });
+
+    testWidgets('a swipe on a photo turns the page; after a tap a drag moves it', (tester) async {
+      final photo = (await tester.runAsync(() => artBytes('art:soft.3')))!;
+      final z = _zine('Swipe or move');
+      final rec = (await tester.runAsync(() => env.services.importer.importBytes(photo, z.id)))!;
+      await tester.runAsync(() => env.services.images.putImage(rec));
+      await tester.runAsync(() => env.services.previews.load([rec.id]));
+      await open(tester, z.copyWith(pages: [z.pages.first.copyWith(photo: newPhoto(rec.id).copyWith(zoom: 2)), ...z.pages.skip(1)]));
+      final on = tester.getRect(page(1)).topLeft + Offset(tester.getRect(page(1)).width * 0.5, tester.getRect(page(1)).height * 0.35);
+      expect(find.text('Tap the photo to move it. Swipe to turn the page.'), findsOneWidget);
+      await tester.dragFrom(on, const Offset(-160, 0));
+      await settle(tester, rounds: 20);
+      expect(page(2), findsOneWidget);
+      expect((await stored(tester)).pages.first.photo!.panX, 0);
+      await tapKey(tester, 'prev-spread', rounds: 20);
+      await tester.tapAt(on);
+      await settle(tester);
+      expect(find.byKey(const Key('photo-picked')), findsOneWidget);
+      await tester.dragFrom(on, const Offset(-60, 0));
+      await settle(tester, rounds: 20);
+      expect(page(1), findsOneWidget);
+      expect((await stored(tester)).pages.first.photo!.panX, lessThan(0));
+      // Another tab lets go of it.
+      await tapKey(tester, 'tray-done');
+      await tapKey(tester, 'tab-page');
+      expect(find.byKey(const Key('photo-picked')), findsNothing);
+    });
+
+    testWidgets('a box is moved only after a tap; before that a swipe turns the page', (tester) async {
+      final z = _zine('Box');
+      const box = PageItem(id: 'b', kind: ItemKind.text, x: 0.2, y: 0.3, w: 0.6, h: 0.2, text: 'Hi');
+      await open(tester, z.copyWith(pages: [z.pages.first.copyWith(items: [box]), ...z.pages.skip(1)]));
+      final r = tester.getRect(page(1));
+      final on = r.topLeft + Offset(r.width * 0.5, r.height * 0.4);
+      await tester.dragFrom(on, const Offset(-160, 0));
+      await settle(tester, rounds: 20);
+      expect(page(2), findsOneWidget);
+      expect((await stored(tester)).pages.first.items.single.x, 0.2);
+    });
+
+    testWidgets('undo is still there after going home, until the zine changes elsewhere', (tester) async {
+      await open(tester, _zine('Keep undo'));
+      await tapKey(tester, 'tool-caption');
+      await tester.enterText(find.byKey(const Key('item-text')), 'Mine');
+      await tapKey(tester, 'tray-done');
+      expect((await stored(tester)).pages.first.items, hasLength(1));
+      await tap(tester, find.byTooltip('Back'));
+      if (find.byType(EditorScreen).evaluate().isNotEmpty) await tap(tester, find.byTooltip('Back'));
+      await settle(tester, rounds: 20);
+      await tapKey(tester, 'edit-centre');
+      await tapKey(tester, 'undo');
+      await tapKey(tester, 'undo');
+      expect((await stored(tester)).pages.first.items, isEmpty);
+      await tap(tester, find.byTooltip('Back'));
+      await settle(tester, rounds: 20);
+      await tap(tester, find.byTooltip('More'));
+      await tap(tester, find.text('Rename'));
+      await tester.enterText(find.byType(TextField), 'Other');
+      await tap(tester, find.text('Rename').last);
+      await tapKey(tester, 'edit-centre');
+      await tapKey(tester, 'undo');
+      expect((await stored(tester)).name, 'Other'); // nothing to undo
+    });
+
+    testWidgets('the book keeps its size between a cover and a spread, also with large text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, _zine('Steady'));
+      // The text that only holds the row's height open is for no one.
+      final semantics = tester.ensureSemantics();
+      await tester.pump();
+      expect(find.semantics.byLabel('Show both pages'), findsNothing);
+      await tester.tapAt(tester.getCenter(find.text('Show both pages', skipOffstage: false)));
+      await settle(tester);
+      expect(find.semantics.byLabel(RegExp('Spread')), findsOne);
+      semantics.dispose();
+      expect(find.text('Zoom in'), findsNothing);
+      final cover = tester.getRect(page(1));
+      final button = tester.getRect(find.byKey(const Key('next-spread')));
+      await tapKey(tester, 'next-spread', rounds: 20);
+      expect(tester.getRect(page(2)).top, cover.top);
+      expect(tester.getSize(page(2)), cover.size);
+      expect(tester.getRect(find.byKey(const Key('next-spread'))), button);
     });
 
     testWidgets('swiping turns to the next and previous spread', (tester) async {

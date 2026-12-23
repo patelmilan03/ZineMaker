@@ -144,13 +144,20 @@ class EditorStage extends StatelessWidget {
           ),
           turn('next-spread', 'Turn page', i < last ? () => c.goSpread(i + 1) : null),
         ]),
-        Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
-          Semantics(liveRegion: true, child: Text('Spread ${i + 1} of ${last + 1}, $where', style: zmSub.copyWith(color: Zm.edPale))),
-          if (pages.length > 1 || zoom) LinkButton(label: zoom ? 'Show both pages' : 'Zoom in', color: Zm.onEd, onPressed: onZoom),
+        // As high as its longest text on every spread, so the book doesn't
+        // shift between a cover and an open spread.
+        Stack(alignment: Alignment.center, children: [
+          ExcludeSemantics(child: IgnorePointer(child: Visibility.maintain(visible: false, child: _where('Spread ${last + 1} of ${last + 1}, pages ${last * 2 - 2} and ${last * 2 - 1}', link: 'Show both pages')))),
+          _where('Spread ${i + 1} of ${last + 1}, $where', link: pages.length > 1 || zoom ? (zoom ? 'Show both pages' : 'Zoom in') : null),
         ]),
       ]),
     );
   }
+
+  Widget _where(String text, {String? link}) => Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+        Semantics(liveRegion: true, child: Text(text, textAlign: TextAlign.center, style: zmSub.copyWith(color: Zm.edPale))),
+        if (link != null) LinkButton(label: link, color: Zm.onEd, onPressed: onZoom),
+      ]);
 }
 
 class _Warning extends StatelessWidget {
@@ -224,6 +231,10 @@ class _PageViewState extends ConsumerState<_PageView> {
     return it == null ? null : (item: it, resize: false);
   }
 
+  /// [hit] when that box is the selected one, and so can be moved.
+  ({PageItem item, bool resize})? _picked(({PageItem item, bool resize})? hit) =>
+      hit != null && c.selected == widget.page && c.item?.id == hit.item.id ? hit : null;
+
   EditorController get c => widget.controller;
   Photo? get _photo => c.zine.pages[widget.page - 1].photo;
 
@@ -253,7 +264,7 @@ class _PageViewState extends ConsumerState<_PageView> {
     c.selectItem(p, null);
     final region = _region(_frac(local));
     c.setTab(region);
-    if (region == EditorTab.photo && _photo == null) widget.onPick(p);
+    if (region == EditorTab.photo) _photo == null ? widget.onPick(p) : c.pickPhoto();
     if (region == EditorTab.text && (was == EditorTab.text || c.textOf(c.wordsField(p)!).isEmpty)) c.openTray(Tray.write);
   }
 
@@ -279,7 +290,8 @@ class _PageViewState extends ConsumerState<_PageView> {
     return inside(boxes.photo) ? EditorTab.photo : EditorTab.page;
   }
 
-  bool get _canMove => c.photoCapable(widget.page) && _photo != null && ref.read(appServicesProvider).previews.peek(_photo!.imageId) != null;
+  /// The photo is there and loaded, so two fingers can zoom it.
+  bool get _hasPhoto => c.photoCapable(widget.page) && _photo != null && ref.read(appServicesProvider).previews.peek(_photo!.imageId) != null;
 
   @override
   Widget build(BuildContext context) {
@@ -290,15 +302,16 @@ class _PageViewState extends ConsumerState<_PageView> {
       selected: selected,
       label: '${pageName(c.zine, widget.page)}, ${pageRole(c.zine, widget.page).name} page${selected ? ', selected' : ''}',
       child: Listener(
-        // A finger on a movable photo pans it; don't let it flip the page too.
+        // A finger on what was tapped before moves it; anywhere else a swipe
+        // turns the page.
         onPointerDown: (d) {
-          if (_canMove || _hit(d.localPosition) != null) PageTurn.blockSwipe(context);
+          if (c.photoMoves(widget.page) || _picked(_hit(d.localPosition)) != null) PageTurn.blockSwipe(context);
         },
         child: GestureDetector(
         onTapUp: (d) => _tap(d.localPosition),
         onScaleStart: (d) {
           // Where the finger went down, before the drag slop.
-          final hit = _hit(d.localFocalPoint);
+          final hit = _picked(_hit(d.localFocalPoint));
           _startItem = hit?.item;
           _resizing = hit?.resize ?? false;
           _start = d.focalPoint;
@@ -323,7 +336,8 @@ class _PageViewState extends ConsumerState<_PageView> {
             return;
           }
           final start = _start, p0 = _startPhoto;
-          if (start == null || p0 == null || !_canMove) return;
+          if (start == null || p0 == null || !_hasPhoto) return;
+          if (d.pointerCount < 2 && !c.photoMoves(widget.page)) return;
           if (!_moved && (d.focalPoint - start).distance < 5 && d.scale == 1) return;
           _moved = true;
           final mmPerPx = zinePageSize(c.zine).widthMm / widget.width;
@@ -343,6 +357,7 @@ class _PageViewState extends ConsumerState<_PageView> {
           if (_moved) c.endLive();
           if (_moved && _startItem == null && c.tray != Tray.crop) {
             c.setTab(EditorTab.photo);
+            c.pickPhoto();
             c.openTray(Tray.crop);
           }
           _start = null;
@@ -359,10 +374,12 @@ class _PageViewState extends ConsumerState<_PageView> {
               child: CustomPaint(painter: PagePainter(zine: c.zine, page: widget.page, previews: previews)),
             ),
             // The fold between two facing pages.
-            if (widget.page > 1 && widget.page < c.zine.pageCount) IgnorePointer(child: _Gutter(left: widget.page.isOdd)),
+            if (widget.page > 1 && widget.page < c.zine.pageCount) IgnorePointer(child: PageFold(left: widget.page.isOdd)),
             if (_guides.vertical || _guides.horizontal)
               IgnorePointer(child: CustomPaint(key: const Key('snap-guides'), painter: _SnapGuides(_guides.vertical, _guides.horizontal))),
             if (selected && c.item != null) IgnorePointer(child: CustomPaint(painter: _ItemFrame(c.item!))),
+            if (c.photoMoves(widget.page))
+              IgnorePointer(child: CustomPaint(key: const Key('photo-picked'), painter: _PhotoFrame(c.photoSlot!, zinePageSize(c.zine).widthMm))),
             if (selected)
               IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: Zm.action, width: 4)))),
             if (selected)
@@ -440,28 +457,22 @@ class _ItemFrame extends CustomPainter {
   bool shouldRepaint(_ItemFrame old) => old.item != item;
 }
 
-/// The soft shade where a page bends into the fold.
-class _Gutter extends StatelessWidget {
-  const _Gutter({required this.left});
-
-  /// The fold is on the page's left edge.
-  final bool left;
+/// The outline around the photo while a finger moves it.
+class _PhotoFrame extends CustomPainter {
+  const _PhotoFrame(this.slot, this.pageWidthMm);
+  final Box slot;
+  final double pageWidthMm;
 
   @override
-  Widget build(BuildContext context) => Align(
-        alignment: left ? Alignment.centerLeft : Alignment.centerRight,
-        child: SizedBox(
-          width: 13,
-          height: double.infinity,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: left ? Alignment.centerLeft : Alignment.centerRight,
-                end: left ? Alignment.centerRight : Alignment.centerLeft,
-                colors: const [Color(0x29000000), Color(0x00000000)],
-              ),
-            ),
-          ),
-        ),
-      );
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / pageWidthMm;
+    // Inside the frame of the selected page, also for a full page photo.
+    final rect = Rect.fromLTWH(slot.x * k, slot.y * k, slot.w * k, slot.h * k).intersect((Offset.zero & size).deflate(6));
+    final stroke = Paint()..style = PaintingStyle.stroke;
+    canvas.drawRect(rect, stroke..strokeWidth = 4..color = Colors.white);
+    canvas.drawRect(rect, stroke..strokeWidth = 2..color = Zm.select);
+  }
+
+  @override
+  bool shouldRepaint(_PhotoFrame old) => old.slot != slot || old.pageWidthMm != pageWidthMm;
 }

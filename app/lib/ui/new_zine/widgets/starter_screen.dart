@@ -38,7 +38,12 @@ class _StarterScreenState extends ConsumerState<StarterScreen> {
     final previews = ref.read(appServicesProvider).previews;
     final s = zinePageSize(_zine);
     final aspect = s.widthMm / s.heightMm;
-    Widget page(int p) => Expanded(child: PageCanvas(zine: _zine, page: p, previews: previews));
+    Widget page(int p) => Expanded(
+          child: Stack(children: [
+            PageCanvas(zine: _zine, page: p, previews: previews),
+            if (p > 1 && p < _zine.pageCount) Positioned.fill(child: PageFold(left: p.isOdd)),
+          ]),
+        );
     return Scaffold(
       body: ZmBackground(
         child: SafeArea(

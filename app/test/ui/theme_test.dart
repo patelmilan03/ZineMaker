@@ -44,10 +44,12 @@ void main() {
     for (final p in zmPalettes) {
       expect(ratio(p.text, p.surface), greaterThanOrEqualTo(4.5), reason: '${p.id} text on paper');
       for (final m in [p.day, p.night]) {
+        expect(ratio(m.onAction, m.action), greaterThanOrEqualTo(4.5), reason: '${p.id} label on primary');
+        // The outline of a chosen filter, which is filled with the main colour.
+        expect(ratio(m.onMat, m.mat), greaterThanOrEqualTo(3), reason: '${p.id} filter on the mat');
         expect(ratio(m.onMat, m.mat), greaterThanOrEqualTo(4.5), reason: '${p.id} text on the mat');
         expect(ratio(m.onEd, m.edMat), greaterThanOrEqualTo(4.5), reason: '${p.id} text on the editor mat');
       }
-      expect(ratio(p.onAction, p.action), greaterThanOrEqualTo(4.5), reason: '${p.id} label on primary');
       expect(ratio(p.onAction2, p.action2), greaterThanOrEqualTo(4.5), reason: '${p.id} label on secondary');
     }
   });

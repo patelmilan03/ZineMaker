@@ -4,7 +4,8 @@
 // step until a pause of [coalesceWindow], a different field, a plain commit,
 // an undo/redo or [breakCoalescing] (page change). Live changes during a drag
 // use [replace]; the commit on release makes the step, and undo returns to
-// the value before the drag. History lives for one editor visit.
+// the value before the drag. The editor keeps the
+// history of the last few zines until the app closes (edit_memory.dart).
 
 typedef Clock = DateTime Function();
 

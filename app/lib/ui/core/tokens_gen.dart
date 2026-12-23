@@ -150,6 +150,9 @@ class ZmMat {
     required this.onEd,
     required this.edPale,
     required this.shadow,
+    required this.action,
+    required this.onAction,
+    required this.actionFold,
   });
 
   final Color mat;
@@ -161,6 +164,9 @@ class ZmMat {
   final Color onEd;
   final Color edPale;
   final Color shadow;
+  final Color action;
+  final Color onAction;
+  final Color actionFold;
 }
 
 class ZmPalette {
@@ -181,9 +187,6 @@ class ZmPalette {
     required this.disabled,
     required this.disabledBg,
     required this.borderDisabled,
-    required this.action,
-    required this.onAction,
-    required this.actionFold,
     required this.action2,
     required this.onAction2,
     required this.action2Soft,
@@ -218,9 +221,6 @@ class ZmPalette {
   final Color disabled;
   final Color disabledBg;
   final Color borderDisabled;
-  final Color action;
-  final Color onAction;
-  final Color actionFold;
   final Color action2;
   final Color onAction2;
   final Color action2Soft;
@@ -239,7 +239,7 @@ class ZmPalette {
   final Color onDanger;
 
   /// Mat, paper, primary, secondary: the colours on a picker tile.
-  List<Color> get swatch => [day.mat, surface, action, action2];
+  List<Color> get swatch => [day.mat, surface, day.action, action2];
 }
 
 const zmPalettes = <ZmPalette>[
@@ -256,6 +256,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFFFFFFF),
       edPale: Color(0xFFD9EFE5),
       shadow: Color(0xFF021813),
+      action: Color(0xFFFF96BB),
+      onAction: Color(0xFF121614),
+      actionFold: Color(0xFFA83263),
     ),
     night: ZmMat(
       mat: Color(0xFF10231E),
@@ -267,6 +270,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFFFFFFF),
       edPale: Color(0xFFD9EFE5),
       shadow: Color(0xFF000000),
+      action: Color(0xFFFF96BB),
+      onAction: Color(0xFF121614),
+      actionFold: Color(0xFFA83263),
     ),
     surface: Color(0xFFFBFCFA),
     surfaceRaised: Color(0xFFFFFFFF),
@@ -279,9 +285,6 @@ const zmPalettes = <ZmPalette>[
     disabled: Color(0xFF5B6762),
     disabledBg: Color(0xFFEEF2EF),
     borderDisabled: Color(0xFF93A19A),
-    action: Color(0xFFFF96BB),
-    onAction: Color(0xFF121614),
-    actionFold: Color(0xFFA83263),
     action2: Color(0xFFF7E65A),
     onAction2: Color(0xFF121614),
     action2Soft: Color(0xFFFDF6B4),
@@ -312,6 +315,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFFFFFFF),
       edPale: Color(0xFFDFE6C4),
       shadow: Color(0xFF3A4A00),
+      action: Color(0xFFFF4FA3),
+      onAction: Color(0xFF1B1464),
+      actionFold: Color(0xFFA3125B),
     ),
     night: ZmMat(
       mat: Color(0xFF28330A),
@@ -323,6 +329,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFFFFFFF),
       edPale: Color(0xFFE6F0C2),
       shadow: Color(0xFF000000),
+      action: Color(0xFFFF4FA3),
+      onAction: Color(0xFF1B1464),
+      actionFold: Color(0xFFA3125B),
     ),
     surface: Color(0xFFFDFDF8),
     surfaceRaised: Color(0xFFFFFFFF),
@@ -335,9 +344,6 @@ const zmPalettes = <ZmPalette>[
     disabled: Color(0xFF5B6762),
     disabledBg: Color(0xFFEEF2EF),
     borderDisabled: Color(0xFF93A19A),
-    action: Color(0xFFFF4FA3),
-    onAction: Color(0xFF1B1464),
-    actionFold: Color(0xFFA3125B),
     action2: Color(0xFFFFFFFF),
     onAction2: Color(0xFF1B1464),
     action2Soft: Color(0xFFE9F7B0),
@@ -368,6 +374,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFFFFFFF),
       edPale: Color(0xFFF7DBE9),
       shadow: Color(0xFF5C0F38),
+      action: Color(0xFFC8F031),
+      onAction: Color(0xFF3A0A2A),
+      actionFold: Color(0xFF6B8504),
     ),
     night: ZmMat(
       mat: Color(0xFF3D1229),
@@ -379,6 +388,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFFFFFFF),
       edPale: Color(0xFFF7DBE9),
       shadow: Color(0xFF000000),
+      action: Color(0xFFC8F031),
+      onAction: Color(0xFF3A0A2A),
+      actionFold: Color(0xFF6B8504),
     ),
     surface: Color(0xFFFFFAFD),
     surfaceRaised: Color(0xFFFFFFFF),
@@ -391,9 +403,6 @@ const zmPalettes = <ZmPalette>[
     disabled: Color(0xFF5B6762),
     disabledBg: Color(0xFFEEF2EF),
     borderDisabled: Color(0xFF93A19A),
-    action: Color(0xFFC8F031),
-    onAction: Color(0xFF3A0A2A),
-    actionFold: Color(0xFF6B8504),
     action2: Color(0xFFFFFFFF),
     onAction2: Color(0xFF3A0A2A),
     action2Soft: Color(0xFFFFE0EF),
@@ -424,6 +433,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFFFFFFF),
       edPale: Color(0xFFFAE2D0),
       shadow: Color(0xFF5C2200),
+      action: Color(0xFFFFF0A8),
+      onAction: Color(0xFF2E1200),
+      actionFold: Color(0xFFB08400),
     ),
     night: ZmMat(
       mat: Color(0xFF3A1D08),
@@ -435,6 +447,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFFFFFFF),
       edPale: Color(0xFFFAE2D0),
       shadow: Color(0xFF000000),
+      action: Color(0xFFFFF0A8),
+      onAction: Color(0xFF2E1200),
+      actionFold: Color(0xFFB08400),
     ),
     surface: Color(0xFFFFFCF9),
     surfaceRaised: Color(0xFFFFFFFF),
@@ -447,9 +462,6 @@ const zmPalettes = <ZmPalette>[
     disabled: Color(0xFF5B6762),
     disabledBg: Color(0xFFEEF2EF),
     borderDisabled: Color(0xFF93A19A),
-    action: Color(0xFFFFF0A8),
-    onAction: Color(0xFF2E1200),
-    actionFold: Color(0xFFB08400),
     action2: Color(0xFFC8F031),
     onAction2: Color(0xFF2E1200),
     action2Soft: Color(0xFFEAF6A8),
@@ -480,6 +492,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFFFFFFF),
       edPale: Color(0xFFDCDAF7),
       shadow: Color(0xFF07042B),
+      action: Color(0xFFC8F031),
+      onAction: Color(0xFF1B1464),
+      actionFold: Color(0xFF6B8504),
     ),
     night: ZmMat(
       mat: Color(0xFF141235),
@@ -491,6 +506,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFFFFFFF),
       edPale: Color(0xFFDCDAF7),
       shadow: Color(0xFF000000),
+      action: Color(0xFFC8F031),
+      onAction: Color(0xFF1B1464),
+      actionFold: Color(0xFF6B8504),
     ),
     surface: Color(0xFFFBFBFE),
     surfaceRaised: Color(0xFFFFFFFF),
@@ -503,9 +521,6 @@ const zmPalettes = <ZmPalette>[
     disabled: Color(0xFF5B6762),
     disabledBg: Color(0xFFEEF2EF),
     borderDisabled: Color(0xFF93A19A),
-    action: Color(0xFFC8F031),
-    onAction: Color(0xFF1B1464),
-    actionFold: Color(0xFF6B8504),
     action2: Color(0xFFFF9CCB),
     onAction2: Color(0xFF1B1464),
     action2Soft: Color(0xFFFFD9E4),
@@ -537,6 +552,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFECECEC),
       edPale: Color(0xFFBDBDC2),
       shadow: Color(0xFF000000),
+      action: Color(0xFFFF77B8),
+      onAction: Color(0xFF121212),
+      actionFold: Color(0xFF8F2A5C),
     ),
     night: ZmMat(
       mat: Color(0xFF1C1C1E),
@@ -548,6 +566,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFECECEC),
       edPale: Color(0xFFBDBDC2),
       shadow: Color(0xFF000000),
+      action: Color(0xFFFF77B8),
+      onAction: Color(0xFF121212),
+      actionFold: Color(0xFF8F2A5C),
     ),
     surface: Color(0xFF262629),
     surfaceRaised: Color(0xFF313135),
@@ -560,9 +581,6 @@ const zmPalettes = <ZmPalette>[
     disabled: Color(0xFF9B9BA1),
     disabledBg: Color(0xFF262629),
     borderDisabled: Color(0xFF5E5E64),
-    action: Color(0xFFFF77B8),
-    onAction: Color(0xFF121212),
-    actionFold: Color(0xFF8F2A5C),
     action2: Color(0xFFC8F031),
     onAction2: Color(0xFF121212),
     action2Soft: Color(0xFFE6F79A),
@@ -593,6 +611,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFF1F1E24),
       edPale: Color(0xFF4E4C55),
       shadow: Color(0xFF4E4A3F),
+      action: Color(0xFF1F1E24),
+      onAction: Color(0xFFFFFFFF),
+      actionFold: Color(0xFF8A8790),
     ),
     night: ZmMat(
       mat: Color(0xFF232327),
@@ -604,6 +625,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFFFFFFF),
       edPale: Color(0xFFCFCDD4),
       shadow: Color(0xFF000000),
+      action: Color(0xFFFFFFFF),
+      onAction: Color(0xFF1F1E24),
+      actionFold: Color(0xFF8A8790),
     ),
     surface: Color(0xFFFFFFFF),
     surfaceRaised: Color(0xFFFFFFFF),
@@ -616,9 +640,6 @@ const zmPalettes = <ZmPalette>[
     disabled: Color(0xFF5B6762),
     disabledBg: Color(0xFFEEF2EF),
     borderDisabled: Color(0xFF93A19A),
-    action: Color(0xFF1F1E24),
-    onAction: Color(0xFFFFFFFF),
-    actionFold: Color(0xFF8A8790),
     action2: Color(0xFFFFFFFF),
     onAction2: Color(0xFF1F1E24),
     action2Soft: Color(0xFFEFECE4),
@@ -649,6 +670,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFF24384C),
       edPale: Color(0xFF34495E),
       shadow: Color(0xFF2F4D66),
+      action: Color(0xFFFFDBBB),
+      onAction: Color(0xFF24384C),
+      actionFold: Color(0xFFC4834A),
     ),
     night: ZmMat(
       mat: Color(0xFF1D2D3B),
@@ -660,6 +684,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFFFFFFF),
       edPale: Color(0xFFD5E6F2),
       shadow: Color(0xFF000000),
+      action: Color(0xFFFFDBBB),
+      onAction: Color(0xFF24384C),
+      actionFold: Color(0xFFC4834A),
     ),
     surface: Color(0xFFFFFFFF),
     surfaceRaised: Color(0xFFFFFFFF),
@@ -672,9 +699,6 @@ const zmPalettes = <ZmPalette>[
     disabled: Color(0xFF5B6762),
     disabledBg: Color(0xFFEEF2EF),
     borderDisabled: Color(0xFF93A19A),
-    action: Color(0xFFFFDBBB),
-    onAction: Color(0xFF24384C),
-    actionFold: Color(0xFFC4834A),
     action2: Color(0xFFBAFFF5),
     onAction2: Color(0xFF24384C),
     action2Soft: Color(0xFFE6FFFB),
@@ -705,6 +729,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFFFFFFF),
       edPale: Color(0xFFE8DFF8),
       shadow: Color(0xFF2C1A63),
+      action: Color(0xFFFFD0E4),
+      onAction: Color(0xFF1B1464),
+      actionFold: Color(0xFFB85486),
     ),
     night: ZmMat(
       mat: Color(0xFF28203F),
@@ -716,6 +743,9 @@ const zmPalettes = <ZmPalette>[
       onEd: Color(0xFFFFFFFF),
       edPale: Color(0xFFE8DFF8),
       shadow: Color(0xFF000000),
+      action: Color(0xFFFFD0E4),
+      onAction: Color(0xFF1B1464),
+      actionFold: Color(0xFFB85486),
     ),
     surface: Color(0xFFFEFCFF),
     surfaceRaised: Color(0xFFFFFFFF),
@@ -728,9 +758,6 @@ const zmPalettes = <ZmPalette>[
     disabled: Color(0xFF5B6762),
     disabledBg: Color(0xFFEEF2EF),
     borderDisabled: Color(0xFF93A19A),
-    action: Color(0xFFFFD0E4),
-    onAction: Color(0xFF1B1464),
-    actionFold: Color(0xFFB85486),
     action2: Color(0xFFB8E9EF),
     onAction2: Color(0xFF1B1464),
     action2Soft: Color(0xFFE2F7FA),

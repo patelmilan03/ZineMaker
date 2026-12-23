@@ -10,7 +10,6 @@ import '../../../routing/routes.dart';
 import '../../core/app_providers.dart';
 import '../../core/page_canvas.dart';
 import '../../core/theme.dart';
-import '../../core/zm_icons.dart';
 import '../../core/zm_widgets.dart';
 import 'draft_screen.dart';
 
@@ -30,7 +29,7 @@ class NewZineScreen extends ConsumerWidget {
         title: 'From my photos',
         text: 'Pick up to 8. Get a finished draft to change.',
         selected: true,
-        leading: SizedBox(width: 58, height: 82, child: Center(child: ZmIcon('imagePlus', size: 40, color: Zm.text))),
+        leading: const _TwoPrints(),
         onTap: () async {
           final photos = await pickDraftPhotos(context, ref);
           if (photos != null && context.mounted) await openDraft(context, photos);
@@ -60,4 +59,24 @@ class NewZineScreen extends ConsumerWidget {
       ),
     ]);
   }
+}
+
+/// Two of Staple's photos, one lying over the other.
+class _TwoPrints extends StatelessWidget {
+  const _TwoPrints();
+
+  Widget _print(String name) => DecoratedBox(
+        decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Color(0x40000000), blurRadius: 5, offset: Offset(1, 2))]),
+        child: Image.asset('assets/art/street.$name.webp', width: 42, height: 56, fit: BoxFit.cover, cacheWidth: 168, excludeFromSemantics: true),
+      );
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 58,
+        height: 82,
+        child: Stack(children: [
+          Positioned(left: 0, top: 0, child: _print('kite.sky')),
+          Positioned(right: 0, bottom: 0, child: _print('chai.lemon')),
+        ]),
+      );
 }
