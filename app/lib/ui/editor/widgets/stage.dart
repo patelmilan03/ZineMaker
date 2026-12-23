@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../domain/core/items.dart';
 import '../../../domain/core/layout.dart';
 import '../../../domain/core/model.dart';
+import '../../../platform/render/render.dart' show pageTextLayout;
 import '../../core/app_providers.dart';
 import '../../core/page_canvas.dart';
 import '../../core/page_grid.dart' show pageName;
@@ -280,7 +281,7 @@ class _PageViewState extends ConsumerState<_PageView> {
     }
 
     final words = switch (c.wordsField(p)) {
-      TextField.title => boxes.title,
+      TextField.title => pageTextLayout(c.zine, p)?.label ?? boxes.title,
       TextField.caption => boxes.caption,
       TextField.body => boxes.full,
       TextField.backText => boxes.back,

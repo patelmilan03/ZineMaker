@@ -5,6 +5,7 @@
 import '../domain/core/config.dart';
 import '../domain/core/layout.dart';
 import '../domain/core/model.dart';
+import '../domain/core/rich_text.dart';
 
 const testImages = ['portrait.png', 'landscape.png', 'square.png', 'small.png'];
 
@@ -148,5 +149,12 @@ List<GoldenCase> goldenCases() {
   cases.add(GoldenCase('full-text-text-left-booklet-12-letter', text));
   cases.add(GoldenCase('test-sheet-mini-a4', _filled('Night Walks', ZineFormat.mini, 8, Paper.a4), test: true));
   cases.add(GoldenCase('test-sheet-booklet-16-letter', _filled('Field Notes 16', ZineFormat.booklet, 16, Paper.letter), test: true));
+  // Cover titles on a label: one line, and a long one in another font and size.
+  Zine label(Zine z, [FontId? font]) => _setPage(z, 1, (pg) => pg.copyWith(bleed: true, textStyle: font == null ? null : TextBlockStyle(font: font)));
+  cases.add(GoldenCase('label-title-mini-a4', label(_filled('Night Walks', ZineFormat.mini, 8, Paper.a4))));
+  cases.add(GoldenCase(
+    'label-title-booklet-8-letter',
+    label(_filled('A Very Long Road Trip Through Three Countries', ZineFormat.booklet, 8, Paper.letter), FontId.condensed),
+  ));
   return cases;
 }

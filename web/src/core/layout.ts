@@ -130,8 +130,8 @@ export function fullTextRangePt(pageWmm: number, size: TextSize = 'medium'): { m
   return { max, min: Math.min(max, clamp(pageWmm / f.minDivisor, f.minMin, f.minMax)) };
 }
 
-export function titleRangePt(pageWmm: number): { max: number; min: number } {
-  const t = TYPE.title;
+export function titleRangePt(pageWmm: number, label = false): { max: number; min: number } {
+  const t = label ? TYPE.label : TYPE.title;
   return { max: Math.min(pageWmm / t.maxDivisor, t.maxMax), min: t.minPt };
 }
 

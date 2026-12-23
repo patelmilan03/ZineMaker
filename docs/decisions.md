@@ -710,3 +710,10 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - The same scene on both, as before. The lilac desk, mug and pencil are gone: the sheet lies on the look's own mat, and the steps are on paper below it.
 - One button goes from step to step, and each step plays once. The timeline slider and the play-all button are gone; "Play again" repeats the current step, and the step bar jumps to any step.
 - After the last step the button leaves the guide. The messages to the app are unchanged.
+
+## D27. Cover titles on a label, and new samples (#240)
+
+- A fourth title style, `label`: dark words on a white box near the bottom of a full-page cover, about one and a half times the size of the other styles. New zines, drafts, starters and samples start with it. A zine without a stored style keeps the outline, so nobody's cover changes.
+- Older versions don't know the value: the website draws the title in solid white, the app in outline. The words stay on the page either way.
+- The label cases have print goldens but are not compared with the frozen demo, which has no label.
+- The samples are the same three names with new pages, one list per platform. A line of words under a photo is an added text box, because photo pages have no caption of their own.

@@ -123,8 +123,8 @@ PtRange fullTextRangePt(double pageWmm, [TextSize size = TextSize.medium]) {
   return PtRange(max: max, min: math.min(max, _clamp(pageWmm / f.minDivisor, f.minMin, f.minMax)));
 }
 
-PtRange titleRangePt(double pageWmm) {
-  final t = typeSettings.title;
+PtRange titleRangePt(double pageWmm, {bool label = false}) {
+  final t = label ? typeSettings.label : typeSettings.title;
   return PtRange(max: math.min(pageWmm / t.maxDivisor, t.maxMax), min: t.minPt);
 }
 

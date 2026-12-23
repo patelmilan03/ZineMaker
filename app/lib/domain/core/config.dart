@@ -250,6 +250,7 @@ class TypeSettings {
     required this.caption,
     required this.full,
     required this.title,
+    required this.label,
     required this.back,
   });
 
@@ -263,6 +264,7 @@ class TypeSettings {
   final ClampRule caption;
   final FullTextRule full;
   final TitleRule title;
+  final TitleRule label; // the title on a label over a full-page photo
   final ClampRule back;
 
   Map<String, Object?> toJson() => {
@@ -273,6 +275,7 @@ class TypeSettings {
         'caption': caption.toJson(),
         'full': full.toJson(),
         'title': title.toJson(),
+        'label': label.toJson(),
         'back': back.toJson(),
       };
 }
@@ -285,6 +288,7 @@ const typeSettings = TypeSettings(
   caption: ClampRule(divisor: 8, min: 8, max: 14),
   full: FullTextRule(maxDivisor: 10, maxMin: 8, maxMax: 14, minDivisor: 10, minMin: 7, minMax: 11),
   title: TitleRule(maxDivisor: 4, maxMax: 36, minPt: 9, maxLines: 3),
+  label: TitleRule(maxDivisor: 2.7, maxMax: 54, minPt: 9, maxLines: 3),
   back: ClampRule(divisor: 10, min: 7, max: 11),
 );
 

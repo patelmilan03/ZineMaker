@@ -23,7 +23,7 @@ async function build(page: Page, harness: Harness, name: string): Promise<string
   );
 }
 
-for (const c of goldenCases()) {
+for (const c of goldenCases().filter((g) => !g.newer)) {
   test(`${c.name} matches the demo`, async ({ context }, testInfo) => {
     const demoPage = await context.newPage();
     await open(demoPage, '/e2e/demo.html', 'zmDemo');

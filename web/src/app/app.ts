@@ -68,6 +68,7 @@ const state: State = { zines: [], pro: false, search: '', zinesCreated: 0 };
 let root: HTMLElement;
 let current: { name: ScreenName; host: HTMLElement; api: ScreenApi | null } | null = null;
 let navToken = 0;
+let samplesPending = false; // first visit: the samples are drawn when the app first opens, so the front page shows at once
 let tourPending = false; // first visit: the tour starts when the library first opens
 
 function routeFor(name: ScreenName, p: Params): Route {
@@ -193,6 +194,7 @@ export const app = {
       setTimeout(() => prev.host.remove(), reducedMotion() ? 100 : 260);
     }
     current = { name, host, api: null };
+    if (name !== 'landing') await firstSamples();
     let api: ScreenApi | null = null;
     try {
       api = await screens[name].mount(host, params, app);
@@ -578,6 +580,25 @@ function titleFor(name: ScreenName, p: Params): string {
   return [z?.name, label[name], APP.name].filter(Boolean).join(' · ');
 }
 
+let seeding: Promise<void> | null = null;
+
+/** Draws and stores the sample zines, once, before the first screen of the app. */
+function firstSamples(): Promise<void> {
+  if (!samplesPending) return Promise.resolve();
+  return (seeding ??= (async () => {
+    const wait = h('div', { class: 'boot' }, h('span', { class: 'spinner light' }), h('p', { class: 'boot-text', text: 'Setting up three sample zines…' }));
+    root.appendChild(wait);
+    try {
+      state.zines.push(...(await seedSamples()));
+      await store.setMeta('seeded', true);
+    } catch (e) {
+      console.error('seeding failed', e);
+    }
+    samplesPending = false;
+    wait.remove();
+  })());
+}
+
 // ------------------------------------------------------------ boot
 export async function boot(el: HTMLElement): Promise<void> {
   root = el;
@@ -593,17 +614,8 @@ export async function boot(el: HTMLElement): Promise<void> {
     console.error(e);
   }
   const seeded = await store.getMeta('seeded', false);
-  let firstRun = false;
-  if (!zines.length && !seeded) {
-    firstRun = true;
-    loading.querySelector('.boot-text')!.textContent = 'Setting up three sample zines…';
-    try {
-      zines = await seedSamples();
-      await store.setMeta('seeded', true);
-    } catch (e) {
-      console.error('seeding failed', e);
-    }
-  }
+  const firstRun = !zines.length && !seeded;
+  samplesPending = firstRun;
   state.zines = zines;
   // Installs from before the limit start from the zines they still have.
   const created = await store.getMeta<number | null>('zinesCreated', null);
@@ -618,7 +630,8 @@ export async function boot(el: HTMLElement): Promise<void> {
   } catch (e) {
     console.warn('[pro] status check failed', e);
   }
-  void app.collectPhotos();
+  // Nothing to clean up on a first visit, and the samples' photos are about to come in.
+  if (!firstRun) void app.collectPhotos();
   loading.remove();
   window.addEventListener('popstate', () => {
     const r = parseRoute(location.pathname, location.search);

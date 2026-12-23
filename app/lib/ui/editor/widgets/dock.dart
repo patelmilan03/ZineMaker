@@ -500,7 +500,7 @@ class _Tray extends ConsumerWidget {
 
   Widget _titleStyle() => Segmented<TitleStyle>(
         label: 'Title over the photo',
-        options: const [SegOption(TitleStyle.outline, 'Outline'), SegOption(TitleStyle.white, 'White'), SegOption(TitleStyle.none, 'Hidden')],
+        options: const [SegOption(TitleStyle.label, 'Label'), SegOption(TitleStyle.outline, 'Outline'), SegOption(TitleStyle.white, 'White'), SegOption(TitleStyle.none, 'Hidden')],
         value: controller.zine.titleStyleOrDefault,
         onChanged: controller.setTitleStyle,
       );

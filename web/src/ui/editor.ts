@@ -704,7 +704,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const boxes = pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p), boxOptsOf(zine, p));
     const inside = (b?: Box) => Boolean(b && fx * W >= b.x && fx * W <= b.x + b.w && fy * H >= b.y && fy * H <= b.y + b.h);
     const field = wordsField(p);
-    const words = field && { title: boxes.title, caption: boxes.caption, body: boxes.full, backText: boxes.back }[field];
+    const words = field && { title: pageTextLayout(zine, p)?.label ?? boxes.title, caption: boxes.caption, body: boxes.full, backText: boxes.back }[field];
     if (words && inside(words)) return 'text';
     return inside(boxes.photo) ? 'photo' : 'page';
   }
@@ -1690,6 +1690,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         const style = segmented({
           label: 'Title over the photo',
           options: [
+            { value: 'label', label: 'Label' },
             { value: 'outline', label: 'Outline' },
             { value: 'white', label: 'White' },
             { value: 'none', label: 'None' },
@@ -1704,7 +1705,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           },
         });
         wrap.appendChild(style);
-        wrap.appendChild(h('p', { class: 'note', text: 'Outline is white lettering you see the photo through. White is solid. None hides the title.' }));
+        wrap.appendChild(h('p', { class: 'note', text: 'Label is dark words on white, and the easiest to read. Outline is white lettering you see the photo through. White is solid. None hides the title.' }));
       }
     }
     return wrap;
