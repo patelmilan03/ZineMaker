@@ -288,17 +288,40 @@ test('rich text: bold a word, align, pick a font; every font is free; fonts meas
   expect(errors).toEqual([]);
 });
 
-test('front page: folds its zine on the desk, then opens the app', async ({ page }) => {
+test('front page: a still picture without a graphics chip, then opens the app', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Make a zine\s*out of one\s*sheet of paper/);
-  // The 3D scene, or the still picture where there is no WebGL.
+  // 3D where the machine has a graphics chip, otherwise the still picture.
   await expect(page.locator('.lp-desk.live, .lp-track.flat')).toHaveCount(1, { timeout: 60_000 });
   await page.getByRole('button', { name: 'Privacy' }).click();
   await expect(page.locator('.sheet')).toContainText('never uploaded');
   await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Open the app' }).first().click();
   await expect(page).toHaveURL(/\/library$/);
+  expect(errors).toEqual([]);
+});
+
+test('front page: the 3D desk loads', async ({ page }, info) => {
+  test.skip(info.project.name !== 'app-prod', 'slow without a graphics chip, so once, on the real build');
+  test.setTimeout(240_000);
+  // Test machines have no graphics chip: say there is one, so the page draws 3D on the processor.
+  await page.addInitScript(() => {
+    const canvas = HTMLCanvasElement.prototype;
+    const context = canvas.getContext as (this: HTMLCanvasElement, ...a: unknown[]) => unknown;
+    canvas.getContext = function (this: HTMLCanvasElement, type: string, o?: object) {
+      return context.call(this, type, o && { ...o, failIfMajorPerformanceCaveat: false });
+    } as typeof canvas.getContext;
+    const gl = WebGL2RenderingContext.prototype;
+    const parameter = gl.getParameter;
+    gl.getParameter = function (id) {
+      return id === 0x9246 || id === gl.RENDERER ? 'Test GPU' : parameter.call(this, id);
+    };
+  });
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await expect(page.locator('.lp-desk.live')).toHaveCount(1, { timeout: 200_000 });
+  await expect(page.locator('.lp-track.flat')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

@@ -21,6 +21,17 @@ const STEPS = [
   { img: 'step3', title: 'Print and fold', text: 'The app shows every fold, and the one cut.', alt: 'The folding guide, showing the printed sheet part way through a fold' },
 ] as const;
 
+/** Is there a graphics chip for the 3D desk? Drawn by the processor alone it takes a minute to appear and stutters. */
+function fastWebGL(): boolean {
+  const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+  if (!gl) return false;
+  // Chrome's own software renderer doesn't always count as a caveat, so go by its name too.
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+}
+
 export function openPrivacy(): void {
   openSheet({
     title: 'Privacy',
@@ -185,6 +196,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     if (!dead) track.classList.add('flat');
   };
   const load = async () => {
+    if (!fastWebGL()) return flat();
     try {
       const mod = await import('../desk/scene.ts');
       if (dead) return;
