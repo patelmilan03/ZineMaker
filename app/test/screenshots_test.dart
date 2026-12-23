@@ -172,6 +172,9 @@ void main() {
         child: MaterialApp(debugShowCheckedModeBanner: false, theme: zmTheme(), home: WelcomeScreen(onDone: (_) {})),
       ),
     ));
+    // The app shows the welcome once the library is open.
+    final container = ProviderScope.containerOf(tester.element(find.byType(WelcomeScreen)));
+    await tester.runAsync(() => container.read(libraryProvider.future));
     await _settle(tester);
     var n = 0;
     Future<void> shot() => tester.runAsync(() async {
