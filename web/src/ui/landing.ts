@@ -1,5 +1,7 @@
 // Front page. Every visitor to the site starts here: a sheet of paper on a
 // desk is folded into a zine as the page scrolls, then what the app does.
+import { inView, stagger } from 'motion';
+import { animate } from 'motion/mini';
 import { h, openSheet, reducedMotion } from './dom.ts';
 import { brandLink } from './brand.ts';
 import { FEATURES, WAYS } from './landingart.ts';
@@ -221,12 +223,25 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
   }, { root: page, rootMargin: '600px' });
   seen.observe(android);
   void load();
+  // Photos and format drawings land on the mat as they come into view.
+  const drop = (section: HTMLElement, pieces: string) =>
+    still
+      ? () => {}
+      : inView(
+          section,
+          () => {
+            animate(section.querySelectorAll(pieces), { opacity: [0, 1], translate: ['0 -28px', '0 0'] }, { duration: 0.55, delay: stagger(0.09), ease: [0.2, 0.8, 0.3, 1] });
+          },
+          { root: page, amount: 0.25 },
+        );
+  const stopDrops = [drop(how, 'li'), drop(ways, '.lp-way-grid > div')];
   const stop = onThemeChange(() => scene?.night(wantsNight()));
 
   return {
     destroy: () => {
       dead = true;
       stop();
+      stopDrops.forEach((end) => end());
       seen.disconnect();
       scene?.destroy();
       dropArt();
