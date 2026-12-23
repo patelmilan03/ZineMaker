@@ -4,6 +4,7 @@
 // screen follows the look the person picked.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'palette.dart';
 
@@ -143,14 +144,25 @@ class ZmBackground extends StatelessWidget {
   final bool editor;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-        color: editor ? Zm.edMat : Zm.mat,
-        child: CustomPaint(
-          painter: MatPainter(editor ? Zm.onEd : Zm.onMat, strength: editor ? 0.055 : 0.09),
-          child: child,
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: zmBars(editor ? Zm.onEd : Zm.onMat),
+        child: ColoredBox(
+          color: editor ? Zm.edMat : Zm.mat,
+          child: CustomPaint(
+            painter: MatPainter(editor ? Zm.onEd : Zm.onMat, strength: editor ? 0.055 : 0.09),
+            child: child,
+          ),
         ),
       );
 }
+
+/// The phone's status icons, as light or dark as the [text] at the top.
+SystemUiOverlayStyle zmBars(Color text) => SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: text.computeLuminance() > 0.5 ? Brightness.light : Brightness.dark,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarContrastEnforced: false,
+    );
 
 class MatPainter extends CustomPainter {
   const MatPainter(this.line, {this.strength = 0.09, this.step = 40});

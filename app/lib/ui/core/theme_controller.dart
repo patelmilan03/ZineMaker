@@ -3,7 +3,6 @@
 // phone.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../data/repositories/zine_repository.dart';
 import 'palette.dart';
@@ -36,7 +35,6 @@ Future<void> loadSavedTheme(ZineRepository repo) async {
   final mode = await repo.getMeta(modeMetaKey);
   zmMode = ZmMode.values.asNameMap()[mode] ?? ZmMode.auto;
   Zm.use(zmPaletteById(saved is String ? saved : null), night: _isNight());
-  _systemBars();
 }
 
 /// Switches the whole app to [palette] now and remembers it.
@@ -64,7 +62,6 @@ void phoneModeChanged() {
 
 void _apply(ZmPalette palette) {
   Zm.use(palette, night: _isNight());
-  _systemBars();
   rebuildEverything();
 }
 
@@ -75,16 +72,4 @@ void rebuildEverything() {
   }
 
   WidgetsBinding.instance.rootElement?.visitChildren(visit);
-}
-
-void _systemBars() {
-  // Status icons sit on the mat, which some looks have light.
-  final icons = Zm.onMat.computeLuminance() > 0.5 ? Brightness.light : Brightness.dark;
-  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: icons,
-    systemNavigationBarColor: Colors.transparent,
-    systemNavigationBarIconBrightness: icons,
-    systemNavigationBarContrastEnforced: false,
-  ));
 }

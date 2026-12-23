@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -198,8 +199,11 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Zm.surface,
-        body: SafeArea(child: WebViewWidget(controller: _host.controller)),
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: zmBars(Zm.text),
+        child: Scaffold(
+          backgroundColor: Zm.surface,
+          body: SafeArea(child: WebViewWidget(controller: _host.controller)),
+        ),
       );
 }

@@ -56,6 +56,13 @@ Future<(AppServices, Directory, FakeSaver)> _services({bool seeded = true}) asyn
 
 Widget _app(AppServices s) => ProviderScope(overrides: [appServicesProvider.overrideWithValue(s)], child: const ZineMakerApp());
 
+/// Takes the app down before its database, which its timers may still read.
+Future<void> _end(WidgetTester t, AppServices s, Directory dir) async {
+  await t.pumpWidget(const SizedBox());
+  await s.db.close();
+  await dir.delete(recursive: true);
+}
+
 /// pumpAndSettle with a cap, for screens that keep animating.
 Future<void> _settle(WidgetTester t, [Duration max = const Duration(seconds: 10)]) async {
   final end = DateTime.now().add(max);
@@ -104,8 +111,7 @@ void main() {
     await _waitFor(t, find.text('Sample'));
     expect(find.text('Soft Geometry'), findsOneWidget, reason: 'the middle sample sits in the centre');
     expect((await s.repo.all()).map((z) => z.name), ['Night Walks', 'Soft Geometry', 'Field Notes']);
-    await s.db.close();
-    await dir.delete(recursive: true);
+    await _end(t, s, dir);
   });
 
   testWidgets('make a mini-zine: photo, text, undo/redo, preview, save', (t) async {
@@ -195,8 +201,7 @@ void main() {
     expect([for (final p in pdf2.pages.single.placements) (p.x, p.y, p.w, p.h)],
         [for (final p in pdf.pages.single.placements) (p.x, p.y, p.w, p.h)]);
 
-    await s.db.close();
-    await dir.delete(recursive: true);
+    await _end(t, s, dir);
   });
 
   testWidgets('mini-zine fold tutorial opens in the WebView', (t) async {
@@ -217,8 +222,7 @@ void main() {
     expect(FoldTutorialScreen.messages.value, contains('ready'));
     expect(FoldTutorialScreen.messages.value, isNot(contains('fallback')));
     expect(find.byType(FoldTutorialScreen), findsOneWidget, reason: 'no fallback to pictures on a WebGL device');
-    await s.db.close();
-    await dir.delete(recursive: true);
+    await _end(t, s, dir);
   });
 
   testWidgets('booklets get the picture steps', (t) async {
@@ -232,7 +236,6 @@ void main() {
     await _settle(t);
     expect(find.text('How to fold a booklet'), findsOneWidget);
     expect(find.text('Staple the fold'), findsOneWidget);
-    await s.db.close();
-    await dir.delete(recursive: true);
+    await _end(t, s, dir);
   });
 }

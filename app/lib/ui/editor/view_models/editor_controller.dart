@@ -141,16 +141,25 @@ class EditorController extends ChangeNotifier {
     };
   }
 
-  /// Opens a tab. A selected box stays selected only on its own tab.
+  /// Opens a tab. A selected box stays selected only on its own tab. A page
+  /// without words or photo of its own offers its first box instead.
   void setTab(EditorTab tab) {
     final kind = item?.kind;
     final keep = (tab == EditorTab.photo && kind == ItemKind.photo) || (tab == EditorTab.text && kind == ItemKind.text);
-    if (!keep) _itemId = null;
+    if (!keep) {
+      _itemId = switch (tab) {
+        EditorTab.text when wordsField(_selected) == null => _firstBox(ItemKind.text),
+        EditorTab.photo when !photoCapable(_selected) => _firstBox(ItemKind.photo),
+        _ => null,
+      };
+    }
     _tab = tab;
     _tray = null;
     _history.breakCoalescing();
     notifyListeners();
   }
+
+  String? _firstBox(ItemKind kind) => page.items.where((it) => it.kind == kind).firstOrNull?.id;
 
   void openTray(Tray? tray) {
     _tray = tray;
