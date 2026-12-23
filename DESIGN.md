@@ -70,7 +70,7 @@ components:
 
 ## The cutting mat (web, 2026-12-23)
 
-**The website has a new look, chosen by Milan from the prototype on issue #227. It replaces the rules further down for everything in `web/`. Those rules and the front matter above still describe the Android app, which follows when Milan says so.** Where Penpot and this section differ for the web, this section wins until Penpot is brought in line.
+**The website has a new look, chosen by Milan from the prototype on issue #227. It replaces the rules further down for everything in `web/`. Those rules and the front matter above still describe the Android app, which follows when Milan says so.** In Penpot, page 17 "Cutting mat: Website as built" shows the site, and the `cutting-mat-web*` token sets hold the nine mats. They win over the older drawings on pages 12 and 13.
 
 - **Idea:** you make a zine on a cutting mat. Tools and pages lie on the mat; sheets of paper hold the controls.
 - **Mat:** a grid every 40px with a stronger line every 200px. The default is cutting mat green `#0b4a3e`; the eight themes are eight other mats. The editor lies on its own, quieter mat so pages stand out.
