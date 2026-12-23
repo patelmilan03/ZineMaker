@@ -129,7 +129,7 @@ jobs:
           node-version: 22
       - run: node shared/tokens/build.mjs --check
       - run: node shared/tokens/check-colours.mjs
-      - run: node --test shared/tokens/check-colours.test.mjs shared/tokens/check-contrast.test.mjs
+      - run: node --test shared/tokens/check-colours.test.mjs shared/tokens/check-contrast.test.mjs shared/tokens/build.test.mjs
       - run: node shared/tokens/check-contrast.mjs
       - run: node shared/check-components.mjs
       - run: node shared/tokens/check-penpot.mjs

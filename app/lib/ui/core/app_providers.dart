@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../data/services/account_service.dart';
@@ -123,6 +124,16 @@ class Library extends _$Library {
     }
     // Renew the account's pass once a day, without holding up the app.
     unawaited(Future(renewAccount).catchError((Object _) {}));
+    final shelf = ((await repo.getMeta(_shelfKey) as Map?) ?? const {}).cast<String, String>();
+    // Photos the last run kept only for undo. Done before anyone can add new
+    // ones, so nothing in use is taken for a leftover.
+    for (final z in zines) {
+      try {
+        await _s.images.deleteUnused(z.id, {...imageIdsOf(z), ?shelf[z.id]});
+      } catch (e) {
+        debugPrint('[library] tidy: $e');
+      }
+    }
     return LibraryState(
         zines: _sorted(zines),
         pro: pro,
@@ -130,7 +141,7 @@ class Library extends _$Library {
         zinesCreated: created,
         firstRun: firstRun,
         printed: {...((await repo.getMeta(_printedKey) as List?) ?? const []).cast<String>()},
-        shelfPhotos: ((await repo.getMeta(_shelfKey) as Map?) ?? const {}).cast<String, String>());
+        shelfPhotos: shelf);
   }
 
   Future<bool> _isPro() async {

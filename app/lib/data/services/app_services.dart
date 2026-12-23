@@ -17,6 +17,7 @@ import '../../platform/pdf/pdf_builder.dart';
 import '../db/app_database.dart';
 import '../repositories/image_files.dart';
 import '../repositories/zine_repository.dart';
+import '../../ui/editor/view_models/edit_memory.dart';
 import 'account_service.dart';
 import 'pdf_saver.dart';
 import 'pro_service.dart';
@@ -42,6 +43,9 @@ class AppServices {
         });
 
   final AppDatabase db;
+
+  /// Undo of the zines edited since the app opened.
+  late final editMemory = EditMemory(images);
   final ZineRepository repo;
   final PhotoImporter importer;
   final PdfSaver saver;

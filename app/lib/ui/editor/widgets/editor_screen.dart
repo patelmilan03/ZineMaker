@@ -57,6 +57,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
       imageSize: services.previews.sizeOf,
       initialPage: widget.initialPage,
       initialTab: widget.initialTab,
+      memory: services.editMemory,
       onSaved: (z) => ref.read(libraryProvider.notifier).replaced(z),
     );
     services.previews.load(imageIdsOf(zine));
@@ -71,7 +72,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     final c = _c;
-    // Save and tidy unused photo files; undo history ends with this visit.
+    // Save; undo waits in memory for the next visit.
     if (c != null) unawaited(c.close().whenComplete(c.dispose));
     super.dispose();
   }

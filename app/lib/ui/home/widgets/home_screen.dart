@@ -396,6 +396,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ZmChip(
               label: switch (f) { null => 'All', ZineTag.draft => 'Drafts', _ => f.label },
               selected: f == _filter,
+              onMat: true,
               onPressed: () => setState(() => _filter = f),
             ),
         ]),

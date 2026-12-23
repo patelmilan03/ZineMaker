@@ -19,6 +19,7 @@ import '../../../domain/editing/page_order.dart';
 import '../../../domain/editing/text_rules.dart';
 import '../../../domain/core/rich_text.dart';
 import '../../../platform/render/render.dart' show pageTextLayout;
+import 'edit_memory.dart';
 
 enum TextField { title, caption, body, backText }
 
@@ -72,18 +73,27 @@ class EditorController extends ChangeNotifier {
     int initialPage = 1,
     EditorTab? initialTab,
     this.onSaved,
+    this.memory,
   })  : _history = EditHistory<Zine>(zine, clock: clock),
         _selected = initialPage.clamp(1, zine.pageCount),
         _tab = initialTab ?? EditorTab.photo,
         _clock = clock ?? DateTime.now {
+    final kept = memory?.take(zine);
+    if (kept != null) {
+      _history = kept.history..breakCoalescing();
+      _photosSeen.addAll(kept.photos);
+    }
     _photosSeen.addAll(imageIdsOf(zine));
   }
+
+  /// Where undo waits between visits; null forgets it on close.
+  final EditMemory? memory;
 
   final ZineRepository repo;
   final ImageSizeOf imageSize;
   final void Function(Zine zine)? onSaved;
   final Clock _clock;
-  final EditHistory<Zine> _history;
+  EditHistory<Zine> _history;
   final Set<String> _photosSeen = {};
 
   int _selected;
@@ -114,6 +124,19 @@ class EditorController extends ChangeNotifier {
   Tray? _tray;
 
   EditorTab get tab => _tab;
+
+  // The page's own photo was tapped, so one finger moves it.
+  bool _photoPicked = false;
+
+  /// One finger moves the photo of page [p] only after a tap on it, or while
+  /// Crop is open. Otherwise a swipe turns the page.
+  bool photoMoves(int p) => p == _selected && item == null && photo != null && (_photoPicked || tray == Tray.crop);
+
+  /// The photo of the selected page was tapped.
+  void pickPhoto() {
+    _photoPicked = true;
+    notifyListeners();
+  }
 
   /// The open tray, or null while the tab shows its tiles. A tray closes by
   /// itself when what it was about is gone, for example after an undo.
@@ -155,6 +178,7 @@ class EditorController extends ChangeNotifier {
     }
     _tab = tab;
     _tray = null;
+    _photoPicked = false;
     _history.breakCoalescing();
     notifyListeners();
   }
@@ -178,6 +202,7 @@ class EditorController extends ChangeNotifier {
     if (p == _selected) return;
     _itemId = null;
     _tray = null;
+    _photoPicked = false;
     _selected = p.clamp(1, zine.pageCount);
     _history.breakCoalescing();
     notifyListeners();
@@ -444,6 +469,7 @@ class EditorController extends ChangeNotifier {
     select(p);
     _itemId = id;
     _tray = null;
+    _photoPicked = false;
     _followItem();
     _history.breakCoalescing();
     notifyListeners();
@@ -660,10 +686,12 @@ class EditorController extends ChangeNotifier {
     if (!_closed) notifyListeners();
   }
 
-  /// Saves, then deletes photo files no page uses any more (undo is gone).
+  /// Saves, then leaves undo to [memory]. Without one, deletes the photo files
+  /// no page uses any more.
   Future<void> close() async {
     await flush();
     _closed = true;
+    if (memory != null) return memory!.keep(_history, _photosSeen);
     final used = imageIdsOf(zine).toSet();
     for (final id in _photosSeen) {
       if (!used.contains(id)) await repo.images.deleteImage(id);

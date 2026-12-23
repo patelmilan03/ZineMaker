@@ -47,9 +47,9 @@ abstract final class Zm {
   static Color get optionBorder => palette.optionBorder;
   static Color get disabled => palette.disabled;
   static Color get disabledBg => palette.disabledBg;
-  static Color get action => palette.action;
-  static Color get onAction => palette.onAction;
-  static Color get actionFold => palette.actionFold;
+  static Color get action => _m.action;
+  static Color get onAction => _m.onAction;
+  static Color get actionFold => _m.actionFold;
   static Color get lemon => palette.action2;
   static Color get onLemon => palette.onAction2;
   static Color get lemonSoft => palette.action2Soft;
@@ -110,7 +110,7 @@ ThemeData zmTheme() {
     brightness: brightness,
     fontFamily: Zm.font,
     colorScheme: ColorScheme.fromSeed(
-      seedColor: p.action,
+      seedColor: Zm.action,
       brightness: brightness,
       primary: p.solid,
       onPrimary: p.onSolid,
@@ -124,7 +124,7 @@ ThemeData zmTheme() {
       behavior: SnackBarBehavior.floating,
       backgroundColor: p.solid,
       contentTextStyle: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, color: p.onSolid, fontSize: 16),
-      actionTextColor: p.dark ? p.link : p.action,
+      actionTextColor: p.dark ? p.link : Zm.action,
       shape: const RoundedRectangleBorder(),
     ),
     dialogTheme: DialogThemeData(backgroundColor: p.surface, shape: const RoundedRectangleBorder()),

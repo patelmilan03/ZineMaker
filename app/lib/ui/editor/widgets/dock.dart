@@ -238,7 +238,7 @@ class _EditorDockState extends ConsumerState<EditorDock> {
         else if (!own)
           _hint('This page holds words. A photo goes on top in its own box.')
         else if (has)
-          _hint('Drag the photo to move it in its frame. Pinch to zoom.'),
+          _hint(c.photoMoves(c.selected) ? 'Drag the photo to move it in its frame. Pinch to zoom.' : 'Tap the photo to move it. Swipe to turn the page.'),
       ],
     );
   }
