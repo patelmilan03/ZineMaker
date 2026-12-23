@@ -587,8 +587,8 @@ class ZmPaperScreen extends StatelessWidget {
           child: Column(children: [
             SafeArea(bottom: false, child: ZmHeader(title: title, sub: sub, actions: actions)),
             Expanded(
-              child: ColoredBox(
-                color: Zm.surface,
+              child: DecoratedBox(
+                decoration: Zm.panelBox(),
                 child: ListView(
                   padding: EdgeInsets.fromLTRB(18, 22, 18, 24 + (bar == null ? MediaQuery.paddingOf(context).bottom : 0)),
                   children: children,
@@ -626,7 +626,7 @@ Future<T?> showZmSheet<T>(BuildContext context, {required String title, String? 
       builder: (ctx) => ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.9),
         child: CustomPaint(
-          painter: FoldedCorner(color: Zm.surface, fold: Zm.solidFold, size: 26),
+          painter: FoldedCorner(color: Zm.surface, fold: Zm.solidFold, size: 26, edge: Zm.night ? Zm.optionBorder : null),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(top: 10, bottom: 8), color: Zm.optionBorder)),
             Padding(

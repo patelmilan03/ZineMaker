@@ -58,7 +58,8 @@ function paint(): void {
   const root = document.documentElement;
   if (theme === DEFAULT) root.removeAttribute('data-theme');
   else root.setAttribute('data-theme', theme.id);
-  root.setAttribute('data-mode', isNight() ? 'night' : 'day');
+  // 'deep' darkens the mat and leaves the sheets of paper light.
+  root.setAttribute('data-mode', wantsNight() ? 'night' : deep ? 'deep' : 'day');
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', isNight() ? theme.night : theme.day);
   for (const fn of listeners) fn();
 }

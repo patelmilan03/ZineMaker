@@ -124,7 +124,7 @@ class _PicturesScreenState extends ConsumerState<PicturesScreen> {
             ),
           ),
           Container(
-            decoration: BoxDecoration(color: Zm.surface, boxShadow: Zm.paperShadow),
+            decoration: Zm.panelBox(raised: true),
             padding: EdgeInsets.fromLTRB(18, 16, 18, 12 + MediaQuery.paddingOf(context).bottom),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text('Shape', style: zmLabel),

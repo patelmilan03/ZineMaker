@@ -76,7 +76,7 @@ class _EditorDockState extends ConsumerState<EditorDock> {
         : _Tray(key: ValueKey('tray-${tray.name}-${c.selected}-${c.item?.id}'), controller: c, tray: tray);
     return Container(
       key: const Key('dock'),
-      decoration: BoxDecoration(color: Zm.surface, boxShadow: Zm.paperShadow),
+      decoration: Zm.panelBox(raised: true),
       child: Column(mainAxisSize: widget.side ? MainAxisSize.max : MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (tray != null)
           _trayHead(tray)
