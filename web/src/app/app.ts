@@ -22,6 +22,7 @@ import * as preview from '../ui/preview.ts';
 import * as exporter from '../ui/export.ts';
 import { startTour, tourActive, tourWentTo } from '../ui/tour.ts';
 import { THEMES, applyMode, applyTheme, currentMode, currentTheme, type Mode, type Theme } from './theme.ts';
+import { applyToolbar, currentToolbar, type ToolbarStyle } from './toolbar.ts';
 
 export type ScreenName = Route['name'];
 
@@ -446,6 +447,18 @@ export const app = {
         applyMode(v as Mode);
       },
     });
+    const tools = segmented({
+      label: 'Editor tools',
+      options: [
+        { value: 'tabs', label: 'Side panel' },
+        { value: 'floating', label: 'Floating toolbar' },
+      ],
+      value: currentToolbar(),
+      onChange: (v) => {
+        tools.setValue(v);
+        applyToolbar(v as ToolbarStyle);
+      },
+    });
     const sheet = openSheet({
       title: 'Menu',
       body: [
@@ -472,6 +485,7 @@ export const app = {
           ),
         ),
         h('div', { class: 'theme-block' }, h('p', { class: 'li-title', text: 'Day or night' }), modes),
+        h('div', { class: 'theme-block' }, h('p', { class: 'li-title', text: 'Editor tools' }), tools),
         h('div', { class: 'list' }, replay, restore, front),
         h(
           'div',

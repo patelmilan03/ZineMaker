@@ -5,8 +5,10 @@ import './styles/app.css';
 import './styles/library.css';
 import './styles/landing.css';
 import { boot } from './app/app.ts';
-import { applyTheme, currentTheme } from './app/theme.ts';
+import { applyTheme, currentTheme, wantsNight } from './app/theme.ts';
+import { preloadPicture } from './desk/pictures.ts';
 
 applyTheme(currentTheme().id);
+if (location.pathname === '/') preloadPicture(wantsNight());
 
 void boot(document.getElementById('app')!);

@@ -82,6 +82,7 @@ components:
 - **Colours** come from `color.desk` in `shared/tokens/tokens.json`. CI fails on a colour written by hand (`check-colours.mjs`) and on text that is hard to read in any mat, day or night (`check-contrast.mjs`).
 - **Drawn pictures** are the exception: `web/src/art/art.js` (sample photos) and `web/src/desk/desk.js` (the 3D desk) hold their own colours.
 - **Android** (page 16): a header on the mat, a sheet of paper that scrolls, and a bar with the main action. The editor is an open book with a drawer of tool tiles in four tabs (Photo, Text, Page, Zine); a tool with settings opens a tray in place of the tiles. Shared pieces are in `app/lib/ui/core/zm_widgets.dart`. Page 16 draws three looks; the app offers the website's nine.
+- **Front page menu bar:** plain at the very top, away while reading on, back as a taped strip of torn tracing paper (`--zine-paper`, see-through) on the way up.
 - **Motion:** springs for the shelf and the accordion, scroll for the front page's desk. Reduced motion gets still pictures or an instant change.
 
 ## In code
@@ -190,6 +191,12 @@ Respect reduced motion: replace slides with 100ms dissolves and skip the page-tu
 ## Screens and flow
 
 Mobile boards are 390x844; Landing is 1440 wide. Flow "Make a zine" starts at Landing. Screens (page 03): Landing (web), Explore, Library, New zine, Editor, 3D preview, Export. **Explore** is the scrollable zine carousel home (demo and user zines). Web: everyone lands on the landing page first, which links to Explore. Android opens straight on Explore. Onboarding (page 07): Welcome, Press pass, two chat questions, Reveal, then the Menu theme picker.
+
+## Editor tools on the web (2026-12-23, #236)
+
+The web editor follows the desk site (`ZineMaker-desk-3d`). The bar holds the name, typed in place, the saved state, undo, redo, "3D preview" and "Export". The side panel has three tabs: Page, Background and Whole zine. Under Page, "On this page" lists the photo, words and boxes; the chosen one's tools follow, all together. On phones the last button in the tab row tucks the panel away.
+
+The earlier floating toolbar and one-view-at-a-time panel stay as Menu > Editor tools > Floating toolbar. A new editing tool must be added to both.
 
 ## Editor: "Open book" (locked)
 

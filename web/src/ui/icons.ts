@@ -6,6 +6,7 @@ const P: Record<string, string> = {
   share: '<path d="M12 15V4m0 0 4 4m-4-4L8 8"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
   trash: '<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5.5M14 11v5.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
   back: '<path d="m14.5 5-7 7 7 7"/>',
   next: '<path d="m9.5 5 7 7-7 7"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
