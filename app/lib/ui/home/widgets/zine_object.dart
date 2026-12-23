@@ -20,11 +20,14 @@ Color spineColor(Zine zine, PreviewCache previews) {
 }
 
 class ZineObject extends StatelessWidget {
-  const ZineObject({super.key, required this.zine, required this.previews, this.dim = 0});
+  const ZineObject({super.key, required this.zine, required this.previews, this.dim = 0, this.photoId});
 
   final Zine zine;
   final PreviewCache previews;
   final double dim;
+
+  /// A photo of the folded zine, shown instead of its drawn cover.
+  final String? photoId;
 
   @override
   Widget build(BuildContext context) {
@@ -33,16 +36,11 @@ class ZineObject extends StatelessWidget {
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth;
       return Stack(clipBehavior: Clip.none, children: [
-        // hard offset shadow, like the cards in the design file
-        Positioned(
-          left: 6,
-          right: -6 - edge,
-          top: 6,
-          bottom: -6 - edge,
+        // the soft shadow it throws on the mat
+        Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: Zm.shadow,
-              borderRadius: const BorderRadius.horizontal(left: Radius.circular(3), right: Radius.circular(12)),
+              boxShadow: [BoxShadow(color: Zm.shadow.withValues(alpha: 0.5), blurRadius: 30, offset: Offset(edge + 6, edge + 14))],
             ),
           ),
         ),
@@ -52,10 +50,13 @@ class ZineObject extends StatelessWidget {
         // cover
         Positioned.fill(
           child: ClipRRect(
-            borderRadius: const BorderRadius.horizontal(left: Radius.circular(3), right: Radius.circular(12)),
+            borderRadius: const BorderRadius.horizontal(right: Radius.circular(2)),
             child: Stack(fit: StackFit.expand, children: [
               const ColoredBox(color: ZmFixed.zinePaper),
-              CustomPaint(painter: PagePainter(zine: zine, page: 1, previews: previews, target: RenderTarget.thumb)),
+              if (photoId case final id?)
+                PhotoFill(id: id, previews: previews)
+              else
+                CustomPaint(painter: PagePainter(zine: zine, page: 1, previews: previews, target: RenderTarget.thumb)),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -90,8 +91,7 @@ class ZineObject extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: ZmFixed.zineDim.withValues(alpha: dim),
-                borderRadius: BorderRadius.circular(12),
-              ),
+                ),
             ),
           ),
       ]);
@@ -108,7 +108,6 @@ class _Spine extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
           color: color,
-          borderRadius: const BorderRadius.horizontal(left: Radius.circular(3)),
         ),
         child: DecoratedBox(
           decoration: const BoxDecoration(
@@ -144,12 +143,7 @@ class _Edges extends StatelessWidget {
   final bool vertical;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: vertical
-            ? const BorderRadius.horizontal(right: Radius.circular(11))
-            : const BorderRadius.only(bottomLeft: Radius.circular(4), bottomRight: Radius.circular(11)),
-        child: CustomPaint(painter: _StripesPainter(vertical)),
-      );
+  Widget build(BuildContext context) => CustomPaint(painter: _StripesPainter(vertical));
 }
 
 class _StripesPainter extends CustomPainter {
@@ -173,4 +167,18 @@ class _StripesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StripesPainter old) => false;
+}
+
+/// A stored photo that covers its box.
+class PhotoFill extends StatelessWidget {
+  const PhotoFill({super.key, required this.id, required this.previews});
+
+  final String id;
+  final PreviewCache previews;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: previews,
+        builder: (context, _) => RawImage(image: previews.peek(id)?.img, fit: BoxFit.cover),
+      );
 }

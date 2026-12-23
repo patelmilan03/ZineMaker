@@ -19,7 +19,6 @@ import 'package:zinemaker/data/db/app_database.dart';
 import 'package:zinemaker/data/repositories/image_files.dart';
 import 'package:zinemaker/data/repositories/zine_repository.dart';
 import 'package:zinemaker/data/services/app_services.dart';
-import 'package:zinemaker/data/services/pdf_saver.dart';
 import 'package:zinemaker/domain/core/config.dart';
 import 'package:zinemaker/domain/core/model.dart';
 import 'package:zinemaker/main.dart';
@@ -27,6 +26,7 @@ import 'package:zinemaker/platform/images/photo_import.dart';
 import 'package:zinemaker/platform/jpeg/jpeg_encoder.dart';
 import 'package:zinemaker/platform/samples/sample_art.dart';
 import 'package:zinemaker/ui/core/app_providers.dart';
+import 'package:zinemaker/ui/core/tips.dart';
 import 'package:zinemaker/ui/editor/widgets/editor_screen.dart';
 import 'package:zinemaker/ui/editor/widgets/photo_picker.dart';
 import 'package:zinemaker/ui/export/widgets/export_screen.dart';
@@ -34,22 +34,13 @@ import 'package:zinemaker/ui/fold/widgets/fold_tutorial_screen.dart';
 import 'package:zinemaker/ui/preview/widgets/preview_screen.dart';
 
 import '../test/print/support/pdf_reader.dart';
+import '../test/ui/support/test_app.dart' show FakeSaver;
 
-class _CapturingSaver implements PdfSaver {
-  final saved = <(String, Uint8List)>[];
-
-  @override
-  Future<SaveResult> save(Uint8List bytes, String fileName) async {
-    saved.add((fileName, bytes));
-    return SaveResult(SaveOutcome.saved, location: 'content://test/$fileName');
-  }
-}
-
-Future<(AppServices, Directory, _CapturingSaver)> _services({bool seeded = true}) async {
+Future<(AppServices, Directory, FakeSaver)> _services({bool seeded = true}) async {
   final dir = await (await getTemporaryDirectory()).createTemp('zm_it_');
   final db = AppDatabase(NativeDatabase.memory());
   const encoder = AndroidJpegEncoder();
-  final saver = _CapturingSaver();
+  final saver = FakeSaver();
   final s = AppServices(
     db: db,
     repo: ZineRepository(db, FileImageStore(db, dir)),
@@ -58,10 +49,19 @@ Future<(AppServices, Directory, _CapturingSaver)> _services({bool seeded = true}
     encoder: encoder,
   );
   if (seeded) await s.repo.setMeta('seeded', true);
+  // The one-time tips would cover the screens.
+  await s.repo.setMeta(tipsMetaKey, [for (final t in Tip.values) t.name]);
   return (s, dir, saver);
 }
 
 Widget _app(AppServices s) => ProviderScope(overrides: [appServicesProvider.overrideWithValue(s)], child: const ZineMakerApp());
+
+/// Takes the app down before its database, which its timers may still read.
+Future<void> _end(WidgetTester t, AppServices s, Directory dir) async {
+  await t.pumpWidget(const SizedBox());
+  await s.db.close();
+  await dir.delete(recursive: true);
+}
 
 /// pumpAndSettle with a cap, for screens that keep animating.
 Future<void> _settle(WidgetTester t, [Duration max = const Duration(seconds: 10)]) async {
@@ -103,38 +103,37 @@ Zine createTestMini({ZineFormat format = ZineFormat.mini, String name = 'Fold me
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('first launch shows the three sample zines', (t) async {
+  testWidgets('first launch: skip the welcome, the three samples are there', (t) async {
     final (s, dir, _) = await _services(seeded: false);
     await t.pumpWidget(_app(s));
+    await _waitFor(t, find.text('Skip'));
+    await t.tap(find.text('Skip'));
     await _waitFor(t, find.text('Sample'));
-    await _settle(t);
     expect(find.text('Soft Geometry'), findsOneWidget, reason: 'the middle sample sits in the centre');
     expect((await s.repo.all()).map((z) => z.name), ['Night Walks', 'Soft Geometry', 'Field Notes']);
-    await s.db.close();
-    await dir.delete(recursive: true);
+    await _end(t, s, dir);
   });
 
-  testWidgets('make a mini-zine: photo, text, undo/redo, preview, export', (t) async {
+  testWidgets('make a mini-zine: photo, text, undo/redo, preview, save', (t) async {
     final (s, dir, saver) = await _services();
     final photo = await _photoBytes();
     pickPhotoBytes = () async => photo;
     addTearDown(resetPhotoPicker);
 
     await t.pumpWidget(_app(s));
-    await _waitFor(t, find.text('No zines yet'));
-
-    // New zine
-    await t.tap(find.byTooltip('New'));
+    await _waitFor(t, find.text('Other ways to start'));
+    await t.tap(find.text('Other ways to start'));
     await _settle(t);
-    await t.scrollUntilVisible(find.byKey(const Key('new-title')), 300, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.byKey(const Key('empty-pages')));
+    await _settle(t);
     await t.enterText(find.byKey(const Key('new-title')), 'Sea days');
     await t.tap(find.byKey(const Key('create')));
     await _waitFor(t, find.byType(EditorScreen));
     await _settle(t);
 
     // Cover photo through the (stand-in) picker
-    await t.tap(find.byKey(const Key('add-photo')));
-    await _waitFor(t, find.text('Replace photo'));
+    await t.tap(find.byKey(const Key('tool-add-photo')));
+    await _waitFor(t, find.text('Replace'));
     await _settle(t);
     // Autosave lands after a quiet moment.
     var zine = (await s.repo.all()).single;
@@ -148,9 +147,9 @@ void main() {
     expect((rec.pw, rec.ph), (1600, 1067));
 
     // Caption on page 3, then undo and redo
-    await t.tap(find.bySemanticsLabel('Pages 2–3'));
+    await t.tap(find.byKey(const Key('next-spread')));
     await _settle(t);
-    await t.tap(find.bySemanticsLabel(RegExp(r'^Page 3, text page')));
+    await t.tap(find.byKey(const ValueKey('page-3')));
     await _settle(t);
     await t.enterText(find.byKey(const Key('field-caption')), 'Salt in the air');
     await _settle(t, const Duration(seconds: 2));
@@ -163,24 +162,30 @@ void main() {
     zine = await _saved(t, s, (z) => z.pages[2].caption.isNotEmpty);
     expect(zine.pages[2].caption, 'Salt in the air');
 
-    // 3D preview: opens where the editor was (pages 2–3), then turn a page
-    await t.tap(find.byTooltip('Preview in 3D'));
+    // Preview: opens where the editor was (pages 2 and 3), then turn a page
+    await t.tap(find.byTooltip('Preview'));
     await _waitFor(t, find.byType(PreviewScreen));
     await _settle(t);
-    expect(find.text('Pages 2–3 of 8'), findsOneWidget);
-    await t.tap(find.byTooltip('Next page'));
+    expect(find.text('Pages 2 and 3 of 8', findRichText: true), findsOneWidget);
+    await t.tapAt(t.getRect(find.byKey(const Key('book'))).centerRight - const Offset(30, 0));
     await _settle(t, const Duration(seconds: 2));
-    expect(find.text('Pages 4–5 of 8'), findsOneWidget);
-    await t.tap(find.byTooltip('Back to editor'));
+    expect(find.text('Pages 4 and 5 of 8', findRichText: true), findsOneWidget);
+    await t.tap(find.byTooltip('Back'));
     await _settle(t);
 
-    // Export the PDF
-    await t.tap(find.byTooltip('Export'));
+    // Save the PDF
+    await t.tap(find.byTooltip('Print or share'));
+    await _waitFor(t, find.byKey(const Key('check-next')));
+    await _settle(t);
+    await t.tap(find.byKey(const Key('check-next')));
     await _waitFor(t, find.byType(ExportScreen));
     await _settle(t);
-    await t.scrollUntilVisible(find.byKey(const Key('export-pdf')), 300, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.byKey(const Key('way-file')));
+    await _settle(t);
     await t.tap(find.byKey(const Key('export-pdf')));
-    await _waitFor(t, find.byKey(const Key('export-result')), timeout: const Duration(seconds: 120));
+    for (var i = 0; i < 600 && saver.saved.isEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
     expect(saver.saved, hasLength(1));
     final (name, bytes) = saver.saved.single;
     expect(name, endsWith('.pdf'));
@@ -196,8 +201,7 @@ void main() {
     expect([for (final p in pdf2.pages.single.placements) (p.x, p.y, p.w, p.h)],
         [for (final p in pdf.pages.single.placements) (p.x, p.y, p.w, p.h)]);
 
-    await s.db.close();
-    await dir.delete(recursive: true);
+    await _end(t, s, dir);
   });
 
   testWidgets('mini-zine fold tutorial opens in the WebView', (t) async {
@@ -218,8 +222,7 @@ void main() {
     expect(FoldTutorialScreen.messages.value, contains('ready'));
     expect(FoldTutorialScreen.messages.value, isNot(contains('fallback')));
     expect(find.byType(FoldTutorialScreen), findsOneWidget, reason: 'no fallback to pictures on a WebGL device');
-    await s.db.close();
-    await dir.delete(recursive: true);
+    await _end(t, s, dir);
   });
 
   testWidgets('booklets get the picture steps', (t) async {
@@ -233,7 +236,6 @@ void main() {
     await _settle(t);
     expect(find.text('How to fold a booklet'), findsOneWidget);
     expect(find.text('Staple the fold'), findsOneWidget);
-    await s.db.close();
-    await dir.delete(recursive: true);
+    await _end(t, s, dir);
   });
 }

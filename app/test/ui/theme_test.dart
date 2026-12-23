@@ -18,18 +18,20 @@ void main() {
 
   setUp(() async {
     env = await TestEnv.create();
-    Zm.use(zmPaletteById('lime'));
+    zmMode = ZmMode.auto;
+    Zm.use(zmPaletteById('mat'), night: false);
   });
   tearDown(() async {
-    Zm.use(zmPaletteById('lime'));
+    zmMode = ZmMode.auto;
+    Zm.use(zmPaletteById('mat'), night: false);
     await env.dispose();
   });
 
-  test('eight themes, ids unique, lime is the fallback', () {
-    expect(zmPalettes.length, 8);
-    expect({for (final p in zmPalettes) p.id}.length, 8);
-    expect(zmPaletteById('nope').id, 'lime');
-    expect(zmPaletteById(null).id, 'lime');
+  test('nine looks, ids unique, the cutting mat is the fallback', () {
+    expect(zmPalettes.length, 9);
+    expect({for (final p in zmPalettes) p.id}.length, 9);
+    expect(zmPaletteById('nope').id, 'mat');
+    expect(zmPaletteById(null).id, 'mat');
   });
 
   test('every theme keeps text readable on paper and on its action colour', () {
@@ -40,19 +42,23 @@ void main() {
     }
 
     for (final p in zmPalettes) {
-      expect(ratio(p.text, p.paper), greaterThanOrEqualTo(4.5), reason: '${p.id} text on paper');
+      expect(ratio(p.text, p.surface), greaterThanOrEqualTo(4.5), reason: '${p.id} text on paper');
+      for (final m in [p.day, p.night]) {
+        expect(ratio(m.onMat, m.mat), greaterThanOrEqualTo(4.5), reason: '${p.id} text on the mat');
+        expect(ratio(m.onEd, m.edMat), greaterThanOrEqualTo(4.5), reason: '${p.id} text on the editor mat');
+      }
       expect(ratio(p.onAction, p.action), greaterThanOrEqualTo(4.5), reason: '${p.id} label on primary');
       expect(ratio(p.onAction2, p.action2), greaterThanOrEqualTo(4.5), reason: '${p.id} label on secondary');
     }
   });
 
-  test('the saved theme is read back and unknown ids fall back to lime', () async {
+  test('the saved theme is read back and unknown ids fall back to the mat', () async {
     await env.repo.setMeta(themeMetaKey, 'midnight');
     await loadSavedTheme(env.repo);
     expect(Zm.palette.id, 'midnight');
     await env.repo.setMeta(themeMetaKey, 'gone');
     await loadSavedTheme(env.repo);
-    expect(Zm.palette.id, 'lime');
+    expect(Zm.palette.id, 'mat');
   });
 
   testWidgets('picking a theme in the menu recolours the app and is saved', (tester) async {
@@ -64,7 +70,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Menu'));
     await settle(tester);
-    expect(find.text('THEME'), findsOneWidget);
+    await tester.tap(find.text('Look'));
+    await settle(tester);
     expect(find.text('In use'), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const ValueKey('theme-bubblegum')));
@@ -72,9 +79,29 @@ void main() {
     await settle(tester);
 
     expect(Zm.palette.id, 'bubblegum');
-    expect(Zm.action, const Color(0xFFFF4FA3));
-    final saved = await tester.runAsync(() => env.repo.getMeta(themeMetaKey));
-    expect(saved, 'bubblegum');
-    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).theme!.scaffoldBackgroundColor, Zm.paper);
+    expect(Zm.action, const Color(0xFFC8F031));
+    expect(await tester.runAsync(() => env.repo.getMeta(themeMetaKey)), 'bubblegum');
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).theme!.scaffoldBackgroundColor, Zm.mat);
+
+    // Night keeps the look and darkens the mat.
+    final day = Zm.mat;
+    await tester.tap(find.text('Night'));
+    await settle(tester);
+    expect(Zm.night, isTrue);
+    expect(Zm.mat, isNot(day));
+    expect(await tester.runAsync(() => env.repo.getMeta(modeMetaKey)), 'night');
+  });
+
+  testWidgets('follows the phone between day and night', (tester) async {
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await tester.pumpWidget(env.app());
+    await settle(tester);
+    expect(Zm.night, isFalse);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await settle(tester);
+    expect(Zm.night, isTrue);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await settle(tester);
+    expect(Zm.night, isFalse);
   });
 }

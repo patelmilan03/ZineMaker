@@ -1,307 +1,63 @@
-// New zine: format, page count, paper, background and title (the demo's
-// ui/newzine.js).
+// New zine: from photos, one of three starters, or empty pages (Penpot 16).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../../data/services/starters.dart';
 import '../../../domain/core/config.dart';
-import '../../../domain/core/imposition.dart' show sheetSize, pageSize, sheetCount;
 import '../../../domain/core/model.dart';
-import '../../../domain/editing/text_rules.dart';
 import '../../../routing/routes.dart';
 import '../../core/app_providers.dart';
-import '../../core/background_widgets.dart';
+import '../../core/page_canvas.dart';
 import '../../core/theme.dart';
 import '../../core/zm_icons.dart';
 import '../../core/zm_widgets.dart';
-import '../../tour/tour.dart';
-import '../../fold/diagrams.dart';
+import 'draft_screen.dart';
 
-String _fmt(double v) {
-  final r = (v * 10).round() / 10;
-  return r == r.roundToDouble() ? r.toStringAsFixed(0) : r.toString();
-}
+/// A starter as a mini-zine, to look at before it is made.
+Zine starterZine(Starter s) =>
+    startWith(createZine(CreateZineOptions(format: ZineFormat.mini, pageCount: 8, paper: defaultPaper, name: s.title)), s);
 
-/// "2 sheets of 297 × 210 mm, finished pages 105 × 148.5 mm."
-String sizeNote(ZineFormat format, int pageCount, Paper paper) {
-  final sheet = sheetSize(paper);
-  final page = pageSize(format, paper);
-  final sheets = sheetCount(format, pageCount);
-  final inches = paper == Paper.letter;
-  final pageText = inches
-      ? '${_fmt(page.widthMm / 25.4)} × ${_fmt(page.heightMm / 25.4)} in'
-      : '${_fmt(page.widthMm)} × ${_fmt(page.heightMm)} mm';
-  final sheetText = inches ? '11 × 8.5 in' : '${_fmt(sheet.widthMm)} × ${_fmt(sheet.heightMm)} mm';
-  return '$sheets ${sheets == 1 ? 'sheet' : 'sheets'} of $sheetText, finished pages $pageText.';
-}
-
-class NewZineScreen extends ConsumerStatefulWidget {
+class NewZineScreen extends ConsumerWidget {
   const NewZineScreen({super.key});
 
   @override
-  ConsumerState<NewZineScreen> createState() => _NewZineScreenState();
-}
-
-class _NewZineScreenState extends ConsumerState<NewZineScreen> {
-  var _format = ZineFormat.mini;
-  var _pageCount = 8;
-  var _paper = defaultPaper;
-  var _background = PatternKey.none;
-  var _photosOnly = false; // the "Full-screen photos" template
-  final _name = TextEditingController();
-  bool _creating = false;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    // The tour fills the form in the way Field Notes was made.
-    if (Tour.instance.active) {
-      _paper = Paper.letter;
-      _name.text = 'Field Notes';
-    }
-  }
-
-  Future<void> _create() async {
-    // In the tour, Create opens the ready-made Field Notes: nothing is made
-    // and the free zine slot stays free.
-    final tourZine = Tour.instance.active ? Tour.instance.fieldId : null;
-    if (tourZine != null) return openEditor(context, tourZine, replace: true);
-    setState(() => _creating = true);
-    try {
-      final plain = createZine(CreateZineOptions(
-        format: _format,
-        pageCount: _pageCount,
-        paper: _paper,
-        name: filterPrintable(_name.text).text,
-        background: _background,
-      ));
-      final zine = _photosOnly ? photoTemplate(plain) : plain;
-      await ref.read(libraryProvider.notifier).add(zine);
-      if (mounted) await openEditor(context, zine.id, replace: true);
-    } catch (e) {
-      if (mounted) {
-        setState(() => _creating = false);
-        toast(context, 'Couldn’t create the zine.', error: true);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: ZmBackground(
-        child: SafeArea(
-          child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Row(children: [
-                ZmIconButton(icon: 'back', label: 'Back', onPressed: () => Navigator.pop(context)),
-                const SizedBox(width: 12),
-                Text('New zine', style: zmTitle),
-              ]),
-            ),
-            Expanded(
-              child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
-                Text('Format', style: zmH2),
-                const SizedBox(height: 12),
-                TourTarget(
-                    id: 'format',
-                    child: _formatCard(ZineFormat.mini, 'Mini-zine', 'One sheet, 8 small pages. Fold it, make one cut, no staples.', miniCardDiagram())),
-                const SizedBox(height: 12),
-                _formatCard(ZineFormat.booklet, 'Stapled booklet', 'Sheets folded in half and stapled on the fold. Pages come in fours.',
-                    bookletCardDiagram()),
-                if (_format == ZineFormat.booklet) ...[
-                  const SizedBox(height: 14),
-                  Text('Pages', style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: Zm.onBg)),
-                  const SizedBox(height: 6),
-                  Wrap(spacing: 10, runSpacing: 10, children: [
-                    for (final n in formats[ZineFormat.booklet]!.pageCounts)
-                      ZmChip(
-                        label: '$n pages',
-                        selected: n == _pageCount,
-                        lockShown: false,
-                        locked: false,
-                        onPressed: () {
-                          setState(() => _pageCount = n);
-                        },
-                      ),
-                  ]),
-                ],
-                const SizedBox(height: 18),
-                Text('More formats coming soon',
-                    style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: Zm.onBg2)),
-                const SizedBox(height: 10),
-                Row(children: [
-                  for (final (k, label) in const [('accordion', 'Accordion'), ('poster', 'Poster zine'), ('folio', 'Single folio')])
-                    Expanded(child: _soonCard(k, label)),
-                ]),
-                const SizedBox(height: 22),
-                Text('Template', style: zmH2),
-                const SizedBox(height: 12),
-                Wrap(spacing: 10, runSpacing: 10, children: [
-                  for (final (photos, label) in const [(false, 'Photos and text'), (true, 'Full-screen photos')])
-                    ZmChip(label: label, selected: photos == _photosOnly, onPressed: () => setState(() => _photosOnly = photos)),
-                ]),
-                const SizedBox(height: 8),
-                Text(
-                  _photosOnly
-                      ? 'Every page is one photo, edge to edge, front and back covers included. Home printers leave a thin white edge; a print shop can trim it.'
-                      : 'Photo pages and text pages with margins. You can change any page later.',
-                  style: zmNote,
-                ),
-                const SizedBox(height: 22),
-                Text('Paper', style: zmH2),
-                const SizedBox(height: 12),
-                Wrap(spacing: 10, runSpacing: 10, children: [
-                  for (final p in papers.values)
-                    ZmChip(
-                      label: p.label,
-                      sub: p.detail,
-                      selected: p.key == _paper,
-                      lockShown: false,
-                      locked: false,
-                      onPressed: () {
-                        setState(() => _paper = p.key);
-                      },
-                    ),
-                ]),
-                const SizedBox(height: 8),
-                Text(sizeNote(_format, _pageCount, _paper), style: zmNote),
-                const SizedBox(height: 22),
-                Text('Background', style: zmH2),
-                const SizedBox(height: 12),
-                Wrap(spacing: 10, runSpacing: 10, children: [
-                  for (final pt in background.patterns.values)
-                    ZmChip(
-                      label: pt.label,
-                      leading: PatternSwatch(pt.key, selected: pt.key == _background),
-                      selected: pt.key == _background,
-                      lockShown: false,
-                      locked: false,
-                      onPressed: () {
-                        setState(() => _background = pt.key);
-                      },
-                    ),
-                ]),
-                const SizedBox(height: 8),
-                Text('Prints faintly behind your pages. You can change it per page later.', style: zmNote),
-                const SizedBox(height: 22),
-                Text('Title', style: zmH2),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('new-title'),
-                  controller: _name,
-                  maxLength: textLimits.title,
-                  style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 16, color: Zm.ink),
-                  decoration: zmFieldDecoration(hint: 'Untitled zine', onDesk: true),
-                ),
-                const SizedBox(height: 8),
-                Text('Printed on the cover. You can change it later.', style: zmNote),
-              ]),
-            ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Zm.paper.withAlpha(0), Zm.paper],
-                ),
-              ),
-              child: TourTarget(id: 'create', child: ZmButton(
-                key: const Key('create'),
-                label: _format == ZineFormat.mini ? 'Create mini-zine' : 'Create $_pageCount-page booklet',
-                icon: 'plus',
-                kind: ZmButtonKind.onDesk,
-                wide: true,
-                onPressed: _creating ? null : _create,
-              )),
-            ),
-          ]),
-        ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final previews = ref.read(appServicesProvider).previews;
+    return ZmPaperScreen(title: 'New zine', children: [
+      OptionCard(
+        key: const Key('from-photos'),
+        title: 'From my photos',
+        text: 'Pick up to 8. Get a finished draft to change.',
+        selected: true,
+        leading: SizedBox(width: 58, height: 82, child: Center(child: ZmIcon('imagePlus', size: 40, color: Zm.text))),
+        onTap: () async {
+          final photos = await pickDraftPhotos(context, ref);
+          if (photos != null && context.mounted) await openDraft(context, photos);
+        },
       ),
-    );
-  }
-
-  Widget _formatCard(ZineFormat f, String title, String text, String svg) {
-    final on = _format == f;
-    return Semantics(
-      button: true,
-      selected: on,
-      label: '$title. $text',
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: () => setState(() {
-          _format = f;
-          if (f == ZineFormat.mini) _pageCount = 8;
-        }),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Zm.surface,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: on ? Zm.ink : Colors.transparent, width: 2),
-            boxShadow: [BoxShadow(color: ZmFixed.shade.withAlpha(0x2E), blurRadius: 22, offset: Offset(0, 8))],
+      const SizedBox(height: 26),
+      Text('What is it for?', style: zmH2),
+      for (final s in starters)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: OptionCard(
+            key: Key('starter-${s.id}'),
+            title: s.name,
+            text: s.about,
+            selected: false,
+            leading: SizedBox(width: 58, child: PageCanvas(zine: starterZine(s), page: 1, previews: previews)),
+            onTap: () => openStarter(context, s),
           ),
-          child: Stack(children: [
-            Row(children: [
-              Container(
-                width: 120,
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(12)),
-                child: AspectRatio(aspectRatio: 132 / 80, child: SvgPicture.string(svg)),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text(title, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 17, color: Zm.ink)),
-                    const ZmTag('Free'),
-                  ]),
-                  const SizedBox(height: 4),
-                  Text(text, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 14, color: Zm.ink2, height: 1.4)),
-                ]),
-              ),
-            ]),
-            if (on)
-              Positioned(
-                top: 0,
-                right: 0,
-                child: Container(
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(color: Zm.ink, shape: BoxShape.circle),
-                  child: const Center(child: ZmIcon('check', size: 16, color: Colors.white)),
-                ),
-              ),
-          ]),
         ),
+      const SizedBox(height: 22),
+      ZmButton(
+        key: const Key('empty-pages'),
+        label: 'Start with empty pages',
+        kind: ZmButtonKind.secondary,
+        wide: true,
+        onPressed: () => openDetails(context),
       ),
-    );
+    ]);
   }
-
-  Widget _soonCard(String kind, String label) => Container(
-        margin: const EdgeInsets.symmetric(horizontal: 5),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: const Color(0x14FFFFFF),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0x4DFFFFFF), width: 1.5),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Opacity(opacity: 0.55, child: AspectRatio(aspectRatio: 132 / 80, child: SvgPicture.string(soonDiagram(kind)))),
-          const SizedBox(height: 6),
-          Text(label, style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: Zm.onBg2)),
-          const SizedBox(height: 4),
-          const ZmTag('Soon', soon: true),
-        ]),
-      );
 }

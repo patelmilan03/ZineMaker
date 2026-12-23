@@ -638,12 +638,13 @@ Zine duplicateZine(Zine zine, Map<String, String> imageIdMap, [ModelDeps deps = 
     createdAt: now,
     updatedAt: now,
     pages: [
-      for (final p in zine.pages) _renamePhotos(p, imageIdMap),
+      for (final p in zine.pages) renamePhotos(p, imageIdMap),
     ],
   );
 }
 
-Page _renamePhotos(Page p, Map<String, String> map) {
+/// The page with its photo references renamed by [map].
+Page renamePhotos(Page p, Map<String, String> map) {
   Photo? renamed(Photo? photo) {
     final to = photo == null ? null : map[photo.imageId];
     return to == null || to.isEmpty ? photo : photo!.copyWith(imageId: to);

@@ -1,5 +1,5 @@
-// Sheets shared by several screens (the demo's app.js): menu, Pro upgrade,
-// a zine's More sheet, library actions and fold help.
+// Sheets shared by several screens: menu, privacy, about, a zine's More
+// sheet, library actions and fold help.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,77 +12,98 @@ import '../../domain/core/model.dart';
 import '../../domain/core/pro_key.dart';
 import '../../domain/core/model.dart' as core show changeFormat;
 import '../../routing/routes.dart';
+import '../../version.dart';
+import '../account/widgets/account_sheets.dart';
 import '../fold/diagrams.dart';
-import '../tour/tour.dart';
 import 'app_providers.dart';
-import 'palette.dart';
 import 'theme.dart';
-import 'theme_controller.dart';
+import 'tips.dart';
 import 'zm_icons.dart';
 import 'zm_widgets.dart';
 
 String formatLabelOf(Zine z) => formatLabel(z.format, z.paper);
 
 void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId)? onSamplesAdded}) {
+  final library = ref.read(libraryProvider);
   showZmSheet<void>(
     context,
-    title: 'Menu',
-    builder: (ctx) => Consumer(builder: (ctx, ref, _) {
+    title: app.name,
+    builder: (ctx) {
+      void go(VoidCallback f) {
+        Navigator.pop(ctx);
+        f();
+      }
+
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('THEME', style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 11, letterSpacing: 0.8, color: Zm.text2)),
-        const SizedBox(height: 8),
-        ThemePicker(onPick: (p) => setTheme(ref.read(appServicesProvider).repo, p)),
-        const SizedBox(height: 4),
-        Text('Changes the whole app straight away. Your zines keep their own cover colours.', style: zmNoteInk),
-        const SizedBox(height: 12),
+        ListItem(icon: 'drop', title: 'Look', note: Zm.palette.name, onTap: () => go(() => openLook(context))),
+        // Sign-in is hidden while the app is free. Someone who is still signed
+        // in from before keeps their way out.
+        if (library.value?.accountEmail != null)
+          ListItem(icon: 'user', title: 'Account', note: 'Signed in', onTap: () => go(() => openAccount(context, ref))),
+        ListItem(icon: 'info', title: 'Show the tips again', onTap: () => go(() => showTipsAgain(ref.read(appServicesProvider).repo))),
         ListItem(
-          icon: 'book',
-          title: 'Replay the tour',
-          sub: 'Make a zine, step by step',
-          onTap: () {
-            Navigator.pop(ctx);
-            Tour.instance.start();
-          },
-        ),
-        ListItem(
-          icon: 'copy',
-          title: 'Add the sample zines again',
-          sub: 'Three examples to explore',
-          onTap: () async {
-            Navigator.pop(ctx);
-            toast(context, 'Adding samples…');
+          icon: 'undo',
+          title: 'Bring back the samples',
+          onTap: () => go(() async {
             final made = await ref.read(libraryProvider.notifier).addSamples();
-            if (made.isNotEmpty) {
-              onSamplesAdded?.call(made.last.id);
-            } else if (context.mounted) {
-              toast(context, 'All three samples are already here');
-            }
-          },
+            if (made.isNotEmpty) onSamplesAdded?.call(made.last.id);
+            if (!context.mounted) return;
+            toast(
+                context,
+                made.isEmpty
+                    ? 'All three samples are already on your mat.'
+                    : made.length == 1
+                        ? 'One sample is back.'
+                        : '${made.length} samples are back.');
+          }),
         ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(16)),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ZmIcon('shield', size: 20, color: Zm.ink),
-            SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Private by design', style: zmItemTitle),
-                Text(
-                  'Your zines and photos are stored on this device only. Nothing is uploaded, and PDFs are made on this device.',
-                  style: zmItemSub,
-                ),
-              ]),
-            ),
-          ]),
+        ListItem(
+          icon: 'fold',
+          title: 'Practise folding',
+          onTap: () => go(() {
+            final mini = library.value?.zines.where((z) => z.format == ZineFormat.mini).firstOrNull;
+            mini == null ? openFoldSteps(context, mini: true) : openFoldHelp(context, mini);
+          }),
         ),
-        const SizedBox(height: 12),
-        Text('${app.name} · ${app.version}', textAlign: TextAlign.center, style: zmNoteInk),
+        ListItem(icon: 'lock', title: 'Privacy', onTap: () => go(() => openPrivacy(context))),
+        ListItem(icon: 'book', title: 'About', note: 'Version $appVersion', onTap: () => go(() => openAbout(context))),
       ]);
-    }),
+    },
   );
 }
+
+void openPrivacy(BuildContext context) => showZmSheet<void>(
+      context,
+      title: 'Privacy',
+      builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final line in const [
+          'Your zines and photos are kept on this phone. Nothing is uploaded.',
+          'There is no account and no tracking. Making, printing and folding work in flight mode.',
+          'A file only leaves the phone when you print, save or share it.',
+          'Deleting the app deletes your zines, so save the ones you want to keep.',
+        ])
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(line)),
+      ]),
+    );
+
+void openAbout(BuildContext context) => showZmSheet<void>(
+      context,
+      title: 'About',
+      builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('AmaaZine turns your photos into a zine you print on ordinary paper, fold and give away.'),
+        const SizedBox(height: 10),
+        Text('Version $appVersion', style: zmNoteInk),
+        const SizedBox(height: 10),
+        ListItem(
+          icon: 'paper',
+          title: 'Open source licences',
+          onTap: () {
+            Navigator.pop(ctx);
+            showLicensePage(context: context, applicationName: app.name, applicationVersion: appVersion);
+          },
+        ),
+      ]),
+    );
 
 /// "Enter a Pro key": a friend key unlocks Pro on up to two devices.
 Future<void> openRedeem(BuildContext context, WidgetRef ref) async {
@@ -131,8 +152,7 @@ class _RedeemDialogState extends ConsumerState<_RedeemDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        backgroundColor: Zm.surface,
-        title: Text('Enter a Pro key', style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Zm.ink)),
+        title: Text('Enter a Pro key', style: zmH1),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Got a Pro key from a friend? Enter it here. One key works on two devices.', style: zmItemSub),
           const SizedBox(height: 12),
@@ -153,7 +173,7 @@ class _RedeemDialogState extends ConsumerState<_RedeemDialog> {
               }),
             ],
             onSubmitted: (_) => _submit(),
-            style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, color: Zm.ink),
+            style: zmField,
             decoration: zmFieldDecoration(label: 'Pro key', hint: 'ZM-XXXX-XXXX-XXXX-XXXX'),
           ),
           if (_message != null) Text(_message!, style: zmNoteInk),
@@ -165,38 +185,38 @@ class _RedeemDialogState extends ConsumerState<_RedeemDialog> {
       );
 }
 
-/// The New buttons.
-void openNewZine(BuildContext context, WidgetRef ref) => openNew(context);
-
-Future<void> deleteZineFlow(BuildContext context, WidgetRef ref, Zine zine) async {
+Future<bool> deleteZineFlow(BuildContext context, WidgetRef ref, Zine zine) async {
   final ok = await confirmDialog(
     context,
-    title: 'Delete “${zine.name}”?',
-    message: 'This removes the zine and its photos from this device. It can’t be undone.',
+    title: 'Delete ${zine.name}?',
+    message: 'The zine and its photos go from this phone. There is no other copy.',
+    cancelLabel: 'Keep it',
     confirmLabel: 'Delete',
     danger: true,
   );
-  if (!ok) return;
+  if (!ok) return false;
   await ref.read(libraryProvider.notifier).delete(zine.id);
-  if (context.mounted) toast(context, 'Zine deleted');
-}
-
-Future<String?> duplicateFlow(BuildContext context, WidgetRef ref, Zine zine) async {
-  final copy = await ref.read(libraryProvider.notifier).duplicate(zine);
-  if (context.mounted) toast(context, 'Duplicated');
-  return copy.id;
+  if (context.mounted) toast(context, 'Deleted ${zine.name}.');
+  return true;
 }
 
 Future<void> renameFlow(BuildContext context, WidgetRef ref, Zine zine) async {
-  final v = await promptDialog(context, title: 'Rename zine', label: 'Name in your library', value: zine.name, maxLength: textLimits.name);
+  final v = await promptDialog(context, title: 'Rename zine', label: 'Name', value: zine.name, maxLength: textLimits.name, confirmLabel: 'Rename');
   if (v == null) return;
   await ref.read(libraryProvider.notifier).rename(zine, v);
 }
 
-void openMore(BuildContext context, WidgetRef ref, Zine zine, {void Function(String id)? onFocus}) {
+String zineSummary(Zine z) => '${z.format == ZineFormat.mini ? 'Mini-zine' : 'Stapled booklet'}, ${z.pageCount} pages';
+
+/// Everything one zine can do. [preview] is off where it is already open.
+void openMore(BuildContext context, WidgetRef ref, Zine zine, {void Function(String id)? onFocus, bool preview = true, VoidCallback? onDeleted}) {
+  final library = ref.read(libraryProvider).requireValue;
+  final notifier = ref.read(libraryProvider.notifier);
+  final printed = library.printed.contains(zine.id);
   showZmSheet<void>(
     context,
     title: zine.name,
+    sub: '${zineSummary(zine)}, ${library.tagOf(zine).label.toLowerCase()}',
     builder: (ctx) {
       void go(VoidCallback f) {
         Navigator.pop(ctx);
@@ -204,50 +224,56 @@ void openMore(BuildContext context, WidgetRef ref, Zine zine, {void Function(Str
       }
 
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ListItem(icon: 'edit', title: 'Edit pages', sub: formatLabelOf(zine), onTap: () => go(() => openEditor(context, zine.id))),
-        ListItem(icon: 'book', title: 'Preview in 3D', onTap: () => go(() => openPreview(context, zine.id))),
+        ListItem(icon: 'edit', title: 'Edit', onTap: () => go(() => openEditor(context, zine.id))),
+        if (preview) ListItem(icon: 'book', title: 'Preview', onTap: () => go(() => openPreview(context, zine.id))),
+        ListItem(icon: 'print', title: 'Print or share', onTap: () => go(() => openPrintCheck(context, zine.id))),
+        ListItem(icon: 'fold', title: 'How to fold', onTap: () => go(() => openFoldHelp(context, zine))),
+        ListItem(icon: 'check', title: printed ? 'Mark as a draft' : 'Mark as printed', onTap: () => go(() => notifier.setPrinted(zine.id, !printed))),
+        if (library.shelfPhotos.containsKey(zine.id))
+          ListItem(icon: 'image', title: 'Show the drawn cover again', onTap: () => go(() => notifier.removeShelfPhoto(zine.id))),
         ListItem(icon: 'rename', title: 'Rename', onTap: () => go(() => renameFlow(context, ref, zine))),
         ListItem(
-          icon: 'pages',
+          icon: 'format',
           title: 'Change format',
-          sub: '${zine.format == ZineFormat.mini ? 'Mini-zine' : 'Booklet'} · ${zine.pageCount} pages',
           onTap: () => go(() async {
             final choice = await pickFormat(context, ref, zine);
-            if (choice != null) await ref.read(libraryProvider.notifier).changeFormat(zine, choice.format, choice.pageCount);
+            if (choice != null) await notifier.changeFormat(zine, choice.format, choice.pageCount);
           }),
         ),
         ListItem(
           icon: 'copy',
           title: 'Duplicate',
-          sub: 'Copies pages and photos',
           onTap: () => go(() async {
-            final id = await duplicateFlow(context, ref, zine);
-            if (id != null) onFocus?.call(id);
+            final copy = await notifier.duplicate(zine);
+            onFocus?.call(copy.id);
+            if (context.mounted) toast(context, 'Duplicated ${zine.name}.');
           }),
         ),
         ListItem(
-          icon: 'fold',
-          title: 'How to fold',
-          sub: zine.format == ZineFormat.mini ? 'Step by step in 3D' : null,
-          onTap: () => go(() => openFoldHelp(context, zine)),
+          icon: 'trash',
+          title: 'Delete',
+          danger: true,
+          onTap: () => go(() async {
+            if (await deleteZineFlow(context, ref, zine)) onDeleted?.call();
+          }),
         ),
       ]);
     },
   );
 }
 
-/// Mini-zines get the 3D walkthrough; booklets get pictures (D4c).
-void openFoldHelp(BuildContext context, Zine zine) {
-  if (zine.format == ZineFormat.mini) {
-    openFoldTutorial(context, zine.id);
-  } else {
-    openFoldSteps(context, mini: false);
-  }
+/// Mini-zines get the 3D walkthrough; booklets get pictures (D4c). After
+/// printing ([thenFolded]) the end of the guide leads on to the finished zine.
+Future<void> openFoldHelp(BuildContext context, Zine zine, {bool thenFolded = false}) async {
+  final guide = zine.format == ZineFormat.mini ? openFoldTutorial(context, zine.id) : openFoldSteps(context, mini: false);
+  final done = await guide;
+  if (done && thenFolded && context.mounted) await openFolded(context, zine.id);
 }
 
-void openFoldSteps(BuildContext context, {required bool mini, String? note}) {
+/// The steps as pictures. True when they were followed to the end.
+Future<bool> openFoldSteps(BuildContext context, {required bool mini, String? note}) async {
   final steps = foldSteps(mini: mini);
-  showZmSheet<void>(
+  final done = await showZmSheet<bool>(
     context,
     title: mini ? 'How to fold a mini-zine' : 'How to fold a booklet',
     builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -257,7 +283,7 @@ void openFoldSteps(BuildContext context, {required bool mini, String? note}) {
           padding: const EdgeInsets.only(bottom: 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Container(
-              decoration: BoxDecoration(color: Zm.surface2, borderRadius: BorderRadius.circular(16)),
+              color: Zm.lemonSoft,
               padding: const EdgeInsets.all(8),
               child: AspectRatio(aspectRatio: 1.6, child: SvgPicture.string(steps[i].svg)),
             ),
@@ -266,9 +292,9 @@ void openFoldSteps(BuildContext context, {required bool mini, String? note}) {
               Container(
                 width: 28,
                 height: 28,
-                decoration: BoxDecoration(color: Zm.ink, shape: BoxShape.circle),
+                color: Zm.solid,
                 child: Center(
-                  child: Text('${i + 1}', style: const TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, color: Colors.white)),
+                  child: Text('${i + 1}', style: zmLabel.copyWith(color: Zm.onSolid)),
                 ),
               ),
               const SizedBox(width: 12),
@@ -281,8 +307,10 @@ void openFoldSteps(BuildContext context, {required bool mini, String? note}) {
             ]),
           ]),
         ),
+      ZmButton(label: 'It is folded', wide: true, onPressed: () => Navigator.pop(ctx, true)),
     ]),
   );
+  return done ?? false;
 }
 
 /// Asks for a new format and page count for [zine]. When some pages with
@@ -298,10 +326,11 @@ Future<({ZineFormat format, int pageCount})?> pickFormat(BuildContext context, W
       builder: (ctx, setState) {
         Widget card(ZineFormat f, String title, String text) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: ListItem(
-                icon: f == format ? 'check' : (f == ZineFormat.mini ? 'fold' : 'book'),
+              child: OptionCard(
+                leading: ZmIcon(f == ZineFormat.mini ? 'fold' : 'book', size: 28, color: Zm.text),
                 title: title,
-                sub: text,
+                text: text,
+                selected: f == format,
                 onTap: () => setState(() {
                   format = f;
                   if (f == ZineFormat.mini) pages = 8;
@@ -320,9 +349,6 @@ Future<({ZineFormat format, int pageCount})?> pickFormat(BuildContext context, W
                 ZmChip(
                   label: '$n pages',
                   selected: n == pages,
-                  onLight: true,
-                  lockShown: isProFeature('pages.$n'),
-                  locked: false,
                   onPressed: () {
                     setState(() => pages = n);
                   },
@@ -357,71 +383,4 @@ Future<({ZineFormat format, int pageCount})?> pickFormat(BuildContext context, W
     if (!ok) return null;
   }
   return picked;
-}
-
-/// The eight themes as tiles: four dots (paper, primary, secondary, accent)
-/// and the name. The one in use gets the primary colour and a hard shadow.
-class ThemePicker extends StatelessWidget {
-  const ThemePicker({super.key, required this.onPick});
-
-  final void Function(ZmPalette) onPick;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
-        const gap = 10.0;
-        final w = (c.maxWidth - gap) / 2;
-        return Wrap(spacing: gap, runSpacing: gap, children: [
-          for (final p in zmPalettes)
-            SizedBox(
-              width: w,
-              child: _ThemeTile(palette: p, selected: p.id == Zm.palette.id, onTap: () => onPick(p)),
-            ),
-        ]);
-      });
-}
-
-class _ThemeTile extends StatelessWidget {
-  const _ThemeTile({required this.palette, required this.selected, required this.onTap});
-
-  final ZmPalette palette;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        selected: selected,
-        label: '${palette.name} theme${selected ? ', in use' : ''}',
-        excludeSemantics: true,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            key: ValueKey('theme-${palette.id}'),
-            constraints: const BoxConstraints(minHeight: 88),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: selected ? Zm.action : Zm.raised,
-              borderRadius: BorderRadius.circular(Zm.radius),
-              border: Border.all(color: Zm.border, width: Zm.borderWidth),
-              boxShadow: selected ? Zm.shadowMd : null,
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Row(children: [
-                for (final c in palette.swatch)
-                  Container(
-                    width: 20,
-                    height: 20,
-                    margin: const EdgeInsets.only(right: 6),
-                    decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Zm.border, width: 2)),
-                  ),
-              ]),
-              const SizedBox(height: 10),
-              Text(palette.name,
-                  style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w800, fontSize: 14, color: selected ? Zm.onAction : Zm.text)),
-              Text(selected ? 'In use' : 'Tap to switch',
-                  style: TextStyle(fontFamily: Zm.font, fontWeight: FontWeight.w600, fontSize: 11, color: selected ? Zm.onAction : Zm.text2)),
-            ]),
-          ),
-        ),
-      );
 }

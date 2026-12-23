@@ -68,3 +68,8 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // FileProvider, for the share sheet.
+    implementation("androidx.core:core:1.17.0")
+}

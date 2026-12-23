@@ -1,7 +1,7 @@
 // The first-run tour (D19): a spotlight over the real screens, 17 steps from
 // the library to the exported PDF. Tapping the highlighted spot or "Next" does
-// the same thing. The Android twin is app/lib/ui/tour/tour.dart: keep the
-// steps the same. Targets are elements marked data-tour="<id>".
+// the same thing. Android has short tips instead (D23).
+// Targets are elements marked data-tour="<id>".
 import { h, icon, openSheet } from './dom.ts';
 import * as store from '../app/storage.ts';
 import type { App, Params, ScreenName } from '../app/app.ts';
