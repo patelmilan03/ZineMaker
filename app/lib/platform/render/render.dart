@@ -46,6 +46,7 @@ class PageTextLayout {
     required this.font,
     required this.marks,
     required this.plain,
+    this.label,
   });
 
   final RichTextLayout layout;
@@ -59,6 +60,9 @@ class PageTextLayout {
 
   /// Courier Prime, no marks, usual alignment: drawn line by line as before.
   final bool plain;
+
+  /// The white label behind a cover title.
+  final Box? label;
 
   List<String> get lines => layout.lines;
   double get sizeMm => layout.sizeMm;
@@ -108,6 +112,27 @@ PageTextLayout _finish(_Block b, Page page, RichTextLayout t) {
   return PageTextLayout(t, box: b.box, bold: b.bold, align: align, valign: b.valign, text: b.text, font: font, marks: marks, plain: plain);
 }
 
+/// A cover title on a white label near the bottom of a full-page photo.
+PageTextLayout _labelTitle(Page page, double W, double H) {
+  final m = W * 0.07, w = W * 0.78;
+  final b = _Block(page.title, TextPart.title, Box(x: m, y: 0, w: w, h: H * 0.34), true, BlockAlign.left, TextVAlign.middle);
+  final r = titleRangePt(W, label: true);
+  final t = _finish(b, page, fitRichText(b.text, b.box, r.min, r.max, 1.12, _measure(b, page), maxLines: typeSettings.label.maxLines));
+  final pad = t.sizeMm * 0.32;
+  final h = math.min(t.heightMm, b.box.h);
+  final y = H - m - pad - h;
+  return PageTextLayout(t.layout,
+      box: Box(x: m + pad, y: y, w: w, h: h),
+      bold: t.bold,
+      align: t.align,
+      valign: t.valign,
+      text: t.text,
+      font: t.font,
+      marks: t.marks,
+      plain: t.plain,
+      label: Box(x: m, y: y - pad, w: w + 2 * pad, h: h + 2 * pad));
+}
+
 /// Text layout for a page, in mm. Used both to draw and by the editor to
 /// decide whether more typing still fits. [page] overrides the stored page.
 PageTextLayout? pageTextLayout(Zine zine, int pageNumber, [Page? page]) {
@@ -120,6 +145,7 @@ PageTextLayout? pageTextLayout(Zine zine, int pageNumber, [Page? page]) {
   switch (role) {
     case PageRole.cover:
       if (page.title.isEmpty) return null;
+      if (zine.pageFullBleed(pageNumber) && zine.titleStyleOrDefault == TitleStyle.label) return _labelTitle(page, W, H);
       final b = _Block(page.title, TextPart.title, boxes.title!, true, BlockAlign.left, TextVAlign.middle);
       final r = titleRangePt(W);
       return _finish(b, page, fitRichText(b.text, b.box, r.min, r.max, 1.12, _measure(b, page), maxLines: typeSettings.title.maxLines));
@@ -564,7 +590,11 @@ DrawInfo drawPage(
 
   final t = pageTextLayout(zine, pageNumber);
   info.text = t;
-  if (t != null && role == PageRole.cover && zine.pageFullBleed(pageNumber)) {
+  final label = t?.label;
+  if (label != null) {
+    canvas.drawRect(ui.Rect.fromLTWH(label.x * k, label.y * k, label.w * k, label.h * k), ui.Paint()..color = hexColor('#ffffff'));
+    _drawTextLayout(canvas, t!, k, hexColor(inkColor));
+  } else if (t != null && role == PageRole.cover && zine.pageFullBleed(pageNumber)) {
     final style = zine.titleStyleOrDefault;
     if (style != TitleStyle.none) _drawTextLayout(canvas, t, k, hexColor('#ffffff'), outline: style == TitleStyle.outline);
   } else if (t != null) {

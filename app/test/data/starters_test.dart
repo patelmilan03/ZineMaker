@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zinemaker/data/services/sample_zines.dart';
 import 'package:zinemaker/data/services/starters.dart';
 import 'package:zinemaker/domain/core/config.dart';
 import 'package:zinemaker/domain/core/layout.dart';
@@ -11,8 +12,8 @@ Zine _blank([int pages = 8, ZineFormat format = ZineFormat.mini]) =>
     createZine(CreateZineOptions(format: format, pageCount: pages, paper: Paper.a4, name: 'Mine'));
 
 void main() {
-  test('every drawing a starter or Staple uses is bundled', () {
-    final ids = {...borrowedPhotos, for (final s in starters) ...imageIdsOf(startWith(_blank(), s))};
+  test('every drawing a starter, a sample or Staple uses is bundled', () {
+    final ids = {...borrowedPhotos, for (final s in starters) ...imageIdsOf(startWith(_blank(), s)), for (final s in samples) ...imageIdsOf(sampleZine(s))};
     for (final id in ids) {
       expect(id, startsWith(artPrefix));
       expect(File('assets/art/${id.substring(artPrefix.length)}.webp').existsSync(), isTrue, reason: id);
@@ -34,6 +35,31 @@ void main() {
       }
     });
   }
+
+  for (final s in samples) {
+    test('the sample ${s.name} fits, its title on a label over a full-page cover', () {
+      final z = sampleZine(s);
+      expect(formats[s.format]!.pageCounts, contains(z.pageCount));
+      for (var p = 1; p <= z.pageCount; p++) {
+        expect(pageTextLayout(z, p)?.fits ?? true, isTrue, reason: 'page $p');
+        expect(pageRole(z, p), p == 1 ? PageRole.cover : (z.pages[p - 1].kind ?? PageRole.back));
+      }
+      expect(pageTextLayout(z, 1)!.label, z.pageFullBleed(1) ? isNotNull : isNull);
+    });
+  }
+
+  test('new zines get a label; zines without a choice keep the outline', () {
+    final z = _blank().withFullBleed(true);
+    final label = pageTextLayout(z, 1)!.label!;
+    final size = zinePageSize(z);
+    expect(label.x + label.w, lessThan(size.widthMm));
+    expect(label.y, greaterThan(size.heightMm * 0.6));
+    expect(label.y + label.h, lessThan(size.heightMm));
+    expect(z.withFullBleed(false).withFullBleed(true).titleStyle, TitleStyle.label);
+    final old = Zine.fromJson(z.toJson()..remove('titleStyle'));
+    expect(old.titleStyleOrDefault, TitleStyle.outline);
+    expect(pageTextLayout(old, 1)!.label, isNull);
+  });
 
   group('a draft from photos', () {
     List<String> ids(int n) => [for (var i = 1; i <= n; i++) 'i$i'];

@@ -56,6 +56,7 @@
         "pageCount": 8,
         "paper": "a4",
         "layout": "photo-left",
+        "titleStyle": "label",
         "background": {
           "pattern": "none",
           "spacingMm": 5,
@@ -170,6 +171,7 @@
         "pageCount": 8,
         "paper": "letter",
         "layout": "photo-left",
+        "titleStyle": "label",
         "background": {
           "pattern": "none",
           "spacingMm": 5,
@@ -284,6 +286,7 @@
         "pageCount": 20,
         "paper": "a3",
         "layout": "photo-left",
+        "titleStyle": "label",
         "background": {
           "pattern": "none",
           "spacingMm": 5,
@@ -518,6 +521,7 @@
         "pageCount": 8,
         "paper": "a5",
         "layout": "photo-left",
+        "titleStyle": "label",
         "background": {
           "pattern": "squares",
           "spacingMm": 5,
@@ -695,6 +699,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -868,6 +873,7 @@
         "pageCount": 12,
         "paper": "letter",
         "layout": "text-left",
+        "titleStyle": "label",
         "background": {
           "pattern": "squares",
           "spacingMm": 5,
@@ -1045,6 +1051,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "text-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -1218,6 +1225,7 @@
         "pageCount": 12,
         "paper": "letter",
         "layout": "photo-left",
+        "titleStyle": "label",
         "background": {
           "pattern": "squares",
           "spacingMm": 5,
@@ -1395,6 +1403,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -1574,6 +1583,7 @@
         "pageCount": 12,
         "paper": "letter",
         "layout": "photo-left",
+        "titleStyle": "label",
         "background": {
           "pattern": "squares",
           "spacingMm": 5,
@@ -1751,6 +1761,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -1927,6 +1938,7 @@
         "pageCount": 12,
         "paper": "letter",
         "layout": "photo-left",
+        "titleStyle": "label",
         "background": {
           "pattern": "squares",
           "spacingMm": 5,
@@ -2104,6 +2116,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -2283,6 +2296,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "text-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -2462,6 +2476,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -2641,6 +2656,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -2815,6 +2831,7 @@
         "pageCount": 12,
         "paper": "a5",
         "layout": "photo-left",
+        "titleStyle": "label",
         "background": {
           "pattern": "squares",
           "spacingMm": 5,
@@ -2992,6 +3009,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -3168,6 +3186,7 @@
           "pageCount": 8,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -3299,6 +3318,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -3475,6 +3495,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -3654,6 +3675,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -3830,6 +3852,7 @@
           "pageCount": 20,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -4089,6 +4112,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -4265,6 +4289,7 @@
           "pageCount": 8,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -4396,6 +4421,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "text-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -4572,6 +4598,7 @@
           "pageCount": 8,
           "paper": "letter",
           "layout": "text-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -4703,6 +4730,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -4883,6 +4911,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -5063,6 +5092,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -5243,6 +5273,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -5423,6 +5454,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -5603,6 +5635,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -5783,6 +5816,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -5963,6 +5997,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -6143,6 +6178,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -6323,6 +6359,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -6503,6 +6540,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -6683,6 +6721,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -6863,6 +6902,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -7128,6 +7168,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "pages": [
             {
               "photo": {
@@ -7323,6 +7364,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "dots",
             "color": "pink"
@@ -7505,6 +7547,7 @@
           "pageCount": 12,
           "paper": "letter",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "squares",
             "spacingMm": 5,
@@ -7684,6 +7727,7 @@
           "pageCount": 8,
           "paper": "a4",
           "layout": "photo-left",
+          "titleStyle": "label",
           "background": {
             "pattern": "none",
             "spacingMm": 5,

@@ -20,7 +20,7 @@ import { slotFrac, type PageItem, type ItemSlot } from './items.ts';
 export type ZineLayout = 'photo-left' | 'text-left';
 export type TextMode = 'caption' | 'full' | 'blank';
 export type BackMode = 'blank' | 'text';
-export type TitleStyle = 'outline' | 'white' | 'none';
+export type TitleStyle = 'outline' | 'white' | 'none' | 'label';
 export type PageBackground = 'inherit' | PatternKey;
 
 export interface Photo extends PhotoTransform {
@@ -62,7 +62,7 @@ export interface Zine {
   layout: ZineLayout;
   background?: Partial<BackgroundSettings>; // missing on zines made before backgrounds existed
   fullBleed?: boolean; // photos run edge to edge, no margins; missing = false
-  titleStyle?: TitleStyle; // cover title over a full-bleed photo; missing = outline
+  titleStyle?: TitleStyle; // cover title over a full-bleed photo; missing = outline (zines from before 'label')
   swappedSpreads?: number[]; // left page numbers of spreads with photo/text sides flipped
   spanSpreads?: number[]; // left page numbers of spreads where one photo runs across both pages
   pages: Page[];
@@ -130,6 +130,7 @@ export function createZine(
     pageCount,
     paper,
     layout: 'photo-left',
+    titleStyle: 'label',
     background: { ...BACKGROUND.defaults, pattern: background },
     pages,
     createdAt: now,
@@ -207,7 +208,8 @@ export function withFullBleed(zine: Zine, on: boolean): Zine {
     for (const p of next.pages) if (p.photo?.mode === 'fit') p.photo = { ...p.photo, mode: 'fill', panX: 0, panY: 0 };
   } else {
     delete next.fullBleed;
-    delete next.titleStyle;
+    // A label is what new zines start with, so it is kept for the next full-page cover.
+    if (next.titleStyle !== 'label') delete next.titleStyle;
   }
   return next;
 }

@@ -176,6 +176,12 @@
           "minPt": 9,
           "maxLines": 3
         },
+        "label": {
+          "maxDivisor": 2.7,
+          "maxMax": 54,
+          "minPt": 9,
+          "maxLines": 3
+        },
         "back": {
           "divisor": 10,
           "min": 7,

@@ -178,7 +178,7 @@ const _captionId = 'draft-caption-';
 /// Adds or takes away the caption boxes and the title of a draft. An empty
 /// box shows where to write and never prints.
 Zine withDraftWords(Zine zine, DraftWords words) => zine.copyWith(
-      titleStyle: words == DraftWords.none ? TitleStyle.none : TitleStyle.white,
+      titleStyle: words == DraftWords.none ? TitleStyle.none : TitleStyle.label,
       pages: [
         for (final (i, page) in zine.pages.indexed)
           page.copyWith(items: [

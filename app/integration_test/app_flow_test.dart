@@ -24,7 +24,7 @@ import 'package:zinemaker/domain/core/model.dart';
 import 'package:zinemaker/main.dart';
 import 'package:zinemaker/platform/images/photo_import.dart';
 import 'package:zinemaker/platform/jpeg/jpeg_encoder.dart';
-import 'package:zinemaker/platform/samples/sample_art.dart';
+import '../test/support/sample_art.dart';
 import 'package:zinemaker/ui/core/app_providers.dart';
 import 'package:zinemaker/ui/core/tips.dart';
 import 'package:zinemaker/ui/editor/widgets/editor_screen.dart';

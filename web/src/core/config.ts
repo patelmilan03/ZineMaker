@@ -152,6 +152,8 @@ export const TYPE = {
   caption: { divisor: 8, min: 8, max: 14 },
   full: { maxDivisor: 10, maxMin: 8, maxMax: 14, minDivisor: 10, minMin: 7, minMax: 11 },
   title: { maxDivisor: 4, maxMax: 36, minPt: 9, maxLines: 3 },
+  // The title on a label over a full-page photo is larger.
+  label: { maxDivisor: 2.7, maxMax: 54, minPt: 9, maxLines: 3 },
   back: { divisor: 10, min: 7, max: 11 },
 } as const;
 
