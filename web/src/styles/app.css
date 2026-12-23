@@ -27,6 +27,9 @@
   --line: var(--subtle);
 }
 
+/* At night panels are close to the mat's colour, so a thin line shows where one starts. */
+:root[data-mode=night] :is(.sheet, .panel, .paper-card, .actions-block, .tour-card, .page-toolbar) { border-top: 1px solid var(--option-border); }
+
 /* Pastel buttons are too pale to mark anything on its own pale mat. */
 :root[data-theme=pastel][data-mode=day] { --pick: var(--select); }
 
