@@ -1,5 +1,5 @@
-// 3D preview: the folded zine as a book you can page through (the demo's
-// ui/preview.js), with Transform widgets and our renderer (D4b).
+// 3D preview: the folded zine as a book you can page through. The book itself
+// is in page_flip.dart.
 
 import 'dart:math' as math;
 
@@ -7,19 +7,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../domain/core/imposition.dart' show Leaf, leaves;
+import '../../../domain/core/imposition.dart' show leaves;
 import '../../../domain/core/model.dart';
-import '../../../platform/images/preview_cache.dart';
-import '../../../platform/render/render.dart';
 import '../../../routing/routes.dart';
 import '../../core/app_providers.dart';
 import '../../core/app_sheets.dart';
-import '../../core/page_canvas.dart';
 import '../../core/theme.dart';
 import '../../core/tips.dart';
 import '../../core/zm_widgets.dart';
-
-const _turnMs = 760;
+import 'page_flip.dart';
 
 class PreviewScreen extends ConsumerStatefulWidget {
   const PreviewScreen({super.key, required this.zineId, this.from = From.home, this.page = 1});
@@ -32,11 +28,9 @@ class PreviewScreen extends ConsumerStatefulWidget {
   ConsumerState<PreviewScreen> createState() => _PreviewScreenState();
 }
 
-class _PreviewScreenState extends ConsumerState<PreviewScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: _turnMs));
-  int _turned = 0;
-  int? _animLeaf; // the leaf turning right now
-  int _animDir = 1;
+class _PreviewScreenState extends ConsumerState<PreviewScreen> {
+  final _book = GlobalKey<PageFlipBookState>();
+  int _turned = 0; // leaves turned, as soon as a turn is decided
 
   @override
   void initState() {
@@ -49,15 +43,6 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> with SingleTicker
       if (widget.page == zine.pageCount) _turned = n;
       ref.read(appServicesProvider).previews.load(imageIdsOf(zine));
     }
-    _anim.addStatusListener((s) {
-      if (s == AnimationStatus.completed) setState(() => _animLeaf = null);
-    });
-  }
-
-  @override
-  void dispose() {
-    _anim.dispose();
-    super.dispose();
   }
 
   int _pageForTurn(Zine z, int n) {
@@ -66,31 +51,16 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> with SingleTicker
     return _turned * 2;
   }
 
-  void _turn(int dir, int n) {
-    final next = (_turned + dir).clamp(0, n);
-    if (next == _turned) return;
-    if (_anim.isAnimating && _anim.value < 0.45) return; // let a turn get going before the next
-    final reduce = MediaQuery.of(context).disableAnimations;
-    setState(() {
-      _animLeaf = reduce ? null : (dir > 0 ? _turned : _turned - 1);
-      _animDir = dir;
-      _turned = next;
-    });
-    if (!reduce) _anim.forward(from: 0);
-  }
+  void _turn(int dir) => _book.currentState?.turn(dir);
 
-  void _jump(int to) => setState(() {
-        _animLeaf = null;
-        _turned = to;
-      });
+  void _jump(int to) => _book.currentState?.jump(to);
 
   @override
   Widget build(BuildContext context) {
     final zine = ref.watch(libraryProvider).value?.byId(widget.zineId);
     if (zine == null) return const Scaffold(body: ZmBackground(child: SizedBox.expand()));
     final previews = ref.read(appServicesProvider).previews;
-    final ls = leaves(zine.pageCount);
-    final n = ls.length;
+    final n = leaves(zine.pageCount).length;
     final where = _turned == 0
         ? 'Front cover'
         : _turned == n
@@ -105,8 +75,8 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> with SingleTicker
           child: SafeArea(
             child: CallbackShortcuts(
               bindings: {
-                const SingleActivator(LogicalKeyboardKey.arrowRight): () => _turn(1, n),
-                const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _turn(-1, n),
+                const SingleActivator(LogicalKeyboardKey.arrowRight): () => _turn(1),
+                const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _turn(-1),
                 const SingleActivator(LogicalKeyboardKey.home): () => _jump(0),
                 const SingleActivator(LogicalKeyboardKey.end): () => _jump(n),
               },
@@ -125,17 +95,17 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> with SingleTicker
                   Expanded(
                     child: Semantics(
                       label: '${zine.name}. Swipe or tap the sides to turn pages.',
-                      onIncrease: () => _turn(1, n),
-                      onDecrease: () => _turn(-1, n),
-                      child: GestureDetector(
+                      onIncrease: () => _turn(1),
+                      onDecrease: () => _turn(-1),
+                      child: KeyedSubtree(
                         key: const Key('book'),
-                        behavior: HitTestBehavior.opaque,
-                        onPanEnd: (d) {
-                          final v = d.velocity.pixelsPerSecond.dx;
-                          if (v.abs() > 120) _turn(v < 0 ? 1 : -1, n);
-                        },
-                        onTapUp: (d) => _turn(d.localPosition.dx > (context.size?.width ?? 0) / 2 ? 1 : -1, n),
-                        child: LayoutBuilder(builder: (context, box) => _book(zine, ls, previews, box)),
+                        child: PageFlipBook(
+                          key: _book,
+                          zine: zine,
+                          previews: previews,
+                          initial: _turned,
+                          onTurned: (t) => setState(() => _turned = t),
+                        ),
                       ),
                     ),
                   ),
@@ -167,7 +137,7 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> with SingleTicker
                           max: n.toDouble(),
                           divisions: n,
                           semanticFormatterCallback: (_) => where,
-                          onChanged: (v) => _seek(v.round(), n),
+                          onChanged: (v) => _seek(v.round()),
                         ),
                       ),
                       Row(children: [
@@ -191,111 +161,8 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> with SingleTicker
   }
 
   /// One step on the slider turns the page; a longer drag jumps.
-  void _seek(int to, int n) {
+  void _seek(int to) {
     if (to == _turned) return;
-    (to - _turned).abs() == 1 ? _turn(to - _turned, n) : _jump(to);
-  }
-
-  Widget _book(Zine zine, List<Leaf> ls, PreviewCache previews, BoxConstraints box) {
-    final n = ls.length;
-    final s = zinePageSize(zine);
-    final aspect = s.widthMm / s.heightMm;
-    final pw = math.min(math.min((box.maxWidth * 0.9) / 2, box.maxHeight * 0.78 * aspect), 420.0).floorToDouble();
-    final ph = (pw / aspect).floorToDouble();
-    final closedScale = math.max(1.0, math.min(1.6, math.min((box.maxWidth * 0.78) / pw, (box.maxHeight * 0.8) / ph)));
-    final closed = _turned == 0 || _turned == n;
-    final shift = _turned == 0 ? -pw / 2 : (_turned == n ? pw / 2 : 0.0);
-    final scale = closed ? closedScale : 1.0;
-
-    Widget face(int page, {required bool back}) {
-      Widget p = SizedBox(
-        width: pw,
-        height: ph,
-        child: CustomPaint(painter: PagePainter(zine: zine, page: page, previews: previews, target: RenderTarget.thumb)),
-      );
-      if (back) p = Transform(alignment: Alignment.center, transform: Matrix4.diagonal3Values(-1, 1, 1), child: p);
-      return p;
-    }
-
-    return AnimatedBuilder(
-      animation: _anim,
-      builder: (context, _) {
-        final t = Curves.easeInOutCubic.transform(_anim.value);
-        double angleOf(int i) {
-          if (i == _animLeaf) {
-            // turning forward goes 0 -> -pi, back goes -pi -> 0
-            return _animDir > 0 ? -math.pi * t : -math.pi * (1 - t);
-          }
-          return i < _turned ? -math.pi : 0.0;
-        }
-
-        // Right-hand stack (not turned): lower index on top; left-hand stack
-        // (turned): higher index on top; the turning leaf above both.
-        final right = [for (var i = n - 1; i >= 0; i--) if (i != _animLeaf && i >= _turned) i];
-        final left = [for (var i = 0; i < n; i++) if (i != _animLeaf && i < _turned) i];
-        final order = [...left, ...right, ?_animLeaf];
-        return Center(
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: shift),
-            duration: const Duration(milliseconds: _turnMs),
-            curve: Zm.ease,
-            builder: (context, dx, child) => TweenAnimationBuilder<double>(
-              tween: Tween(end: scale),
-              duration: const Duration(milliseconds: _turnMs),
-              curve: Zm.ease,
-              builder: (context, k, child) => Transform(
-                alignment: Alignment.center,
-                transform: Matrix4.identity()
-                  ..scaleByDouble(k, k, 1, 1)
-                  ..translateByDouble(dx, 0, 0, 1),
-                child: child,
-              ),
-              child: child,
-            ),
-            child: SizedBox(
-              width: pw * 2,
-              height: ph,
-              child: Stack(clipBehavior: Clip.none, children: [
-                // shadow under the open book
-                Positioned(
-                  left: closed ? (_turned == 0 ? pw : 0) : 0,
-                  width: closed ? pw : pw * 2,
-                  top: 0,
-                  bottom: 0,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(boxShadow: [BoxShadow(color: ZmFixed.shade.withAlpha(0x59), blurRadius: 30, offset: Offset(10, 18))]),
-                  ),
-                ),
-                for (final i in order)
-                  Positioned(
-                    left: pw,
-                    top: 0,
-                    width: pw,
-                    height: ph,
-                    child: Transform(
-                      alignment: Alignment.centerLeft,
-                      transform: Matrix4.identity()
-                        ..setEntry(3, 2, 0.0011)
-                        ..rotateY(angleOf(i)),
-                      child: angleOf(i) > -math.pi / 2
-                          ? _shaded(face(ls[i].front, back: false), angleOf(i))
-                          : _shaded(face(ls[i].back, back: true), angleOf(i)),
-                    ),
-                  ),
-              ]),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  /// Darken a leaf a little as it stands up, so the turn reads as 3D.
-  Widget _shaded(Widget child, double angle) {
-    final k = math.sin(angle.abs()).clamp(0.0, 1.0) * 0.28;
-    return Stack(children: [
-      child,
-      if (k > 0.01) Positioned.fill(child: ColoredBox(color: Colors.black.withValues(alpha: k))),
-    ]);
+    (to - _turned).abs() == 1 ? _turn(to - _turned) : _jump(to);
   }
 }
