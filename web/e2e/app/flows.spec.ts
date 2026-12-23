@@ -172,13 +172,18 @@ test('change format: a booklet becomes a mini-zine, and back in the editor with 
   const errors = watchErrors(page);
   await openHome(page);
   // Samples keep their layout on the free tier, so change a copy of one.
+  // Night Walks is the booklet.
+  await page.getByRole('button', { name: 'Previous zine' }).click();
+  await expect(page.locator('#home-title')).toHaveText('Night Walks');
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: /Duplicate/ }).click();
-  await expect(page.locator('#home-title')).toHaveText('Soft Geometry copy');
+  await expect(page.locator('#home-title')).toHaveText('Night Walks copy');
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: /Change format/ }).click();
   await page.locator('.sheet [data-format="mini"]').click();
   await page.getByTestId('apply-format').click();
+  // Twelve pages into eight: it asks before the extra ones go.
+  await page.getByRole('button', { name: 'Remove and change' }).click();
   await expect(page.locator('.home-meta')).toContainText('8 pages · Mini-zine · A4');
   // Editor: back to a booklet from the format line, then undo.
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
