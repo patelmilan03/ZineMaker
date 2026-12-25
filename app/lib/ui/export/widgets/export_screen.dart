@@ -327,6 +327,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                         : 'The same sheets, one picture per side, together in a zip.',
                 style: zmNoteInk,
               ),
+              const SizedBox(height: 8),
+              Text('Your zine is saved only in this app, and uninstalling or clearing its data deletes it. Keep the file as your copy.', style: zmNoteInk),
             ],
             if (_way != _Way.pictures) ...[
               heading('Paper'),

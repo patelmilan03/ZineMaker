@@ -83,6 +83,7 @@ const steps: Step[] = [
     run: async (page) => {
       // Same for the file type choice (PDF / JPEG / PNG) the demo doesn't have.
       await page.addStyleTag({ content: '[aria-label="File type"], [data-testid="format-note"] { display: none !important; }' });
+      await page.addStyleTag({ content: '.storage-note { display: none !important; }' });
       await page.getByRole('button', { name: 'How to fold' }).click();
       await expect(page.locator('.f3-chip')).toBeVisible({ timeout: 20_000 });
       await settle(page, 2500);

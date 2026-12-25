@@ -38,7 +38,8 @@ export function openPrivacy(): void {
     title: 'Privacy',
     body: [
       h('p', { text: 'Your zines and photos stay on this device. They are never uploaded, and print files are made here too.' }),
-      h('p', { text: 'AmaaZine has no account, no ads and nothing to buy. If you clear this browser’s data, your zines go with it, so export the ones you want to keep.' }),
+      h('p', { text: 'You don’t need an account, and there are no ads and nothing to buy. If you clear this browser’s data, your zines go with it, so export the ones you want to keep.' }),
+      h('p', {}, h('a', { class: 'link-btn', href: '/privacy', target: '_blank', rel: 'noopener', text: 'Privacy policy' }), ' ', h('a', { class: 'link-btn', href: '/terms', target: '_blank', rel: 'noopener', text: 'Terms of use' })),
     ],
   });
 }
@@ -207,7 +208,15 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
       { class: 'wrap' },
       h('h2', { class: 'lp-h1 lp-last', text: 'Got a sheet of paper?' }),
       open(),
-      h('footer', { class: 'lp-foot' }, brandLink(app), h('span', { text: 'Free to use, with no account' }), h('button', { class: 'link-btn', type: 'button', text: 'Privacy', onClick: openPrivacy })),
+      h(
+        'footer',
+        { class: 'lp-foot' },
+        brandLink(app),
+        h('span', { text: 'Free to use, with no account' }),
+        h('button', { class: 'link-btn', type: 'button', text: 'Privacy in short', onClick: openPrivacy }),
+        h('a', { class: 'link-btn', href: '/privacy', target: '_blank', rel: 'noopener', text: 'Privacy policy' }),
+        h('a', { class: 'link-btn', href: '/terms', target: '_blank', rel: 'noopener', text: 'Terms of use' }),
+      ),
     ),
   );
 
