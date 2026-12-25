@@ -31,6 +31,7 @@ import {
   pageStyleOf,
   setPageStyle,
   type PageStyle,
+  canChangePages,
   changeFormat,
   zineBackground,
   backgroundSummary,
@@ -144,7 +145,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ header
   const nameBtn = h('button', { class: 'name-btn', type: 'button', title: 'Rename' });
   const status = h('span', { class: 'save-status', 'aria-live': 'polite' });
-  const fmtEl = h('button', { class: 'fmt fmt-btn', type: 'button', title: 'Change format', 'data-testid': 'format-label' });
+  const fmtEl = h('span', { class: 'fmt', 'data-testid': 'format-label' });
   const pagesEl = h('span', { class: 'pages hide-xs' });
   const sub = h('p', { class: 'bar-sub' }, fmtEl, pagesEl, status);
   const nameField = h('input', { class: 'name-field', type: 'text', 'aria-label': 'Zine name', maxlength: TEXT_LIMITS.name, autocomplete: 'off', spellcheck: 'false' });
@@ -165,7 +166,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     if (e.key === 'Enter') nameField.blur();
   });
   nameBtn.addEventListener('click', rename);
-  fmtEl.addEventListener('click', () => void changeFormatHere());
   const previewBtn = tabbed
     ? h('button', { class: 'btn secondary sm', type: 'button', onClick: () => void leave('preview') }, '3D', h('span', { class: 'bar-word', text: ' preview' }))
     : fab('book', 'Preview in 3D', () => leave('preview'), 'icon-btn');
@@ -268,7 +268,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     }
   }
 
-  // ------------------------------------------------------------ format
+  // ------------------------------------------------------------ page count
   /** The page to select after the page count changes: the back cover stays the back cover. */
   function mapPage(p: number, oldCount: number, newCount: number): number {
     return p === oldCount ? newCount : clamp(p, 1, newCount - 1);
@@ -282,11 +282,11 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     buildStrip();
   }
 
-  async function changeFormatHere(): Promise<void> {
-    const choice = await app.pickFormat(zine);
-    if (!choice || destroyed) return;
+  async function changePagesHere(): Promise<void> {
+    const count = await app.pickPageCount(zine);
+    if (!count || destroyed) return;
     const oldCount = zine.pageCount;
-    zine = changeFormat(zine, choice.format, choice.pageCount).zine;
+    zine = changeFormat(zine, zine.format, count).zine;
     history.breakMerge();
     afterPageCountChange(oldCount);
     syncHeader();
@@ -2119,19 +2119,21 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   function zineView(role: PageRole): void {
     viewHead('Whole zine', `${zine.pageCount} pages`, () => setView('page'));
+    const pages = canChangePages(zine) ? navRow('Number of pages', `${zine.pageCount} pages`, 'open-pages', () => void changePagesHere()) : '';
     if (tabbed) {
-      const format = navRow('Format', formatLabel(zine), 'open-format', () => void changeFormatHere());
-      format.querySelector<HTMLElement>('.nav-value')!.dataset.testid = 'format-label';
+      // Chosen when the zine is made and shown here for reference (#282).
+      const format = h('div', { class: 'nav-row fixed' }, h('span', { class: 'nav-label', text: 'Format' }), h('span', { class: 'nav-value', 'data-testid': 'format-label', text: formatLabel(zine) }));
       const reach = (label: string, bleed: boolean) => 
         h('button', { class: 'chip', type: 'button', 'aria-pressed': String(zine.pages.every((_, i) => pageFullBleed(zine, i + 1) === bleed)), text: label, onClick: () => reachEveryPage(bleed) });
       panel.append(
         h('div', { class: 'panel-head' }, h('h2', { text: 'Whole zine' }), h('span', { class: 'panel-sub', text: `${zine.pageCount} pages` })),
-        h('div', { class: 'nav-rows' }, format),
+        h('div', { class: 'nav-rows' }, format, pages),
         titled('Every photo reaches', h('div', { class: 'chips' }, reach('The page edge', true), reach('The margins', false))),
       );
       if (hasSides(role)) panel.appendChild(proControls());
       return;
     }
+    if (pages) panel.appendChild(h('div', { class: 'nav-rows' }, pages));
     if (hasSides(role)) panel.appendChild(proControls());
     panel.appendChild(zineBackgroundControls());
   }

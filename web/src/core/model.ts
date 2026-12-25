@@ -305,6 +305,11 @@ export function changeFormat(zine: Zine, format: FormatKey, pageCount: number): 
   return { zine: next, lostPages };
 }
 
+/** Only a stapled booklet can get more or fewer pages; the other formats, the single folio too, have a fixed number. */
+export function canChangePages(zine: Pick<Zine, 'format' | 'pageCount'>): boolean {
+  return zine.format === 'booklet' && zine.pageCount > 4;
+}
+
 /** Swap photo/text sides: flips the layout and moves page content along. */
 export function swapLayout(zine: Zine): Zine {
   const pages = zine.pages.slice();

@@ -194,33 +194,38 @@ test('library: open a sample, rename it, duplicate it', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('change format: a booklet becomes a mini-zine, and back in the editor with undo', async ({ page }) => {
+test('a zine keeps its format; a booklet can change its number of pages, with undo (#282)', async ({ page }) => {
   const errors = watchErrors(page);
   await openHome(page);
-  // Samples keep their layout on the free tier, so change a copy of one.
-  // Night Walks is the booklet.
+  // Soft Geometry is a mini-zine: nothing to change.
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Rename/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Change format|Number of pages/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  // Night Walks is a booklet of twelve pages.
   await page.getByRole('button', { name: 'Previous zine' }).click();
   await expect(page.locator('#home-title')).toHaveText('Night Walks');
   await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('button', { name: /Duplicate/ }).click();
-  await expect(page.locator('#home-title')).toHaveText('Night Walks copy');
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('button', { name: /Change format/ }).click();
-  await page.locator('.sheet [data-format="mini"]').click();
-  await page.getByTestId('apply-format').click();
+  await page.getByRole('button', { name: /Number of pages/ }).click();
+  await expect(page.locator('.sheet [data-format]')).toHaveCount(0);
+  await page.locator('.sheet [data-n="8"]').click();
+  await page.getByTestId('apply-pages').click();
   // Twelve pages into eight: it asks before the extra ones go.
   await page.getByRole('button', { name: 'Remove and change' }).click();
-  await expect(page.locator('.home-meta')).toContainText('8 pages · Mini-zine · A4');
-  // Editor: back to a booklet from the format line, then undo.
+  await expect(page.locator('.home-meta')).toContainText('8 pages · Booklet · A4');
+  // Editor: the format is only shown; the page count changes and undoes.
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved');
   await page.getByTestId('open-zine').click();
-  await page.getByTestId('format-label').click();
-  await page.locator('.sheet [data-format="booklet"]').click();
-  await page.getByTestId('apply-format').click();
   await expect(page.getByTestId('format-label')).toHaveText('Booklet · A4');
+  await expect(page.locator('.panel button', { hasText: 'Format' })).toHaveCount(0);
+  await page.getByTestId('open-pages').click();
+  await page.locator('.sheet [data-n="16"]').click();
+  await page.getByTestId('apply-pages').click();
+  await expect(page.getByTestId('open-pages')).toContainText('16 pages');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(page.getByTestId('format-label')).toHaveText('Mini-zine · A4');
+  await expect(page.getByTestId('open-pages')).toContainText('8 pages');
   expect(errors).toEqual([]);
 });
 
