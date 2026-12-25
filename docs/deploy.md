@@ -44,7 +44,7 @@ Every push then builds automatically, and each branch gets its own preview URL.
 
 ## Changing the site's address
 
-For example to a custom domain: change `SITE_URL` in `web/site.ts`, which feeds the link preview tags. The Android app has its own copies in `app/lib/ui/core/app_sheets.dart` and `app/lib/domain/core/config.dart`. Zines are saved per web address, so visitors won't find their old zines at the new one.
+For example to a custom domain: change `SITE_URL` in `web/site.ts`, which feeds the link preview tags, `robots.txt` and `sitemap.xml`. The Android app has its own copies in `app/lib/ui/core/app_sheets.dart` and `app/lib/domain/core/config.dart`. Zines are saved per web address, so visitors won't find their old zines at the new one.
 
 ## Anonymous counts on the website (PostHog)
 
