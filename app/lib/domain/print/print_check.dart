@@ -35,13 +35,13 @@ List<PrintIssue> checkZine(Zine zine, {required SizeOf sizeOf, required bool Fun
   for (var p = 1; p <= zine.pageCount; p++) {
     final page = zine.pages[p - 1];
     final role = pageRole(zine, p);
-    final slot = pageBoxes(role, W, H, fullBleed: zine.pageFullBleed(p)).photo;
-    if (soft(slot, page.photo) || page.items.any((it) => soft(contentBox(it, W, H), it.photo))) {
+    final slot = boxesOf(zine, p).photo;
+    if (soft(slot, page.photo) || page.items.any((it) => !it.parked && soft(contentBox(it, W, H), it.photo))) {
       issues.add(PrintIssue(PrintIssueKind.soft, p, p));
     }
     // A blank back cover, or a page set to Blank, is a choice.
     final onPurpose = (role == PageRole.back && page.backMode == BackMode.blank) || (role == PageRole.text && page.textMode == TextMode.blank);
-    final empty = role == PageRole.cover ? page.photo == null && page.items.isEmpty : !pageHasContent(zine, p) && !onPurpose;
+    final empty = role == PageRole.cover ? page.photo == null && page.items.isEmpty && page.stickers.isEmpty && page.drawing.isEmpty : !pageHasContent(zine, p) && !onPurpose;
     if (empty) {
       final before = issues.lastOrNull;
       if (before != null && before.kind == PrintIssueKind.empty && before.page > 1 && before.lastPage == p - 1 && p < zine.pageCount) {

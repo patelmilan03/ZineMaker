@@ -19,5 +19,11 @@ Zine movePage(Zine zine, int from, int to) {
     final role = roles[p - 1];
     pages[p - 1] = pages[p - 1].copyWith(kind: role, clearKind: role == usual);
   }
-  return layout.copyWith(pages: pages);
+  // A photo across two pages stays one only while its halves still face each other.
+  int now(int p) => p == from ? to : (from < p && p <= to ? p - 1 : (to <= p && p < from ? p + 1 : p));
+  final spanSpreads = [
+    for (final left in zine.spanSpreads ?? const <int>[])
+      if (now(left).isEven && now(left + 1) == now(left) + 1) now(left),
+  ];
+  return layout.copyWith(pages: pages, spanSpreads: spanSpreads);
 }

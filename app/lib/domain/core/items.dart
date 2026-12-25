@@ -22,10 +22,18 @@ enum ItemSlot {
   top('Top'),
   bottom('Bottom'),
   left('Left'),
-  right('Right');
+  right('Right'),
+  // Only in photo layouts, never offered for a free box.
+  small('Small'),
+  topRight('Top right'),
+  bottomLeft('Bottom left'),
+  bottomRight('Bottom right');
 
   const ItemSlot(this.label);
   final String label;
+
+  /// The places a box can be put in by hand.
+  static const presets = [full, top, bottom, left, right];
 
   static ItemSlot? parse(String? key) => key == null ? null : values.byName(key);
 }
@@ -67,6 +75,7 @@ class PageItem {
     this.font = defaultFont,
     this.color = ItemColor.ink,
     this.unbound = false,
+    this.parked = false,
     this.photo,
   });
 
@@ -85,6 +94,7 @@ class PageItem {
         font: FontId.parse(json['font'] as String?) ?? defaultFont,
         color: ItemColor.parse(json['color'] as String?),
         unbound: json['unbound'] == true,
+        parked: json['parked'] == true,
         photo: json['photo'] == null ? null : Photo.fromJson((json['photo'] as Map).cast<String, dynamic>()),
       );
 
@@ -99,6 +109,7 @@ class PageItem {
   final FontId font; // text font
   final ItemColor color; // text colour
   final bool unbound; // may run past the page edge
+  final bool parked; // a photo the page's layout has no place for: kept, but not shown or printed
   final Photo? photo; // null = empty photo slot
 
   Frac get frac => (x: x, y: y, w: w, h: h);
@@ -114,7 +125,9 @@ class PageItem {
     FontId? font,
     ItemColor? color,
     bool? unbound,
+    bool? parked,
     Photo? photo,
+    bool clearPhoto = false,
   }) =>
       PageItem(
         id: id,
@@ -131,7 +144,8 @@ class PageItem {
         font: font ?? this.font,
         color: color ?? this.color,
         unbound: unbound ?? this.unbound,
-        photo: photo ?? this.photo,
+        parked: parked ?? this.parked,
+        photo: clearPhoto ? null : (photo ?? this.photo),
       );
 
   Map<String, Object?> toJson() => {
@@ -165,9 +179,24 @@ Frac slotFrac(ItemSlot slot, double pageW, double pageH) {
     ItemSlot.bottom => Box(x: m, y: m + halfH + gap, w: W, h: halfH),
     ItemSlot.left => Box(x: m, y: m, w: halfW, h: H),
     ItemSlot.right => Box(x: m + halfW + gap, y: m, w: halfW, h: H),
+    ItemSlot.small => () {
+        final w = (W * 9) / 16, h = ((H - gap) * 2) / 7;
+        return Box(x: m + W - w, y: m + H - h, w: w, h: h);
+      }(),
+    ItemSlot.topRight => Box(x: m + halfW + gap, y: m, w: halfW, h: halfH),
+    ItemSlot.bottomLeft => Box(x: m, y: m + halfH + gap, w: halfW, h: halfH),
+    ItemSlot.bottomRight => Box(x: m + halfW + gap, y: m + halfH + gap, w: halfW, h: halfH),
   };
   return (x: b.x / pageW, y: b.y / pageH, w: b.w / pageW, h: b.h / pageH);
 }
+
+/// Where the photos after the first one go in a layout.
+List<ItemSlot> companionSlots(PhotoLayout layout) => switch (layout) {
+      PhotoLayout.stacked => const [ItemSlot.bottom],
+      PhotoLayout.sideBySide => const [ItemSlot.right],
+      PhotoLayout.bigSmall => const [ItemSlot.small],
+      PhotoLayout.four => const [ItemSlot.topRight, ItemSlot.bottomLeft, ItemSlot.bottomRight],
+    };
 
 /// Where a newly added free item lands: centred.
 Frac freeFrac(ItemKind kind) =>
@@ -225,6 +254,7 @@ Frac fitInside(Frac f) {
 /// The topmost item under a point given as page fractions, or null.
 PageItem? itemAt(List<PageItem> items, double fx, double fy) {
   for (final it in items.reversed) {
+    if (it.parked) continue;
     if (fx >= it.x && fx <= it.x + it.w && fy >= it.y && fy <= it.y + it.h) return it;
   }
   return null;

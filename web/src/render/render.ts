@@ -34,6 +34,7 @@ import { contentBox, itemBox, itemColorHex, type PageItem } from '../core/items.
 import { fitRichText, layoutRichAt, lineRuns, type RichTextLayout } from '../core/textfit.ts';
 import { normalizeMarks, styledCharEm, fontOf, type Mark, type TextField } from '../core/richtext.ts';
 import { pageRole, zinePageSize, pageBackground, pageFullBleed, boxOptsOf, titleStyleOf, type Page, type Photo, type Zine } from '../core/model.ts';
+import { drawSticker, drawStroke, lookImage } from './decor.ts';
 import { FONT_STACK } from './fonts.ts';
 
 export type RenderTarget = 'screen' | 'thumb' | 'print';
@@ -307,7 +308,7 @@ function drawPhoto(
   const dh = src.h * r.scale * k;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(src.img, -dw / 2, -dh / 2, dw, dh);
+  ctx.drawImage(lookImage(src.img, photo), -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
   return r;
 }
@@ -496,6 +497,8 @@ export function drawPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: 
   }
 
   for (const item of page.items ?? []) drawItem(ctx, item, W, H, k, opts);
+  for (const s of page.stickers ?? []) drawSticker(ctx, s, W, H, k);
+  for (const s of page.drawing ?? []) drawStroke(ctx, s, W, H, k);
 
   ctx.restore();
   return info;

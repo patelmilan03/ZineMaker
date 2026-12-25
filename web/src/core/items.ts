@@ -7,6 +7,7 @@
 
 import type { TextSize, BlockAlign, FontId } from './config.ts';
 import { pageMargin, type Box } from './layout.ts';
+import type { LookSettings } from './looks.ts';
 
 export type ItemRotation = 0 | 90 | 180 | 270;
 export type ItemSlot = 'full' | 'top' | 'bottom' | 'left' | 'right';
@@ -27,7 +28,7 @@ export const ITEM_COLORS: Readonly<Record<ItemColor, { label: string; hex: strin
 export const ITEM_COLOR_IDS: readonly ItemColor[] = ['ink', 'white', 'red', 'blue', 'green', 'sepia'];
 export const itemColorHex = (c: ItemColor | undefined): string => ITEM_COLORS[c ?? 'ink'].hex;
 
-export interface ItemPhoto {
+export interface ItemPhoto extends LookSettings {
   imageId: string;
   mode: 'fill' | 'fit';
   zoom: number;

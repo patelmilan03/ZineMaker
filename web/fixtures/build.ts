@@ -14,6 +14,7 @@ import * as M from '../src/core/model.ts';
 import type { Zine } from '../src/core/model.ts';
 import * as TP from '../src/core/template.ts';
 import type { Template } from '../src/core/template.ts';
+import * as K from '../src/core/looks.ts';
 import { createFoldMotion } from '../src/core/foldmotion.ts';
 import { serialize } from './serialize.ts';
 
@@ -131,6 +132,33 @@ function impositionCases(): FixtureCase[] {
     cases.push({ name: `printInstructions ${format}`, fn: 'printInstructions', input: { format }, expected: I.printInstructions(format) });
   }
   return cases;
+}
+
+// ---------------------------------------------------------------- looks
+/** A small colour ramp with a dark and a light corner. */
+function lookCases(): FixtureCase[] {
+  const w = 24;
+  const h = 16;
+  const pixels: number[] = [];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) pixels.push(20 + x * 9, 30 + y * 13, (x * y * 5) % 230, 255);
+  }
+  const looks: K.LookSettings[] = [
+    { look: 'bw' },
+    { look: 'grain' },
+    { look: 'halftone' },
+    { look: 'halftone', dot: 1 },
+    { look: 'riso' },
+    { look: 'riso', dot: 0.8, inks: 2 },
+  ];
+  return [
+    ...looks.map((settings) => {
+      const out = Uint8ClampedArray.from(pixels);
+      K.applyLook(out, w, h, settings);
+      return { name: `applyLook ${K.lookKey(settings)}`, fn: 'applyLook', input: { settings, w, h, pixels }, expected: [...out] };
+    }),
+    ...looks.map((settings) => ({ name: `lookKey ${JSON.stringify(settings)}`, fn: 'lookKey', input: { settings }, expected: K.lookKey(settings) })),
+  ];
 }
 
 // ---------------------------------------------------------------- layout
@@ -572,6 +600,7 @@ export function buildFixtures(): FixtureFile[] {
     file('config.json', 'config', 'Constants, the TIERS map and isAllowed / isProFeature truth tables.', configCases()),
     file('imposition.json', 'imposition', 'Sheet and page sizes, impose() for mini and booklets 4-40 on every paper, invalid inputs, helpers.', impositionCases()),
     file('layout.json', 'layout', 'Safe margins, page boxes per role and page size, font sizes.', layoutCases()),
+    file('looks.json', 'looks', 'applyLook for every photo look, pixel by pixel; lookKey.', lookCases()),
     file('photo.json', 'layout', 'resolvePhoto over modes, turns, angles, zooms, pans and image shapes; dpiStatus.', photoCases()),
     file('textfit.json', 'textfit', 'Courier Prime measure, wrapText, layoutAt and fitText on real page boxes. measure "courierPrime" = courierMeasureEm.', textfitCases()),
     file('richtext.json', 'richtext', 'Font advance tables, rich wrapping/fitting per font with bold marks, line runs per alignment, mark editing. measure = styledCharEm(font, baseBold, marks).', richtextCases()),

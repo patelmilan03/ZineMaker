@@ -110,25 +110,25 @@ class PdfBuilder {
   Future<Map<String, ImageSource>> _printSourcesFor(Zine zine, int pageNumber, double k) async {
     final page = zine.pages[pageNumber - 1];
     final size = zinePageSize(zine);
-    final slot = pageBoxes(pageRole(zine, pageNumber), size.widthMm, size.heightMm, fullBleed: zine.pageFullBleed(pageNumber)).photo;
+    final slot = boxesOf(zine, pageNumber).photo;
     final wanted = <(Box, Photo)>[
       if (slot != null && page.photo != null) (slot, page.photo!),
       for (final it in page.items)
-        if (it.kind == ItemKind.photo && it.photo != null) (contentBox(it, size.widthMm, size.heightMm), it.photo!),
+        if (it.kind == ItemKind.photo && it.photo != null && !it.parked) (contentBox(it, size.widthMm, size.heightMm), it.photo!),
     ];
-    // One decode per image, at the largest size any use of it prints.
-    final sizes = <String, (double, double)>{};
+    // One decode per picture (a photo and its look), at the largest size any use of it prints.
+    final sizes = <String, (Photo, double, double)>{};
     for (final (box, photo) in wanted) {
       final info = await images.imageInfo(photo.imageId);
       if (info == null) continue;
       final r = resolvePhoto(box, photo, info.w.toDouble(), info.h.toDouble());
       final w = info.w * r.scale * k;
-      final prev = sizes[photo.imageId];
-      if (prev == null || w > prev.$1) sizes[photo.imageId] = (w, info.h * r.scale * k);
+      final prev = sizes[photo.pictureKey];
+      if (prev == null || w > prev.$2) sizes[photo.pictureKey] = (photo, w, info.h * r.scale * k);
     }
     final out = <String, ImageSource>{};
     for (final e in sizes.entries) {
-      final src = await images.loadPrintSource(e.key, e.value.$1, e.value.$2);
+      final src = await images.loadPhoto(e.value.$1, e.value.$2, e.value.$3);
       if (src != null) out[e.key] = src;
     }
     return out;

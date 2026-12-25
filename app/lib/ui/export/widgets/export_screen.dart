@@ -60,7 +60,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   void initState() {
     super.initState();
     final z = ref.read(libraryProvider).value?.byId(widget.zineId);
-    if (z != null) ref.read(appServicesProvider).previews.load(imageIdsOf(z));
+    if (z != null) ref.read(appServicesProvider).previews.load(pictureKeysOf(z));
   }
 
   @override

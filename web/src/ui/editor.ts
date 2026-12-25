@@ -40,6 +40,7 @@ import {
   type BackMode,
   type Zine,
 } from '../core/model.ts';
+import { lookOf } from '../core/looks.ts';
 import { backgroundSettingsControls, patternOptions, canUsePattern } from './background.ts';
 import { importImageFile, peekPreview, preloadPreviews, onPreviewLoaded } from '../images/images.ts';
 import { TEXT_LIMITS, PRINT, PHOTO, AUTOSAVE_MS, IMAGES, FONTS, FONT_IDS, DEFAULT_FONT, type TextSize, type BlockAlign, type FontId } from '../core/config.ts';
@@ -757,7 +758,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       const id = await importImageFile(file, zine.id);
       if (destroyed) return;
       const page = pageAt(p);
-      const keep = page.photo ? { mode: page.photo.mode } : {};
+      const keep = page.photo ? { mode: page.photo.mode, ...lookOf(page.photo) } : {};
       // The old photo stays stored until the editor closes, so undo can bring it back (D16b).
       page.photo = { ...newPhoto(id), ...keep };
       select(p);
@@ -854,7 +855,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       if (destroyed) return;
       const item = pageAt(p).items?.find((it) => it.id === itemId);
       if (!item) return;
-      item.photo = { ...newPhoto(id), mode: item.photo?.mode ?? 'fill' };
+      item.photo = { ...newPhoto(id), mode: item.photo?.mode ?? 'fill', ...lookOf(item.photo) };
       redraw(p);
       buildPanel();
       commit();
@@ -2348,7 +2349,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       return;
     }
     const page = pageAt(selected);
-    const keep = page.photo ? { mode: page.photo.mode } : {};
+    const keep = page.photo ? { mode: page.photo.mode, ...lookOf(page.photo) } : {};
     page.photo = { ...newPhoto(id), ...keep };
     redraw(selected);
     buildPanel();

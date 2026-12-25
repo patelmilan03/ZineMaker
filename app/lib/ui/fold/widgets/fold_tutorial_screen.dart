@@ -34,7 +34,7 @@ Future<Map<String, Object?>> tutorialStartMessage(
   JpegEncoder encoder, {
   double widthPx = 420,
 }) async {
-  await previews.load(imageIdsOf(zine));
+  await previews.load(pictureKeysOf(zine));
   Future<String> render(int p, {required bool test}) async {
     final r = await renderPageToImage(zine, p, widthPx, target: RenderTarget.print, getImage: previews.peek, test: test);
     final rgba = await r.image.toByteData(format: ui.ImageByteFormat.rawRgba);

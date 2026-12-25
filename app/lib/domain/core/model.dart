@@ -4,9 +4,11 @@
 import 'dart:math' as math;
 
 import 'config.dart';
+import 'decor.dart';
 import 'imposition.dart';
 import 'items.dart';
 import 'layout.dart';
+import 'looks.dart';
 import 'rich_text.dart';
 
 enum ZineLayout {
@@ -90,6 +92,7 @@ class Photo implements PhotoTransform {
     required this.fine,
     required this.panX,
     required this.panY,
+    this.look = const LookSettings(),
   });
 
   factory Photo.fromJson(Map<String, dynamic> json) => Photo(
@@ -100,6 +103,7 @@ class Photo implements PhotoTransform {
         fine: (json['fine'] as num).toDouble(),
         panX: (json['panX'] as num).toDouble(),
         panY: (json['panY'] as num).toDouble(),
+        look: LookSettings.fromJson(json),
       );
 
   final String imageId;
@@ -115,8 +119,12 @@ class Photo implements PhotoTransform {
   final double panX;
   @override
   final double panY;
+  final LookSettings look; // stored beside the other fields
 
-  Photo copyWith({String? imageId, PhotoMode? mode, double? zoom, double? quarter, double? fine, double? panX, double? panY}) =>
+  /// Names the finished picture: the photo, with its look when it has one.
+  String get pictureKey => look.look == null ? imageId : '$imageId$lookMark${look.key}';
+
+  Photo copyWith({String? imageId, PhotoMode? mode, double? zoom, double? quarter, double? fine, double? panX, double? panY, LookSettings? look}) =>
       Photo(
         imageId: imageId ?? this.imageId,
         mode: mode ?? this.mode,
@@ -125,11 +133,15 @@ class Photo implements PhotoTransform {
         fine: fine ?? this.fine,
         panX: panX ?? this.panX,
         panY: panY ?? this.panY,
+        look: look ?? this.look,
       );
 
   Map<String, Object?> toJson() =>
-      {'imageId': imageId, 'mode': mode.key, 'zoom': zoom, 'quarter': quarter, 'fine': fine, 'panX': panX, 'panY': panY};
+      {'imageId': imageId, 'mode': mode.key, 'zoom': zoom, 'quarter': quarter, 'fine': fine, 'panX': panX, 'panY': panY, ...look.toJson()};
 }
+
+/// Between a photo's id and its look in [Photo.pictureKey]; no id has one.
+const lookMark = '|';
 
 class Page {
   const Page({
@@ -146,6 +158,9 @@ class Page {
     this.items = const [],
     this.kind,
     this.bleed,
+    this.photoLayout,
+    this.stickers = const [],
+    this.drawing = const [],
   });
 
   factory Page.fromJson(Map<String, dynamic> json) => Page(
@@ -162,6 +177,9 @@ class Page {
         items: [for (final i in (json['items'] as List?) ?? const []) PageItem.fromJson((i as Map).cast<String, dynamic>())],
         kind: json['kind'] == null ? null : PageRole.parse(json['kind'] as String),
         bleed: json['bleed'] as bool?,
+        photoLayout: PhotoLayout.parse(json['photoLayout'] as String?),
+        stickers: [for (final s in (json['stickers'] as List?) ?? const []) Sticker.fromJson((s as Map).cast<String, dynamic>())],
+        drawing: [for (final s in (json['drawing'] as List?) ?? const []) Stroke.fromJson((s as Map).cast<String, dynamic>())],
       );
 
   final Photo? photo; // photo + cover pages
@@ -177,6 +195,9 @@ class Page {
   final List<PageItem> items; // extra text and photos on top of the page (#93)
   final PageRole? kind; // page chosen as photo or text; null = as the layout says
   final bool? bleed; // photo edge to edge on this page; null = the zine's setting
+  final PhotoLayout? photoLayout; // several photos on this page; null = one
+  final List<Sticker> stickers; // stickers, tape, stamps and letters, on top of the items (#230)
+  final List<Stroke> drawing; // finger drawing, on top of everything (#230)
 
   Page copyWith({
     Photo? photo,
@@ -196,6 +217,10 @@ class Page {
     bool clearKind = false,
     bool? bleed,
     bool clearBleed = false,
+    PhotoLayout? photoLayout,
+    bool clearPhotoLayout = false,
+    List<Sticker>? stickers,
+    List<Stroke>? drawing,
   }) =>
       Page(
         photo: clearPhoto ? null : (photo ?? this.photo),
@@ -211,6 +236,9 @@ class Page {
         items: items ?? this.items,
         kind: clearKind ? null : (kind ?? this.kind),
         bleed: clearBleed ? null : (bleed ?? this.bleed),
+        photoLayout: clearPhotoLayout ? null : (photoLayout ?? this.photoLayout),
+        stickers: stickers ?? this.stickers,
+        drawing: drawing ?? this.drawing,
       );
 
   Map<String, Object?> toJson() => {
@@ -227,6 +255,9 @@ class Page {
         if (items.isNotEmpty) 'items': [for (final i in items) i.toJson()],
         if (kind != null) 'kind': kind!.key,
         if (bleed != null) 'bleed': bleed,
+        if (photoLayout != null) 'photoLayout': photoLayout!.name,
+        if (stickers.isNotEmpty) 'stickers': [for (final s in stickers) s.toJson()],
+        if (drawing.isNotEmpty) 'drawing': [for (final s in drawing) s.toJson()],
       };
 }
 
@@ -278,6 +309,7 @@ class Zine {
     this.fullBleed,
     this.titleStyle,
     this.swappedSpreads,
+    this.spanSpreads,
   });
 
   factory Zine.fromJson(Map<String, dynamic> json) => Zine(
@@ -297,6 +329,7 @@ class Zine {
         fullBleed: json['fullBleed'] as bool?,
         titleStyle: json['titleStyle'] == null ? null : TitleStyle.parse(json['titleStyle'] as String),
         swappedSpreads: (json['swappedSpreads'] as List?)?.cast<int>(),
+        spanSpreads: (json['spanSpreads'] as List?)?.cast<int>(),
       );
 
   final String id;
@@ -314,6 +347,7 @@ class Zine {
   final bool? fullBleed; // photos run edge to edge, no margins; null = false
   final TitleStyle? titleStyle; // cover title over a full-bleed photo; null = outline
   final List<int>? swappedSpreads; // left page numbers of spreads with photo/text sides flipped
+  final List<int>? spanSpreads; // left page numbers of spreads where one photo runs across both pages
 
   bool get isFullBleed => fullBleed == true;
   TitleStyle get titleStyleOrDefault => titleStyle ?? TitleStyle.outline;
@@ -326,11 +360,15 @@ class Zine {
       ? p.copyWith(photo: p.photo!.copyWith(mode: PhotoMode.fill, panX: 0, panY: 0))
       : p;
 
-  /// Edge to edge or margins for one page. Edge to edge always fills, so Fit goes back to Fill.
+  /// Edge to edge or margins for one page, or for both pages under a photo that
+  /// runs across them. Edge to edge always fills, so Fit goes back to Fill.
   Zine withPageBleed(int pageNumber, bool on) {
     final next = List<Page>.of(pages);
-    final page = next[pageNumber - 1].copyWith(bleed: on);
-    next[pageNumber - 1] = on ? _filled(page) : page;
+    final left = spreadLeft(this, pageNumber);
+    for (final p in isSpanSpread(this, pageNumber) ? [left, left + 1] : [pageNumber]) {
+      final page = next[p - 1].copyWith(bleed: on);
+      next[p - 1] = on ? _filled(page) : page;
+    }
     return copyWith(pages: next);
   }
 
@@ -359,6 +397,7 @@ class Zine {
     bool clearTitleStyle = false,
     bool clearFullBleed = false,
     List<int>? swappedSpreads,
+    List<int>? spanSpreads,
   }) =>
       Zine(
         id: id ?? this.id,
@@ -378,6 +417,7 @@ class Zine {
         titleStyle: clearTitleStyle || (clearFullBleed && this.titleStyle != TitleStyle.label) ? null : (titleStyle ?? this.titleStyle),
         // An empty list clears it.
         swappedSpreads: swappedSpreads == null ? this.swappedSpreads : (swappedSpreads.isEmpty ? null : swappedSpreads),
+        spanSpreads: spanSpreads == null ? this.spanSpreads : (spanSpreads.isEmpty ? null : spanSpreads),
       );
 
   Map<String, Object?> toJson() => {
@@ -396,6 +436,7 @@ class Zine {
         if (fullBleed != null) 'fullBleed': fullBleed,
         if (titleStyle != null) 'titleStyle': titleStyle!.key,
         if (swappedSpreads != null) 'swappedSpreads': swappedSpreads,
+        if (spanSpreads != null) 'spanSpreads': spanSpreads,
       };
 }
 
@@ -543,11 +584,21 @@ Iterable<String> pageImageIds(Page p) => [
       for (final it in p.items) it.photo?.imageId,
     ].whereType<String>().where((id) => id.isNotEmpty);
 
+/// [Photo.pictureKey] of every photo the zine shows.
+List<String> pictureKeysOf(Zine zine) => {
+      for (final p in zine.pages) ...[
+        if (p.photo != null) p.photo!.pictureKey,
+        for (final it in p.items)
+          if (it.photo != null && !it.parked) it.photo!.pictureKey,
+      ],
+    }.toList();
+
 /// True if page [pageNumber] (1-based) holds something that would print.
 bool pageHasContent(Zine zine, int pageNumber) {
   if (pageNumber < 1 || pageNumber > zine.pages.length) return false;
   final p = zine.pages[pageNumber - 1];
-  if (p.items.any((it) => it.kind == ItemKind.text ? it.text.isNotEmpty : it.photo != null)) return true;
+  if (p.items.any((it) => it.kind == ItemKind.text ? it.text.isNotEmpty : it.photo != null && !it.parked)) return true;
+  if (p.stickers.isNotEmpty || p.drawing.isNotEmpty) return true;
   return switch (pageRole(zine, pageNumber)) {
     PageRole.cover => p.photo != null || p.title.isNotEmpty,
     PageRole.photo => p.photo != null,
@@ -595,8 +646,9 @@ FormatChange changeFormat(Zine zine, ZineFormat format, int pageCount) {
       if (pageHasContent(zine, i + 2)) i + 2,
   ];
   final swapped = [for (final left in zine.swappedSpreads ?? const <int>[]) if (left < count - 1) left];
+  final span = [for (final left in zine.spanSpreads ?? const <int>[]) if (left < count - 1) left];
   return FormatChange(
-      zine.copyWith(format: format, pageCount: count, pages: [old.first, ...inner, old.last], swappedSpreads: swapped), lost);
+      zine.copyWith(format: format, pageCount: count, pages: [old.first, ...inner, old.last], swappedSpreads: swapped, spanSpreads: span), lost);
 }
 
 /// Swap photo/text sides: flips the layout and moves page content along.
@@ -696,4 +748,140 @@ String backgroundSummary(BackgroundSettings? bg) {
   final name = background.patterns[bg.pattern]?.label ?? bg.pattern.key;
   final ink = background.colors[bg.color]?.label ?? 'Grey';
   return '$name · ${_jsNumber(bg.spacingMm)} mm · ${ink.toLowerCase()}';
+}
+
+// ---------------------------------------------------------------------------
+// Several photos on a page, and one photo across two facing pages.
+// ---------------------------------------------------------------------------
+
+/// The left page number (even) of the inner spread holding a page; 0 for the covers.
+int spreadLeft(Zine zine, int pageNumber) {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return 0;
+  return pageNumber - pageNumber % 2;
+}
+
+bool isSpanSpread(Zine zine, int pageNumber) {
+  final left = spreadLeft(zine, pageNumber);
+  return left > 0 && (zine.spanSpreads?.contains(left) ?? false);
+}
+
+/// The boxes of a page as it is set now: its role, edges and photo layout.
+PageBoxes boxesOf(Zine zine, int pageNumber) {
+  final size = zinePageSize(zine);
+  final span = isSpanSpread(zine, pageNumber) ? (pageNumber.isEven ? SpanSide.left : SpanSide.right) : null;
+  return pageBoxes(pageRole(zine, pageNumber), size.widthMm, size.heightMm,
+      fullBleed: zine.pageFullBleed(pageNumber),
+      span: span,
+      layout: span == null && pageNumber > 1 && pageNumber <= zine.pages.length ? zine.pages[pageNumber - 1].photoLayout : null);
+}
+
+/// The items that belong to a page's photo layout, in the layout's order.
+List<PageItem> companionsOf(Page page) {
+  final layout = page.photoLayout;
+  if (layout == null) return const [];
+  return [
+    for (final slot in companionSlots(layout))
+      ...page.items.where((it) => it.kind == ItemKind.photo && it.slot == slot && !it.parked).take(1),
+  ];
+}
+
+/// One photo ([layout] null) or several on an inner page. Photos move over in
+/// order; the ones the layout has no place for are parked, and come back when
+/// a layout has room again.
+Zine setPhotoLayout(Zine zine, int pageNumber, PhotoLayout? layout, [ModelDeps deps = const ModelDeps()]) {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount) return zine;
+  final page = zine.pages[pageNumber - 1];
+  final now = companionsOf(page);
+  final mine = {for (final it in now) it.id};
+  final photos = [...now.where((it) => it.photo != null), ...page.items.where((it) => it.parked && it.photo != null)];
+  // A page left with one place shows a photo it has, not an empty frame.
+  final first = layout == null && page.photo == null && photos.isNotEmpty ? photos.removeAt(0).photo : page.photo;
+  final size = zinePageSize(zine);
+  final slots = layout == null ? const <ItemSlot>[] : companionSlots(layout);
+  final items = [
+    // Under the boxes added by hand, which stay as they are.
+    for (var i = 0; i < slots.length; i++)
+      () {
+        final f = slotFrac(slots[i], size.widthMm, size.heightMm);
+        return i < photos.length
+            ? photos[i].copyWith(frac: f, slot: slots[i], rotation: 0, parked: false)
+            : PageItem(id: deps.newId?.call() ?? uid('i'), kind: ItemKind.photo, x: f.x, y: f.y, w: f.w, h: f.h, slot: slots[i]);
+      }(),
+    for (final it in photos.skip(slots.length)) it.copyWith(clearSlot: true, parked: true),
+    for (final it in page.items)
+      if (!mine.contains(it.id) && !it.parked) it,
+  ];
+  final pages = List<Page>.of(zine.pages);
+  pages[pageNumber - 1] = page.copyWith(photo: first, photoLayout: layout, clearPhotoLayout: layout == null, items: items);
+  return zine.copyWith(pages: pages);
+}
+
+/// Gives both pages of the span spread holding [editedPage] the photo and the
+/// edges of that page: with margins on one side only, the halves are cut at
+/// different sizes and miss each other at the fold.
+Zine syncSpan(Zine zine, int editedPage) {
+  if (!isSpanSpread(zine, editedPage)) return zine;
+  final other = partnerPage(zine, editedPage);
+  final on = zine.pageFullBleed(editedPage);
+  final next = zine.pageFullBleed(other) == on ? zine : zine.withPageBleed(editedPage, on);
+  final photo = next.pages[editedPage - 1].photo;
+  if (identical(next.pages[other - 1].photo, photo)) return next;
+  final pages = List<Page>.of(next.pages);
+  pages[other - 1] = pages[other - 1].copyWith(photo: photo, clearPhoto: photo == null);
+  return next.copyWith(pages: pages);
+}
+
+/// Turn "one photo across both pages" on or off for the spread holding a page.
+Zine setSpanSpread(Zine zine, int pageNumber, bool on) {
+  final left = spreadLeft(zine, pageNumber);
+  if (left == 0) return zine;
+  final had = zine.spanSpreads ?? const <int>[];
+  if (on == had.contains(left)) return zine;
+  if (!on) return zine.copyWith(spanSpreads: [for (final n in had) if (n != left) n]);
+  var next = zine;
+  for (final p in [left, left + 1]) {
+    next = setPhotoLayout(setPageKind(next, p, PageRole.photo), p, null);
+  }
+  next = next.copyWith(spanSpreads: [...had, left]..sort());
+  // Start from whichever side already holds a photo.
+  return syncSpan(next, next.pages[left - 1].photo != null ? left : left + 1);
+}
+
+/// What an inner page holds, as the Layout tray offers it.
+enum PageStyle {
+  fullPage('Full page'),
+  framed('Framed'),
+  stacked('Two, stacked', PhotoLayout.stacked),
+  sideBySide('Side by side', PhotoLayout.sideBySide),
+  bigSmall('Big and small', PhotoLayout.bigSmall),
+  four('Four', PhotoLayout.four),
+  across('Across both'),
+  words('Words');
+
+  const PageStyle(this.label, [this.layout]);
+  final String label;
+  final PhotoLayout? layout;
+}
+
+PageStyle pageStyleOf(Zine zine, int pageNumber) {
+  if (isSpanSpread(zine, pageNumber)) return PageStyle.across;
+  if (pageRole(zine, pageNumber) == PageRole.text) return PageStyle.words;
+  final layout = zine.pages[pageNumber - 1].photoLayout;
+  if (layout != null) return PageStyle.values.firstWhere((s) => s.layout == layout);
+  return zine.pageFullBleed(pageNumber) ? PageStyle.fullPage : PageStyle.framed;
+}
+
+/// Sets what an inner page holds. Photos the new style has no place for are
+/// parked; of two facing pages' own photos, across shows one.
+Zine setPageStyle(Zine zine, int pageNumber, PageStyle style, [ModelDeps deps = const ModelDeps()]) {
+  if (pageNumber <= 1 || pageNumber >= zine.pageCount || pageStyleOf(zine, pageNumber) == style) return zine;
+  if (style == PageStyle.across) return setSpanSpread(zine, pageNumber, true);
+  var next = setSpanSpread(zine, pageNumber, false);
+  next = setPageKind(next, pageNumber, style == PageStyle.words ? PageRole.text : PageRole.photo);
+  next = setPhotoLayout(next, pageNumber, style.layout, deps);
+  return switch (style) {
+    PageStyle.fullPage => next.withPageBleed(pageNumber, true),
+    PageStyle.framed => next.withPageBleed(pageNumber, false),
+    _ => next,
+  };
 }

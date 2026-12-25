@@ -9,19 +9,24 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/core/config.dart';
+import '../../../domain/core/decor.dart';
 import '../../../domain/core/items.dart';
 import '../../../domain/core/layout.dart';
+import '../../../domain/core/looks.dart';
 import '../../../domain/core/model.dart';
 import '../../../domain/core/rich_text.dart' show MarkFlag;
-import '../../../platform/render/render.dart' show pageTextLayout;
+import '../../../platform/render/render.dart' show hexColor, pageTextLayout;
 import '../../../routing/routes.dart';
 import '../../core/app_sheets.dart';
 import '../../core/background_widgets.dart';
 import '../../core/page_grid.dart' show pageName;
 import '../../core/theme.dart';
+import '../../core/zm_icons.dart';
 import '../../core/zm_widgets.dart';
 import '../../new_zine/widgets/details_screen.dart' show paperOptions, sizeNote;
 import '../view_models/editor_controller.dart';
+import 'look_picker.dart';
+import 'sticker_picker.dart';
 
 typedef PickPhoto = Future<void> Function(int page, [String? itemId]);
 
@@ -123,7 +128,7 @@ class _EditorDockState extends ConsumerState<EditorDock> {
         Expanded(child: Semantics(header: true, child: Text(title, style: zmH2))),
         ZmButton(
           key: const Key('tray-done'),
-          label: 'Done',
+          label: tray == Tray.oneLook ? 'Cancel' : 'Done',
           kind: ZmButtonKind.secondary,
           small: true,
           onPressed: () {
@@ -168,7 +173,7 @@ class _EditorDockState extends ConsumerState<EditorDock> {
   // ---------------------------------------------------------------- tiles
 
   Widget _tiles() {
-    final (tools, after) = switch (c.tab) {
+    final (tools, after) = c.sticker != null ? _stickerTools() : switch (c.tab) {
       EditorTab.photo => _photoTools(),
       EditorTab.text => _textTools(),
       EditorTab.page => _pageTools(),
@@ -212,18 +217,36 @@ class _EditorDockState extends ConsumerState<EditorDock> {
     kind == ItemKind.photo ? widget.onPick(c.selected, id) : c.openTray(Tray.write);
   }
 
+  (List<Widget>, List<Widget>) _stickerTools() => (
+        [
+          _tool('copy', 'copy', 'Copy', c.copySticker),
+          _tool('to-front', 'front', 'To front', c.stickerToFront),
+          _opens(Tray.stickerColour, 'drop'),
+          _opens(Tray.stickerTurn, 'turn', label: 'Turn'),
+          _tool('remove', 'trash', 'Remove', c.removeSticker, semantics: 'Remove this sticker'),
+        ],
+        [
+          _hint('Drag to move. Pinch to resize, twist to turn.'),
+          const SizedBox(height: 10),
+          ZmButton(key: const Key('sticker-done'), label: 'Done', kind: ZmButtonKind.secondary, wide: true, onPressed: () => c.selectSticker(c.selected, null)),
+        ],
+      );
+
   (List<Widget>, List<Widget>) _photoTools() {
-    final it = c.item;
+    // One of the photos of the page's layout is edited like the page's photo.
+    final placed = c.inLayout;
+    final it = placed ? null : c.item;
     final has = c.photo != null;
-    final own = it == null && c.photoCapable(c.selected);
+    final own = placed || (it == null && c.photoCapable(c.selected));
     return (
       [
         _tool('add-photo', 'imagePlus', has ? 'Replace' : 'Add photo', () {
-          it != null || own ? widget.onPick(c.selected, it?.id) : _addBox(ItemKind.photo);
+          it != null || own ? widget.onPick(c.selected, c.item?.id) : _addBox(ItemKind.photo);
         }),
         _opens(Tray.crop, 'crop', on: has),
         _opens(Tray.fit, 'edge', on: has),
         _opens(Tray.straighten, 'straighten', on: has),
+        _opens(Tray.look, 'look', on: has),
         if (it != null)
           ..._boxTools()
         else ...[
@@ -238,7 +261,7 @@ class _EditorDockState extends ConsumerState<EditorDock> {
         else if (!own)
           _hint('This page holds words. A photo goes on top in its own box.')
         else if (has)
-          _hint(c.photoMoves(c.selected) ? 'Drag the photo to move it in its frame. Pinch to zoom.' : 'Tap the photo to move it. Swipe to turn the page.'),
+          _hint(placed || c.photoMoves(c.selected) ? 'Drag the photo to move it in its frame. Pinch to zoom.' : 'Tap the photo to move it. Swipe to turn the page.'),
       ],
     );
   }
@@ -278,7 +301,7 @@ class _EditorDockState extends ConsumerState<EditorDock> {
   (List<Widget>, List<Widget>) _pageTools() {
     final p = c.selected;
     final facing = p > 1 && p < c.zine.pageCount;
-    final bleed = c.zine.pageFullBleed(p);
+    final bleed = c.bleeds;
     return (
       [
         _opens(Tray.layout, 'layout'),
@@ -287,7 +310,7 @@ class _EditorDockState extends ConsumerState<EditorDock> {
           'margins',
           'edge',
           'Margins',
-          c.photoCapable(p)
+          c.canBleed
               ? () {
                   c.setPageBleed(!bleed);
                   _sayAbove(context, bleed ? 'White border added.' : 'The photo now fills the page.');
@@ -295,6 +318,8 @@ class _EditorDockState extends ConsumerState<EditorDock> {
               : null,
         ),
         _tool('swap', 'swap', 'Swap', facing ? () => c.swapLayout(spreadOnly: true) : null, semantics: 'Swap the two pages'),
+        _opens(Tray.stickers, 'star'),
+        _opens(Tray.draw, 'pen'),
         _tool('add-item-photo', 'imagePlus', 'Add photo', () => _addBox(ItemKind.photo), semantics: 'Add a photo box'),
         _tool('add-item-text', 'size', 'Add text', () => _addBox(ItemKind.text), semantics: 'Add a text box'),
       ],
@@ -311,6 +336,7 @@ class _EditorDockState extends ConsumerState<EditorDock> {
           _tool('pages', 'pages', 'Pages', () => widget.open(openPages)),
           _opens(Tray.paper, 'paper'),
           _opens(Tray.background, 'grid', label: 'Background'),
+          _opens(Tray.oneLook, 'look', label: 'One look', on: c.photoCount > 0),
           _tool('swap-all', 'swap', 'Swap sides', () {
             c.swapLayout();
             _sayAbove(context, 'Photo and word sides swapped on every spread.');
@@ -352,6 +378,16 @@ class _Tray extends ConsumerWidget {
           ),
         ],
       Tray.fit => _fit(context),
+      Tray.look => _look(),
+      Tray.oneLook => [_OneLook(controller: c)],
+      Tray.stickers => [StickerPicker(onPick: c.addSticker)],
+      Tray.stickerColour => [
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            for (final color in stickerColors) _swatch(color, c.sticker!.color, (v) => c.updateSticker((s) => s.copyWith(color: v))),
+          ]),
+        ],
+      Tray.stickerTurn => _stickerTurn(),
+      Tray.draw => _draw(),
       Tray.write => [it != null ? _ItemText(key: ValueKey(it.id), controller: c) : _PageText(controller: c)],
       Tray.font => [_FontGrid(value: it?.font ?? c.page.textStyle?.font ?? defaultFont, onChanged: (f) => _refused(context, it == null ? c.setTextFont(f) : _set((i) => i.copyWith(font: f))))],
       Tray.size => [
@@ -364,8 +400,15 @@ class _Tray extends ConsumerWidget {
         ],
       Tray.align => [_align(context)],
       Tray.colour => [
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final color in ItemColor.values) _Swatch(color: color, selected: it!.color == color, onTap: () => _set((i) => i.copyWith(color: color))),
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            for (final color in ItemColor.values)
+              _Swatch(
+                key: Key('item-color-${color.name}'),
+                hex: color.hex,
+                label: color.label,
+                selected: it!.color == color,
+                onTap: () => _set((i) => i.copyWith(color: color)),
+              ),
           ]),
         ],
       Tray.titleStyle => [_titleStyle()],
@@ -388,6 +431,96 @@ class _Tray extends ConsumerWidget {
 
   void _refused(BuildContext context, bool fits) {
     if (!fits) _sayAbove(context, 'The words would not fit on this page that way.');
+  }
+
+  static Widget _swatch(String hex, String? value, ValueChanged<String> onPick) =>
+      _Swatch(key: Key('color-${hex.substring(1)}'), hex: hex, label: decorColorNames[hex]!, selected: hex == value, onTap: () => onPick(hex));
+
+  List<Widget> _look() {
+    final c = controller;
+    final photo = c.photo!;
+    return [
+      LookPicker(imageId: photo.imageId, value: photo.look, onChanged: c.setLook),
+      if (photo.look.look == PhotoLook.riso) ...[
+        _gap(12),
+        Text('Two inks', style: zmLabel),
+        _gap(6),
+        InkPicker(value: photo.look.inksOrDefault, onChanged: (i) => c.setLook(photo.look.withInks(i))),
+      ],
+      if (photo.look.look?.usesDots ?? false) ...[
+        _gap(12),
+        LabeledSlider(
+          label: 'Dot size',
+          value: photo.look.dotOrDefault,
+          min: 0,
+          max: 1,
+          step: 0.05,
+          format: (v) => '${(v * 100).round()}',
+          // Hundredths, as the slider's own steps carry rounding errors.
+          onChanged: (v) => c.setLook(c.photo!.look.withDot((v * 100).round() / 100), live: true),
+          onChangeEnd: (_) => c.endLive(),
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _stickerTurn() {
+    final c = controller;
+    final s = c.sticker!;
+    return [
+      LabeledSlider(
+        label: 'Turn',
+        value: s.rotation,
+        min: -180,
+        max: 180,
+        step: 1,
+        format: (v) => '${v.round()}°',
+        onChanged: (v) => c.updateSticker((s) => s.copyWith(rotation: v.roundToDouble()), live: true),
+        onChangeEnd: (_) => c.endLive(),
+      ),
+      LabeledSlider(
+        label: 'Size',
+        value: s.w,
+        min: stickerMinW,
+        max: stickerMaxW,
+        format: (v) => '${(v * 100).round()}%',
+        onChanged: (v) => c.updateSticker((s) => pinchSticker(s, v / s.w, 0), live: true),
+        onChangeEnd: (_) => c.endLive(),
+      ),
+    ];
+  }
+
+  List<Widget> _draw() {
+    final c = controller;
+    final pen = c.pen;
+    void set({StrokeTool? tool, String? color, double? width}) =>
+        c.pen = DrawingPen(tool: tool ?? pen.tool, color: color ?? pen.color, width: width ?? pen.width);
+    return [
+      Segmented<StrokeTool?>(
+        key: const Key('draw-tool'),
+        label: 'Draw with',
+        options: [for (final t in StrokeTool.values) SegOption(t, t.label), const SegOption(null, 'Eraser')],
+        value: pen.tool,
+        onChanged: (t) => t != null ? set(tool: t) : c.pen = DrawingPen(tool: null, color: pen.color, width: pen.width),
+      ),
+      _gap(10),
+      if (pen.tool == null)
+        Text('Rub over a line to remove it.', style: zmNoteInk)
+      else ...[
+        LabeledSlider(
+          label: 'Thickness',
+          value: pen.width,
+          min: DrawingPen.minWidth,
+          max: DrawingPen.maxWidth,
+          step: 0.001,
+          format: (v) => '${(v * 1000).round()}',
+          onChanged: (v) => set(width: (v * 1000).round() / 1000),
+        ),
+        Wrap(spacing: 4, runSpacing: 4, children: [
+          for (final color in penColors) _swatch(color, pen.color, (v) => set(color: v)),
+        ]),
+      ],
+    ];
   }
 
   List<Widget> _crop() {
@@ -429,7 +562,8 @@ class _Tray extends ConsumerWidget {
   List<Widget> _fit(BuildContext context) {
     final c = controller;
     final page = c.item == null;
-    final bleed = page && c.zine.pageFullBleed(c.selected);
+    final edges = page && c.canBleed;
+    final bleed = page && c.bleeds;
     return [
       if (!bleed) ...[
         Text('The photo', style: zmLabel),
@@ -440,9 +574,9 @@ class _Tray extends ConsumerWidget {
           value: c.photo!.mode,
           onChanged: c.setPhotoMode,
         ),
-        if (page) _gap(),
+        if (edges) _gap(),
       ],
-      if (page) ...[
+      if (edges) ...[
         Text('The page', style: zmLabel),
         _gap(6),
         _edges(),
@@ -507,7 +641,7 @@ class _Tray extends ConsumerWidget {
 
   List<Widget> _place(PageItem it) => [
         Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final slot in <ItemSlot?>[null, ...ItemSlot.values])
+          for (final slot in <ItemSlot?>[null, ...ItemSlot.presets])
             ZmChip(label: slot?.label ?? 'Free', selected: it.slot == slot, onPressed: () => controller.placeItem(slot)),
         ]),
         _gap(),
@@ -551,17 +685,23 @@ class _Tray extends ConsumerWidget {
         if (now == 'photo') ...[_gap(), _edges()],
       ];
     }
-    final words = c.role == PageRole.text;
+    final style = c.style;
     return [
-      Segmented<PageRole>(
-        key: const Key('page-kind'),
-        label: 'This page holds',
-        options: const [SegOption(PageRole.photo, 'A photo'), SegOption(PageRole.text, 'Words')],
-        value: c.role,
-        onChanged: c.setPageKind,
-      ),
-      _gap(),
-      if (words) ...[
+      for (var i = 0; i < PageStyle.values.length; i += 4)
+        Padding(
+          padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+          child: IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final s in PageStyle.values.skip(i).take(4)) ...[
+                if (s != PageStyle.values[i]) const SizedBox(width: 8),
+                Expanded(child: _StyleChoice(style: s, selected: s == style, onTap: () => c.setStyle(s))),
+              ],
+            ]),
+          ),
+        ),
+      if (style == PageStyle.across) ...[_gap(10), Text('Keep faces away from the fold.', style: zmNoteInk)],
+      if (style == PageStyle.words) ...[
+        _gap(),
         Segmented<TextMode>(
           key: const Key('text-mode'),
           label: 'Words',
@@ -578,9 +718,87 @@ class _Tray extends ConsumerWidget {
           },
           style: zmNoteInk,
         ),
-      ] else
-        _edges(),
+      ],
     ];
+  }
+}
+
+/// What a page can hold, as a small picture and its name.
+class _StyleChoice extends StatelessWidget {
+  const _StyleChoice({required this.style, required this.selected, required this.onTap});
+
+  final PageStyle style;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        inMutuallyExclusiveGroup: true,
+        checked: selected,
+        label: style.label,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: GestureDetector(
+          key: Key('style-${style.name}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: 2, vertical: selected ? 7 : 8),
+            decoration: optionBox(selected),
+            child: Column(children: [
+              LayoutIcon(style.name, color: Zm.text),
+              const SizedBox(height: 6),
+              Text(style.label, textAlign: TextAlign.center, style: zmLabel.copyWith(fontSize: 13, height: 1.15)),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// One look for every photo in the zine.
+class _OneLook extends StatefulWidget {
+  const _OneLook({required this.controller});
+  final EditorController controller;
+
+  @override
+  State<_OneLook> createState() => _OneLookState();
+}
+
+class _OneLookState extends State<_OneLook> {
+  LookSettings _look = const LookSettings(look: PhotoLook.riso);
+
+  EditorController get c => widget.controller;
+
+  String? get _example =>
+      c.photo?.imageId ?? [for (final p in c.zine.pages) ...[p.photo, for (final it in p.items) it.photo]].nonNulls.firstOrNull?.imageId;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = c.photoCount;
+    final photos = n == 1 ? '1 photo' : '$n photos';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Puts the same look on every photo. Single photos can still differ.', style: zmNoteInk),
+      const SizedBox(height: 10),
+      LookPicker(imageId: _example, value: _look, onChanged: (v) => setState(() => _look = v)),
+      if (_look.look == PhotoLook.riso) ...[
+        const SizedBox(height: 10),
+        InkPicker(value: _look.inksOrDefault, onChanged: (i) => setState(() => _look = _look.withInks(i))),
+      ],
+      const SizedBox(height: 12),
+      ZmButton(
+        key: const Key('one-look-apply'),
+        label: n == 1 ? 'Use on the photo' : 'Use on all $photos',
+        wide: true,
+        onPressed: n == 0
+            ? null
+            : () {
+                c.setLookEverywhere(_look);
+                _sayAbove(context, 'One look on $photos.', action: 'Undo', onAction: c.undo);
+                c.openTray(null);
+              },
+      ),
+    ]);
   }
 }
 
@@ -689,9 +907,10 @@ class _FontGrid extends StatelessWidget {
 }
 
 class _Swatch extends StatelessWidget {
-  const _Swatch({required this.color, required this.selected, required this.onTap});
+  const _Swatch({super.key, required this.hex, required this.label, required this.selected, required this.onTap});
 
-  final ItemColor color;
+  final String hex;
+  final String label;
   final bool selected;
   final VoidCallback onTap;
 
@@ -700,11 +919,10 @@ class _Swatch extends StatelessWidget {
         button: true,
         inMutuallyExclusiveGroup: true,
         checked: selected,
-        label: color.label,
+        label: label,
         excludeSemantics: true,
         onTap: onTap,
         child: GestureDetector(
-          key: Key('item-color-${color.name}'),
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Container(
@@ -715,7 +933,7 @@ class _Swatch extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Color(0xFF000000 | int.parse(color.hex.substring(1), radix: 16)),
+                color: hexColor(hex),
                 border: Border.all(color: Zm.optionBorder, width: Zm.borderWidth),
               ),
             ),

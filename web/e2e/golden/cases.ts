@@ -1,6 +1,7 @@
 // The golden zines for M3 (D14e). The same definitions feed the frozen demo
 // and our pipeline, so any difference in the PDFs comes from the code.
-import { createZine, newPhoto, setPageBleed, setSpanSpread, swapLayout, type Page, type Photo, type Zine } from '../../src/core/model.ts';
+import { createZine, newPhoto, setPageBleed, setPhotoLayout, setSpanSpread, swapLayout, type Page, type Photo, type Zine } from '../../src/core/model.ts';
+import { STICKERS, type Sticker } from '../../src/core/decor.ts';
 import type { FontId, FormatKey, PaperKey, PatternKey, BackgroundSettings } from '../../src/core/config.ts';
 
 export const TEST_IMAGES = ['portrait.png', 'landscape.png', 'square.png', 'small.png'] as const;
@@ -131,8 +132,51 @@ export function goldenCases(): GoldenCase[] {
     for (const p of [2, 4, 6]) z = setSpanSpread(z, p, true);
     return setPageBleed(z, 7, true);
   };
-  cases.push({ name: 'photo-across-mini-a4', zine: spanning(filled('Night Walks', 'mini', 8, 'a4', { background: 'dots', bg: { photoMat: 'plain' } })), test: false, newer: true, webOnly: true });
-  cases.push({ name: 'photo-across-booklet-8-letter', zine: spanning(filled('Field Notes 8', 'booklet', 8, 'letter')), test: false, newer: true, webOnly: true });
+  cases.push({ name: 'photo-across-mini-a4', zine: spanning(filled('Night Walks', 'mini', 8, 'a4', { background: 'dots', bg: { photoMat: 'plain' } })), test: false, newer: true });
+  cases.push({ name: 'photo-across-booklet-8-letter', zine: spanning(filled('Field Notes 8', 'booklet', 8, 'letter')), test: false, newer: true });
+  // Two photos on a page, the second one turned and zoomed.
+  let pair = filled('Two by Two', 'booklet', 8, 'a4');
+  for (const [p, layout] of [[2, 'stacked'], [4, 'sideBySide'], [6, 'stacked']] as const) {
+    pair = setPhotoLayout(pair, p, layout);
+    const second = pair.pages[p - 1]!.items![0]!;
+    setPage(pair, p, { items: [{ ...second, id: `second-${p}`, photo: photo(p) }] });
+  }
+  cases.push({ name: 'two-photos-booklet-8-a4', zine: pair, test: false, newer: true });
+  // Every photo look: on the cover, on pages and in an added box.
+  const looks = filled('Four Looks', 'booklet', 8, 'letter');
+  setPage(looks, 1, { photo: photo(0, { look: 'bw' }) });
+  setPage(looks, 2, { photo: photo(1, { look: 'halftone' }) });
+  setPage(looks, 4, { photo: photo(0, { look: 'riso', dot: 0.7, inks: 1 }) });
+  setPage(looks, 6, { photo: photo(1, { look: 'grain', mode: 'fill' }) });
+  setPage(looks, 7, { textMode: 'blank', items: [{ id: 'box', kind: 'photo', x: 0.1, y: 0.2, w: 0.8, h: 0.5, rotation: 0, photo: photo(0, { look: 'riso', dot: 0 }) }] });
+  cases.push({ name: 'photo-looks-booklet-8-letter', zine: looks, test: false, newer: true });
+  // Every sticker, in its own colour and in another one, and every drawing tool.
+  const decor = filled('Cut and Paste', 'mini', 8, 'a4');
+  const rows = (kinds: readonly string[], cols: number, w: number, h: number, color?: string): Sticker[] =>
+    kinds.map((kind, i) => ({
+      id: kind,
+      kind,
+      x: 0.05 + ((i % cols) * 0.9) / cols,
+      y: 0.05 + Math.floor(i / cols) * (h + 0.03),
+      w,
+      h,
+      rotation: (i * 17) % 40,
+      ...(color && { color }),
+    }));
+  const wave = (dy: number) => Array.from({ length: 24 }, (_, i) => (i % 2 ? dy + 0.05 * Math.sin(i / 2) : 0.1 + i * 0.035));
+  setPage(decor, 2, { stickers: rows(STICKERS.tape, 2, 0.4, 0.08) });
+  setPage(decor, 3, { textMode: 'blank', stickers: rows([...STICKERS.stamps, ...STICKERS.shapes], 3, 0.26, 0.18) });
+  setPage(decor, 4, { stickers: rows([...STICKERS.stamps, ...STICKERS.shapes, 'tape-pink'], 4, 0.2, 0.14, '#0b4a3e') });
+  setPage(decor, 5, { textMode: 'blank', stickers: rows(STICKERS.letters, 6, 0.12, 0.09) });
+  setPage(decor, 6, {
+    drawing: [
+      { tool: 'marker', color: '#f7e65a', width: 0.05, points: wave(0.3) },
+      { tool: 'pen', color: '#b3134f', width: 0.016, points: wave(0.45) },
+      { tool: 'pencil', color: '#141614', width: 0.016, points: wave(0.6) },
+      { tool: 'pen', color: '#1f4fb8', width: 0.05, points: [0.5, 0.8] },
+    ],
+  });
+  cases.push({ name: 'stickers-drawing-mini-a4', zine: decor, test: false, newer: true });
   return cases;
 }
 
