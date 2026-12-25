@@ -3,6 +3,8 @@ import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:posthog_flutter/posthog_flutter.dart';
 
+import '../repositories/zine_repository.dart';
+
 // Lets callers pass a severity to appLog() without importing the SDK.
 export 'package:posthog_flutter/posthog_flutter.dart' show PostHogLogSeverity;
 
@@ -18,6 +20,55 @@ class PosthogEnv {
     'POSTHOG_HOST',
     defaultValue: 'https://us.i.posthog.com',
   );
+}
+
+const usageStatsMetaKey = 'usageStats';
+
+/// Stands in for the build's token in tests.
+@visibleForTesting
+String? postHogTokenForTest;
+String get _token => (postHogTokenForTest ?? PosthogEnv.projectToken).trim();
+
+/// Whether this build can send usage statistics at all. The switch only shows
+/// when it can.
+bool get usageStatsAvailable => _token.isNotEmpty;
+
+/// The person's own choice, off until they agree (the switch under Privacy).
+/// Until then PostHog is not even started, so no id is made and nothing is
+/// sent, error reports included.
+final ValueNotifier<bool> usageStatsAllowed = ValueNotifier(false);
+
+bool get usageStatsOn => usageStatsAllowed.value && usageStatsAvailable;
+
+bool _started = false;
+Future<void> _pending = Future.value();
+
+/// Brings PostHog in line with the current choice. Runs one at a time, so
+/// flicking the switch quickly always ends on the last choice.
+Future<void> _follow() => _pending = _pending.then((_) async {
+      if (usageStatsOn == _started) return;
+      _started = usageStatsOn;
+      if (_started) return setupPostHog(projectToken: _token);
+      // Dropping the random id first: a reset can clear the saved opt-out.
+      for (final step in [Posthog().reset, Posthog().optOut]) {
+        try {
+          await step();
+        } catch (error) {
+          if (kDebugMode) developer.log('PostHog opt-out failed: $error', name: 'PostHog', level: 1000);
+        }
+      }
+    });
+
+/// Reads the saved choice at start-up and starts PostHog only after a yes.
+Future<void> loadUsageStatsChoice(ZineRepository repo) async {
+  usageStatsAllowed.value = await repo.getMeta(usageStatsMetaKey) == true;
+  await _follow();
+}
+
+/// The switch was turned on or off.
+Future<void> setUsageStatsAllowed(ZineRepository repo, bool allowed) async {
+  usageStatsAllowed.value = allowed;
+  await Future.wait([repo.setMeta(usageStatsMetaKey, allowed), _follow()]);
 }
 
 /// Sets up the PostHog Flutter SDK manually from Dart when configured.
@@ -69,6 +120,7 @@ Future<void> setupPostHog({
 
   try {
     await Posthog().setup(config);
+    await Posthog().optIn(); // the SDK remembers an earlier opt-out
     appLog('app started');
   } catch (error) {
     // Analytics must never stop the app from starting.
@@ -83,7 +135,7 @@ Future<void> setupPostHog({
 /// person property, never the distinct id. Call once after sign-in succeeds.
 /// Never throws and does nothing when PostHog is not configured.
 Future<void> identifyPostHogUser(String userId, {String? email}) async {
-  if (userId.isEmpty || PosthogEnv.projectToken.trim().isEmpty) return;
+  if (userId.isEmpty || !usageStatsOn) return;
   try {
     await Posthog().identify(
       userId: userId,
@@ -102,7 +154,7 @@ Future<void> identifyPostHogUser(String userId, {String? email}) async {
 /// signed-in account once identified, anonymous before). Never throws and does
 /// nothing when PostHog is not configured. Keep PII out of [properties].
 void captureEvent(String event, [Map<String, Object>? properties]) {
-  if (PosthogEnv.projectToken.trim().isEmpty) return;
+  if (!usageStatsOn) return;
   Posthog().capture(eventName: event, properties: properties).catchError((Object error) {
     if (kDebugMode) {
       developer.log('PostHog capture failed: $error', name: 'PostHog', level: 900);
@@ -120,7 +172,7 @@ void appLog(
   PostHogLogSeverity level = PostHogLogSeverity.info,
   Map<String, Object>? attributes,
 }) {
-  if (PosthogEnv.projectToken.trim().isEmpty) return;
+  if (!usageStatsOn) return;
   try {
     Posthog().captureLog(body: body, level: level, attributes: attributes);
   } catch (error) {
@@ -132,7 +184,7 @@ void appLog(
 
 /// Starts a fresh anonymous identity after sign-out. Never throws.
 Future<void> resetPostHogUser() async {
-  if (PosthogEnv.projectToken.trim().isEmpty) return;
+  if (!usageStatsOn) return;
   try {
     await Posthog().reset();
   } catch (error) {

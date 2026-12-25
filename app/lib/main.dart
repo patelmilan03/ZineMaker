@@ -12,9 +12,9 @@ import 'ui/home/widgets/home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await setupPostHog();
   final services = await AppServices.open();
   await loadSavedTheme(services.repo);
+  await loadUsageStatsChoice(services.repo);
   runApp(ProviderScope(
     overrides: [appServicesProvider.overrideWithValue(services)],
     child: const ZineMakerApp(),
@@ -29,6 +29,8 @@ class ZineMakerApp extends StatefulWidget {
 }
 
 class _ZineMakerAppState extends State<ZineMakerApp> with WidgetsBindingObserver {
+  late final _screens = PosthogObserver();
+
   @override
   void initState() {
     super.initState();
@@ -45,13 +47,13 @@ class _ZineMakerAppState extends State<ZineMakerApp> with WidgetsBindingObserver
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: Zm.listenable,
-        builder: (context, _, _) => MaterialApp(
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([Zm.listenable, usageStatsAllowed]),
+        builder: (context, _) => MaterialApp(
           title: app.name,
           debugShowCheckedModeBanner: false,
           theme: zmTheme(),
-          navigatorObservers: [if (PosthogEnv.projectToken.trim().isNotEmpty) PosthogObserver()],
+          navigatorObservers: [if (usageStatsOn) _screens],
           home: const HomeScreen(),
         ),
       );
