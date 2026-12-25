@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/services/pro_service.dart';
 import '../../domain/core/config.dart';
@@ -22,6 +23,9 @@ import 'zm_icons.dart';
 import 'zm_widgets.dart';
 
 String formatLabelOf(Zine z) => formatLabel(z.format, z.paper);
+
+Future<void> _openSite(String page) =>
+    launchUrl(Uri.parse('https://zinemaker-3q0.pages.dev/$page'), mode: LaunchMode.externalApplication);
 
 void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId)? onSamplesAdded}) {
   final library = ref.read(libraryProvider);
@@ -77,12 +81,17 @@ void openPrivacy(BuildContext context) => showZmSheet<void>(
       title: 'Privacy',
       builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final line in const [
-          'Your zines and photos are kept on this phone. Nothing is uploaded.',
-          'There is no account and no tracking. Making, printing and folding work in flight mode.',
+          'Your zines and photos are kept on this phone. We never receive them.',
+          'If your phone’s own backup is on, Android may include them in the backup in your Google account.',
+          'You don’t need an account, and there are no ads. Making, printing and folding work in flight mode.',
           'A file only leaves the phone when you print, save or share it.',
           'Deleting the app deletes your zines, so save the ones you want to keep.',
         ])
           Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(line)),
+        Wrap(spacing: 16, children: [
+          LinkButton(label: 'Privacy policy', color: Zm.ink, onPressed: () => _openSite('privacy')),
+          LinkButton(label: 'Terms of use', color: Zm.ink, onPressed: () => _openSite('terms')),
+        ]),
       ]),
     );
 

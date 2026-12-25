@@ -1,0 +1,8 @@
+:root { color-scheme: light; }
+body { margin: 0; background: #f6f4f1; color: #2c2a38; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 28px; line-height: 1.25; margin: 16px 0 4px; }
+h2 { font-size: 19px; margin: 28px 0 6px; }
+a { color: #4a4778; }
+li { margin-bottom: 6px; }
+.updated { color: #5f5c70; margin-top: 0; }

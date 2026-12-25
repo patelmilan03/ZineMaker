@@ -159,6 +159,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           testBtn,
           testNote,
           result,
+          h('p', { class: 'note storage-note', text: 'Your zine is saved only in this browser, and clearing its data deletes it. Keep the PDF as your copy.' }),
           h('p', { class: 'privacy dark' }, icon('shield', 16), h('span', { text: 'Your export is made on this device. Your photos are never uploaded.' })),
         ),
       ),
