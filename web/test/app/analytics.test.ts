@@ -45,6 +45,6 @@ test('with a key, one request without cookies; a failure stays quiet', async () 
 
 test('the site headers let the counts through', () => {
   const headers = fs.readFileSync(new URL('../../public/_headers', import.meta.url), 'utf8');
-  const connect = /connect-src ([^;]*)/.exec(headers)?.[1].split(' ');
+  const connect = /connect-src ([^;]*)/.exec(headers)?.[1]?.split(' ');
   expect(connect).toContain(ANALYTICS_HOST);
 });
