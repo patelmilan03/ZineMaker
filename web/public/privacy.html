@@ -27,7 +27,7 @@
       <p>Sentry sees your IP address when it receives the report, and we tell it not to store it. We do not put your photos, your words, your zines’ names, file names or your email address in these reports. No report is sent when you just use the app.</p>
 
       <h2>If you used a Pro key</h2>
-      <p>Everything is free now, so the current app no longer asks for a Pro key. If you entered one in an earlier version, the app sent the key and a random ID for your device to our server on Cloudflare. We store a hash of the key, that device ID, the date it was used, and a note of who the key was given to. To stop guessing, we kept a short-lived count of attempts against a hash of your IP address.</p>
+      <p>Everything is free now, so the current app no longer asks for a Pro key. If you entered one in an earlier version, the app sent the key and a random ID for your device to our server on Cloudflare. We store a hash of the key, that device ID, the date it was used, and a note of who the key was given to. To stop guessing, we count attempts per hour against a hash of your IP address. Old counts are not removed on a schedule: they are cleared as later attempts come in, so one can stay for weeks.</p>
 
       <h2>If you signed in</h2>
       <p>The current app does not offer sign-in. If you signed in to an earlier version, that used Google, through Supabase. We received and store your email address and the basic profile details Google shared, such as your name and picture, together with your Pro status and which Pro keys are linked to the account. The server is in Japan. Until you sign out, the website keeps your sign-in in your browser and the Android app keeps it in encrypted storage.</p>
@@ -45,8 +45,16 @@
       </ul>
       <p>We do not sell your data.</p>
 
+      <h2>Why we use data, and where</h2>
+      <p>We use technical data and crash reports to keep AmaaZine working and secure, which is our legitimate interest. We use account and Pro key data to provide what you asked for. Our providers may process data outside your country, including in Japan and the United States.</p>
+
       <h2>Keeping and deleting data</h2>
       <p>Account data is kept until you delete the account. To delete it, email us. If you are still signed in on Android, you can also open the menu, choose “Account”, then “Delete account”. To remove a Pro key record or ask what we hold about you, email miiiicasso.dev@gmail.com.</p>
+
+      <p>Pro key records are kept until you ask us to delete them. If you email us, we keep your message only as long as we need it to help you.</p>
+
+      <h2>Your rights</h2>
+      <p>You can ask to see, correct or delete the data we hold about you, or object to how we use it. Email us and we will reply within 30 days. You can also complain to the data protection authority where you live.</p>
 
       <h2>Children</h2>
       <p>Accounts are not meant for children under 18 without a parent or guardian’s permission.</p>
