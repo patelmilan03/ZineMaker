@@ -627,6 +627,10 @@ FormatChange changeFormat(Zine zine, ZineFormat format, int pageCount) {
       zine.copyWith(format: format, pageCount: count, pages: [old.first, ...inner, old.last], swappedSpreads: swapped), lost);
 }
 
+/// Only a stapled booklet can get more or fewer pages; a mini-zine and a single
+/// folio (four pages) have a fixed number.
+bool canChangePages(Zine zine) => zine.format == ZineFormat.booklet && zine.pageCount > 4;
+
 /// Swap photo/text sides: flips the layout and moves page content along.
 Zine swapLayout(Zine zine) {
   final pages = List<Page>.of(zine.pages);

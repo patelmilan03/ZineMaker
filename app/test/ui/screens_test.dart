@@ -559,6 +559,25 @@ void main() {
       expect((z.paper, zineBackground(z).pattern), (Paper.letter, PatternKey.dots));
     });
 
+    testWidgets('the editor changes a booklet’s page count but never the format (#284)', (tester) async {
+      await open(tester, _zine('Grow', format: ZineFormat.booklet));
+      await tapKey(tester, 'tab-zine');
+      expect(find.byKey(const Key('tool-format')), findsNothing);
+      await tapKey(tester, 'tool-page-count');
+      await tap(tester, find.text('12 pages'));
+      await tapKey(tester, 'apply-pages');
+      final z = await stored(tester);
+      expect((z.format, z.pageCount), (ZineFormat.booklet, 12));
+    });
+
+    testWidgets('a mini-zine has no page count tool (#284)', (tester) async {
+      await open(tester, _zine('Fixed'));
+      await tapKey(tester, 'tab-zine');
+      expect(find.byKey(const Key('tool-pages')), findsOneWidget);
+      expect(find.byKey(const Key('tool-page-count')), findsNothing);
+      expect(find.byKey(const Key('tool-format')), findsNothing);
+    });
+
     testWidgets('pages change order in the grid, as one undo step', (tester) async {
       final z = _zine('Order');
       await open(tester, z.copyWith(pages: [for (final (i, p) in z.pages.indexed) p.copyWith(caption: 'p${i + 1}')]));
@@ -677,19 +696,29 @@ void main() {
     });
   });
 
-  testWidgets('More > Change format asks first when pages would go', (tester) async {
+  testWidgets('More > Number of pages asks first when pages would go; the format stays (#284)', (tester) async {
     final big = changeFormat(_zine('Big', format: ZineFormat.booklet), ZineFormat.booklet, 12).zine;
-    // A caption on page 9, which a mini-zine has no room for.
+    // A caption on page 9, which eight pages have no room for.
     await start(tester, [big.copyWith(pages: [for (final (i, p) in big.pages.indexed) i == 8 ? p.copyWith(caption: 'page nine') : p])]);
     await tap(tester, find.byTooltip('More'));
-    await tap(tester, find.text('Change format'));
-    await tap(tester, find.text('Mini-zine'));
-    await tapKey(tester, 'apply-format');
+    expect(find.text('Change format'), findsNothing);
+    await tap(tester, find.text('Number of pages'));
+    expect(find.text('Mini-zine'), findsNothing);
+    expect(find.text('4 pages'), findsNothing);
+    await tap(tester, find.text('8 pages'));
+    await tapKey(tester, 'apply-pages');
     expect(find.text('Page 9 has content and will be removed.'), findsOneWidget);
     await tap(tester, find.text('Remove and change'));
     final saved = (await all(tester)).single;
-    expect((saved.format, saved.pageCount), (ZineFormat.mini, 8));
-    expect(find.text('Mini-zine, 8 pages'), findsOneWidget);
+    expect((saved.format, saved.pageCount), (ZineFormat.booklet, 8));
+  });
+
+  testWidgets('a mini-zine has no page count to change (#284)', (tester) async {
+    await start(tester, [_zine('Small')]);
+    await tap(tester, find.byTooltip('More'));
+    expect(find.text('Rename'), findsOneWidget);
+    expect(find.text('Number of pages'), findsNothing);
+    expect(find.text('Change format'), findsNothing);
   });
 
   testWidgets('rename dialog closes without a disposed-controller error (#62)', (tester) async {

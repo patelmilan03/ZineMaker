@@ -662,11 +662,11 @@ class EditorController extends ChangeNotifier {
     _changed();
   }
 
-  /// Switch format or page count (see core changeFormat). Undoable; the
+  /// Change a booklet's page count (see core changeFormat). Undoable; the
   /// selection follows (the back cover stays selected if it was).
-  FormatChange changeFormat(ZineFormat format, int pageCount) {
+  FormatChange changePageCount(int pageCount) {
     final oldCount = zine.pageCount;
-    final r = core.changeFormat(zine, format, pageCount);
+    final r = core.changeFormat(zine, zine.format, pageCount);
     _selected = _mapPage(_selected, oldCount, r.zine.pageCount);
     _history.breakCoalescing();
     _commit(r.zine);

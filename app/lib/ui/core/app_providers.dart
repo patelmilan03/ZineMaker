@@ -301,11 +301,11 @@ class Library extends _$Library {
     await save(zine.copyWith(name: v, nameLinked: false, updatedAt: DateTime.now().millisecondsSinceEpoch));
   }
 
-  /// Switches a zine's format or page count from the library (not undoable;
+  /// Changes a booklet's page count from the library (not undoable;
   /// the sheet asks first when pages would be lost). Photos only the dropped
   /// pages used are deleted.
-  Future<void> changeFormat(Zine zine, ZineFormat format, int pageCount) async {
-    final r = core.changeFormat(zine, format, pageCount);
+  Future<void> changePageCount(Zine zine, int pageCount) async {
+    final r = core.changeFormat(zine, zine.format, pageCount);
     await save(r.zine.copyWith(updatedAt: DateTime.now().millisecondsSinceEpoch));
     await _s.images.deleteUnused(zine.id, {...imageIdsOf(r.zine), ?_now.shelfPhotos[zine.id]});
   }

@@ -304,11 +304,12 @@ class _EditorDockState extends ConsumerState<EditorDock> {
 
   (List<Widget>, List<Widget>) _zineTools() => (
         [
-          _tool('format', 'format', 'Format', () async {
-            final choice = await pickFormat(context, ref, c.zine);
-            if (choice != null) c.changeFormat(choice.format, choice.pageCount);
-          }),
           _tool('pages', 'pages', 'Pages', () => widget.open(openPages)),
+          if (canChangePages(c.zine))
+            _tool('page-count', 'plus', 'Page count', () async {
+              final count = await pickPageCount(context, c.zine);
+              if (count != null) c.changePageCount(count);
+            }, semantics: 'Change the number of pages'),
           _opens(Tray.paper, 'paper'),
           _opens(Tray.background, 'grid', label: 'Background'),
           _tool('swap-all', 'swap', 'Swap sides', () {

@@ -13,7 +13,7 @@ import '../../data/services/whats_new.dart';
 import '../../domain/core/config.dart';
 import '../../domain/core/model.dart';
 import '../../domain/core/pro_key.dart';
-import '../../domain/core/model.dart' as core show changeFormat;
+import '../../domain/core/model.dart' as core show canChangePages, changeFormat;
 import '../../routing/routes.dart';
 import '../../version.dart';
 import '../account/widgets/account_sheets.dart';
@@ -307,14 +307,15 @@ void openMore(BuildContext context, WidgetRef ref, Zine zine, {void Function(Str
         if (library.shelfPhotos.containsKey(zine.id))
           ListItem(icon: 'image', title: 'Show the drawn cover again', onTap: () => go(() => notifier.removeShelfPhoto(zine.id))),
         ListItem(icon: 'rename', title: 'Rename', onTap: () => go(() => renameFlow(context, ref, zine))),
-        ListItem(
-          icon: 'format',
-          title: 'Change format',
-          onTap: () => go(() async {
-            final choice = await pickFormat(context, ref, zine);
-            if (choice != null) await notifier.changeFormat(zine, choice.format, choice.pageCount);
-          }),
-        ),
+        if (core.canChangePages(zine))
+          ListItem(
+            icon: 'pages',
+            title: 'Number of pages',
+            onTap: () => go(() async {
+              final count = await pickPageCount(context, zine);
+              if (count != null) await notifier.changePageCount(zine, count);
+            }),
+          ),
         ListItem(
           icon: 'copy',
           title: 'Duplicate',
@@ -388,64 +389,35 @@ Future<bool> openFoldSteps(BuildContext context, {required bool mini, String? no
   return done ?? false;
 }
 
-/// Asks for a new format and page count for [zine]. When some pages with
-/// content would not fit, names them and asks to confirm. Returns null when
-/// cancelled or unchanged.
-Future<({ZineFormat format, int pageCount})?> pickFormat(BuildContext context, WidgetRef ref, Zine zine) async {
-  var format = zine.format;
+/// Asks how many pages a stapled booklet has; its format stays (#282, #284).
+/// When some pages with content would not fit, names them and asks to confirm.
+/// Returns null when cancelled or unchanged.
+Future<int?> pickPageCount(BuildContext context, Zine zine) async {
   var pages = zine.pageCount;
-  final picked = await showZmSheet<({ZineFormat format, int pageCount})>(
+  final picked = await showZmSheet<int>(
     context,
-    title: 'Change format',
+    title: 'Number of pages',
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) {
-        Widget card(ZineFormat f, String title, String text) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: OptionCard(
-                leading: ZmIcon(f == ZineFormat.mini ? 'fold' : 'book', size: 28, color: Zm.text),
-                title: title,
-                text: text,
-                selected: f == format,
-                onTap: () => setState(() {
-                  format = f;
-                  if (f == ZineFormat.mini) pages = 8;
-                }),
-              ),
-            );
-        final changed = format != zine.format || pages != zine.pageCount;
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          card(ZineFormat.mini, 'Mini-zine', 'One sheet, 8 small pages. Fold it, make one cut, no staples.'),
-          card(ZineFormat.booklet, 'Stapled booklet', 'Sheets folded in half and stapled on the fold. Pages come in fours.'),
-          if (format == ZineFormat.booklet) ...[
-            Text('Pages', style: zmLabel),
-            const SizedBox(height: 6),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final n in formats[ZineFormat.booklet]!.pageCounts)
-                ZmChip(
-                  label: '$n pages',
-                  selected: n == pages,
-                  onPressed: () {
-                    setState(() => pages = n);
-                  },
-                ),
-            ]),
-          ],
-          const SizedBox(height: 10),
-          Text('The cover and back cover stay. Inner pages keep their order; extra pages are added blank before the back cover.',
-              style: zmNoteInk),
-          const SizedBox(height: 14),
-          ZmButton(
-            key: const Key('apply-format'),
-            label: 'Change format',
-            wide: true,
-            onPressed: changed ? () => Navigator.pop(ctx, (format: format, pageCount: pages)) : null,
-          ),
-        ]);
-      },
+      builder: (ctx, setState) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final n in formats[ZineFormat.booklet]!.pageCounts)
+            if (n >= 8) ZmChip(label: '$n pages', selected: n == pages, onPressed: () => setState(() => pages = n)),
+        ]),
+        const SizedBox(height: 10),
+        Text('The cover and back cover stay. Inner pages keep their order; extra pages are added blank before the back cover.',
+            style: zmNoteInk),
+        const SizedBox(height: 14),
+        ZmButton(
+          key: const Key('apply-pages'),
+          label: 'Change pages',
+          wide: true,
+          onPressed: pages == zine.pageCount ? null : () => Navigator.pop(ctx, pages),
+        ),
+      ]),
     ),
   );
   if (picked == null || !context.mounted) return null;
-  final lost = core.changeFormat(zine, picked.format, picked.pageCount).lostPages;
+  final lost = core.changeFormat(zine, zine.format, picked).lostPages;
   if (lost.isNotEmpty) {
     final list = lost.length == 1 ? 'Page ${lost.first}' : 'Pages ${lost.sublist(0, lost.length - 1).join(', ')} and ${lost.last}';
     final ok = await confirmDialog(
