@@ -347,6 +347,10 @@ test('front page: a still picture without a graphics chip, then opens the app', 
   await page.getByRole('button', { name: 'Privacy' }).click();
   await expect(page.locator('.sheet')).toContainText('never uploaded');
   await page.getByRole('button', { name: 'Close' }).click();
+  // With no scene to play, the hero's button goes to the steps.
+  await page.getByRole('button', { name: 'See how a zine is made' }).click();
+  await expect(page.getByRole('heading', { name: 'How it works' })).toBeInViewport();
+  await page.locator('.landing').evaluate((el) => el.scrollTo({ top: 0 }));
   await page.getByRole('button', { name: 'Open the app' }).first().click();
   await expect(page).toHaveURL(/\/library$/);
   await expect(page.locator('.zine3d')).toHaveCount(3, { timeout: 30_000 });
@@ -364,6 +368,45 @@ test('front page: the menu bar leaves on the way down and returns on the way up'
   await expect(bar).toHaveAttribute('data-state', 'paper');
   await scrollBy(-2000);
   await expect(bar).toHaveAttribute('data-state', 'top');
+});
+
+test('front page: the scene plays by itself until the visitor takes over', async ({ page }) => {
+  // Say there is a graphics chip, but keep the 3D scene from arriving: the page then waits for it.
+  await page.addInitScript(() => {
+    const canvas = HTMLCanvasElement.prototype;
+    const context = canvas.getContext as (this: HTMLCanvasElement, ...a: unknown[]) => unknown;
+    const gl = { getExtension: () => null, getParameter: () => 'Test GPU', RENDERER: 0 };
+    canvas.getContext = function (this: HTMLCanvasElement, type: string, o?: object) {
+      return type === 'webgl2' ? gl : context.call(this, type, o);
+    } as typeof canvas.getContext;
+  });
+  await page.route(/\/scene[^/]*\.(ts|js)/, () => {});
+  await page.goto('/');
+  await expect(page.locator('.lp-lay.in')).toHaveCount(1);
+  const top = () => page.locator('.landing').evaluate((el) => el.scrollTop);
+  const isStill = async () => {
+    const at = await top();
+    await page.waitForTimeout(300);
+    expect(await top()).toBe(at);
+  };
+  const watch = page.getByRole('button', { name: 'See how a zine is made' });
+  await isStill();
+  await watch.click();
+  await expect.poll(top).toBeGreaterThan(60);
+  await page.keyboard.press('Shift');
+  await isStill();
+  // From the keyboard, the same button starts it and stops it.
+  const before = await top();
+  await watch.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(top).toBeGreaterThan(before + 60);
+  await page.keyboard.press('Enter');
+  await isStill();
+  // It waits where the pictures end, rather than playing on without the scene.
+  await page.locator('.landing').evaluate((el) => el.scrollTo({ top: 3.3 * el.clientHeight }));
+  await watch.evaluate((el: HTMLElement) => el.click());
+  await expect(page.locator('.lp-desk.late')).toHaveCount(1, { timeout: 15_000 });
+  await isStill();
 });
 
 test('front page: the 3D desk loads', async ({ page }, info) => {
