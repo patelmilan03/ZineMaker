@@ -57,6 +57,15 @@ class EditHistory<T> {
     _runAt = coalesceKey == null ? null : now;
   }
 
+  /// Change the current value inside its own step: something worked out from
+  /// the last edit a moment later, which undo takes away together with it.
+  void amend(T Function(T) f) {
+    final live = !_same(_present, _stepStart);
+    final next = f(_present);
+    _stepStart = live ? f(_stepStart) : next;
+    _present = next;
+  }
+
   void breakCoalescing() {
     _runKey = null;
     _runAt = null;

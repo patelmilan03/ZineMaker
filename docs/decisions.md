@@ -718,3 +718,12 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - Older versions don't know the value: the website draws the title in solid white, the app in outline. The words stay on the page either way.
 - The label cases have print goldens but are not compared with the frozen demo, which has no label.
 - The samples are the same three names with new pages, one list per platform. A line of words under a photo is an added text box, because photo pages have no caption of their own.
+
+## D29. Single covers, page styles and the title's colour (#212, #249 to #253, #282)
+
+- The editor shows each cover on its own, at the same size as an inside page. The back-and-front sheet at both ends is gone. The print sheets are unchanged.
+- An inner page has one style out of eight. Two stacked, side by side, big and small, and four always keep the margins; full page is the full-bleed style. Web first; Android gets them separately.
+- A style with fewer places than the page has photos keeps the extra ones as `parked` items: not drawn, not printed, and back in place when a bigger style is picked. A version that doesn't know `parked` draws them where they were.
+- A title written on a full-page cover photo (outline or solid) is black or white. The brightness of the photo behind the title decides, by whichever has the higher WCAG contrast. It is checked after each change to the cover photo, not while typing, so an older cover keeps its colour. The result is stored (`titleInk`) so print and both platforms agree; `titleInkFixed` marks a colour picked by hand. The label is always dark on white and needs no check.
+- The new print goldens have no counterpart in the frozen demo. The page styles are `webOnly` until Android has them; the black titles are compared on both.
+- A zine keeps the format it was made with (Milan, #282). This replaces the format part of "Changing a zine's format or page count" (D19) on the web: the editor shows the format, and the library menu no longer offers to change it. A stapled booklet can still get more or fewer pages from both places. Android still has "Change format".

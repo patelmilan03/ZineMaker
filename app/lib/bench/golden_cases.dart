@@ -156,5 +156,10 @@ List<GoldenCase> goldenCases() {
     'label-title-booklet-8-letter',
     label(_filled('A Very Long Road Trip Through Three Countries', ZineFormat.booklet, 8, Paper.letter), FontId.condensed),
   ));
+  // Black lettering straight on a full-page cover photo (#249), solid and hollow.
+  Zine black(Zine z, TitleStyle style) =>
+      _setPage(z, 1, (pg) => pg.copyWith(bleed: true)).copyWith(titleStyle: style).withTitleInk(TitleInk.black, fixed: false);
+  cases.add(GoldenCase('black-title-mini-a4', black(_filled('Night Walks', ZineFormat.mini, 8, Paper.a4), TitleStyle.white)));
+  cases.add(GoldenCase('black-title-booklet-8-letter', black(_filled('Field Notes 8', ZineFormat.booklet, 8, Paper.letter), TitleStyle.outline)));
   return cases;
 }

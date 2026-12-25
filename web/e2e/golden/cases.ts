@@ -1,6 +1,6 @@
 // The golden zines for M3 (D14e). The same definitions feed the frozen demo
 // and our pipeline, so any difference in the PDFs comes from the code.
-import { createZine, newPhoto, setPageBleed, setSpanSpread, swapLayout, type Page, type Photo, type Zine } from '../../src/core/model.ts';
+import { createZine, newPhoto, setPageBleed, setPageStyle, setSpanSpread, swapLayout, type Page, type Photo, type Zine } from '../../src/core/model.ts';
 import type { FontId, FormatKey, PaperKey, PatternKey, BackgroundSettings } from '../../src/core/config.ts';
 
 export const TEST_IMAGES = ['portrait.png', 'landscape.png', 'square.png', 'small.png'] as const;
@@ -133,6 +133,28 @@ export function goldenCases(): GoldenCase[] {
   };
   cases.push({ name: 'photo-across-mini-a4', zine: spanning(filled('Night Walks', 'mini', 8, 'a4', { background: 'dots', bg: { photoMat: 'plain' } })), test: false, newer: true, webOnly: true });
   cases.push({ name: 'photo-across-booklet-8-letter', zine: spanning(filled('Field Notes 8', 'booklet', 8, 'letter')), test: false, newer: true, webOnly: true });
+  // Several photos on a page (#250): each layout, with Fit, turns and an empty place, which prints as paper.
+  const layouts = (z: Zine): Zine => {
+    (['four', 'bigSmall', 'stacked', 'sideBySide'] as const).forEach((style, i) => {
+      const p = i + 2;
+      z = setPageStyle(z, p, style);
+      setPage(z, p, { photo: photo(i) });
+      z.pages[p - 1]!.items = z.pages[p - 1]!.items!.map((it, n) => ({ ...it, id: `i${p}${n}`, photo: n === 2 ? null : photo(i + n + 1) }));
+    });
+    return z;
+  };
+  cases.push({ name: 'photo-layouts-mini-a4', zine: layouts(filled('Night Walks', 'mini', 8, 'a4')), test: false, newer: true, webOnly: true });
+  cases.push({ name: 'photo-layouts-booklet-8-letter', zine: layouts(filled('Field Notes 8', 'booklet', 8, 'letter')), test: false, newer: true, webOnly: true });
+  // Black lettering straight on a full-page cover photo (#249), hollow and solid.
+  const black = (z: Zine, titleStyle?: 'white'): Zine => {
+    z.pages[0]!.bleed = true;
+    z.titleInk = 'black';
+    if (titleStyle) z.titleStyle = titleStyle;
+    else delete z.titleStyle;
+    return z;
+  };
+  cases.push({ name: 'black-title-mini-a4', zine: black(filled('Night Walks', 'mini', 8, 'a4'), 'white'), test: false, newer: true });
+  cases.push({ name: 'black-title-booklet-8-letter', zine: black(filled('Field Notes 8', 'booklet', 8, 'letter')), test: false, newer: true });
   return cases;
 }
 

@@ -1,6 +1,6 @@
 // Background (paper style) controls: pattern pickers and the zine-wide sheet.
 // Ported from the demo's ui/background.js.
-import { h, icon, segmented, slider, type SegOption } from './dom.ts';
+import { h, helpTip, icon, segmented, slider, type SegOption } from './dom.ts';
 import { BACKGROUND, type BackgroundSettings, type InkKey, type PatternKey, type PhotoMat } from '../core/config.ts';
 import { zineBackground, type Zine } from '../core/model.ts';
 import type { App } from '../app/app.ts';
@@ -131,9 +131,8 @@ export function backgroundSettingsControls({ app, zine, onChange, onResetPages, 
     h(
       'div',
       { class: 'group' },
-      h('p', { class: 'field-label', text: 'All pages' }),
+      h('div', { class: 'label-row' }, h('p', { class: 'field-label', text: 'All pages' }), helpTip('All pages', 'Any page can still pick its own background.')),
       pattern,
-      h('p', { class: 'note', text: 'Any page can still pick its own background.' }),
       reset,
     ),
     h('div', { class: 'group' }, h('p', { class: 'field-label', text: 'Around photos in Fit mode' }), mat),

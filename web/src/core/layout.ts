@@ -17,8 +17,11 @@ export interface Box {
 
 export type PageRole = 'cover' | 'photo' | 'text' | 'back';
 
-/** Two photos on one page, side by side or one above the other. The second photo is a page item in the other half. */
-export type PhotoLayout = 'sideBySide' | 'stacked';
+/** Several photos on one page. The page's own photo takes the first place; the others are page items in the remaining ones. */
+export type PhotoLayout = 'sideBySide' | 'stacked' | 'bigSmall' | 'four';
+/** Big and small: the big photo's share of the height, and the small one's share of the width. */
+export const BIG_HEIGHT = 5 / 7;
+export const SMALL_WIDTH = 9 / 16;
 /** One photo running across two facing pages: which half of it this page shows. */
 export type SpanSide = 'left' | 'right';
 export interface BoxOptions {
@@ -83,8 +86,9 @@ export function pageBoxes(role: PageRole, pageWmm: number, pageHmm: number, full
     const gap = m / 2;
     const iw = W - 2 * m;
     const ih = H - 2 * m;
-    if (opts.layout === 'sideBySide') return { photo: { x: m, y: m, w: (iw - gap) / 2, h: ih } };
-    return { photo: { x: m, y: m, w: iw, h: (ih - gap) / 2 } };
+    const w = opts.layout === 'sideBySide' || opts.layout === 'four' ? (iw - gap) / 2 : iw;
+    const h = opts.layout === 'sideBySide' ? ih : (ih - gap) * (opts.layout === 'bigSmall' ? BIG_HEIGHT : 1 / 2);
+    return { photo: { x: m, y: m, w, h } };
   }
   if (fullBleed && (role === 'cover' || role === 'photo')) {
     // Photo runs edge to edge. On the cover the title sits over its lower part.

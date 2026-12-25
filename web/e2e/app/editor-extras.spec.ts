@@ -21,8 +21,7 @@ test('back cover has no swap, boxes snap to the centre, JPEG is one printable sh
   await page.getByRole('button', { name: 'Pages 2–3', exact: true }).click();
   await page.getByTestId('open-zine').click();
   await expect(swap).toHaveCount(2);
-  await page.getByRole('button', { name: 'Cover sheet, back and front cover', exact: true }).click();
-  await page.locator('.pg[data-page="8"]').click();
+  await page.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: 'Back cover', exact: true }).click();
   await page.locator('.panel').getByRole('radio', { name: 'Photo', exact: true }).click();
   await expect(page.locator('.panel-sub')).toHaveText('Page 8 · photo page');
   await page.getByTestId('open-zine').click();

@@ -385,6 +385,7 @@ function itemTextLayout(item: PageItem, box: Box, pageW: number): PageTextLayout
 
 function drawItem(ctx: CanvasRenderingContext2D, item: PageItem, W: number, H: number, k: number, opts: DrawOptions): void {
   const target = opts.target ?? 'screen';
+  if (item.parked) return;
   const b = itemBox(item, W, H);
   const box = contentBox(item, W, H);
   ctx.save();
@@ -486,19 +487,38 @@ export function drawPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: 
     ctx.fillRect(x * k, y * k, w * k, h * k);
     drawTextLayout(ctx, t, k, INK_COLOR);
   } else if (bleedTitle && t) {
-    if (titleStyle !== 'none') drawTextLayout(ctx, t, k, '#ffffff', titleStyle === 'outline');
+    if (titleStyle !== 'none') drawTextLayout(ctx, t, k, zine.titleInk === 'black' ? INK_COLOR : '#ffffff', titleStyle === 'outline');
   } else if (t) drawTextLayout(ctx, t, k, INK_COLOR);
   else if (target === 'screen') {
     if (role === 'cover') drawHint(ctx, 'Title', boxes.title!, k, 'left', 'middle');
     if (role === 'text' && page.textMode === 'caption') drawHint(ctx, 'Caption…', boxes.caption!, k, 'left', 'bottom');
     if (role === 'text' && page.textMode === 'full') drawHint(ctx, 'Your text…', boxes.full!, k, 'left', 'top');
-    if (role === 'text' && page.textMode === 'blank' && !page.items?.length) drawHint(ctx, 'Blank page', { x: 0, y: 0, w: W, h: H }, k, 'center', 'middle');
+    if (role === 'text' && page.textMode === 'blank' && !page.items?.some((it) => !it.parked)) drawHint(ctx, 'Blank page', { x: 0, y: 0, w: W, h: H }, k, 'center', 'middle');
   }
 
   for (const item of page.items ?? []) drawItem(ctx, item, W, H, k, opts);
 
   ctx.restore();
   return info;
+}
+
+/** The photo under a full-page cover's title, small, as RGBA pixels; null while there is no photo to read. */
+export function photoUnderTitle(zine: Zine, getImage: NonNullable<DrawOptions['getImage']>): Uint8ClampedArray | null {
+  const { widthMm: W, heightMm: H } = zinePageSize(zine);
+  const { photo: slot, title } = pageBoxes('cover', W, H, pageFullBleed(zine, 1));
+  const photo = zine.pages[0]?.photo;
+  const src = photo && getImage(photo.imageId);
+  if (!photo || !src || !slot || !title) return null;
+  const k = 48 / W;
+  const c = document.createElement('canvas');
+  c.width = Math.round(title.w * k);
+  c.height = Math.max(1, Math.round(title.h * k));
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.fillStyle = PAPER_COLOR.print; // what shows through a transparent picture
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.translate(-title.x * k, -title.y * k);
+  drawPhoto(ctx, slot, photo, src, k);
+  return ctx.getImageData(0, 0, c.width, c.height).data;
 }
 
 export interface RenderOptions extends Omit<DrawOptions, 'k'> {
