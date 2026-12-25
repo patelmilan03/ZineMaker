@@ -3,6 +3,7 @@
 //   in:  window.zmTutorial.start({ pageWidthMm, pageHeightMm, filledPages,
 //                                  pages: { yours: [8 data URLs], numbers: [8 data URLs] } })
 //        Pages are plain renders of pages 1..8 in page order; the cut line is drawn here.
+//        window.zmTutorial.step(1 | -1): what the next and back buttons do
 //   out: JSON strings to window.ZmTutorial.postMessage (if that channel exists):
 //        {type:'ready'} {type:'step',index} {type:'fallback',reason} {type:'close'} {type:'pictures'}
 import '@fontsource-variable/anek-latin/wdth.css';
@@ -21,7 +22,7 @@ type Message = { type: 'ready' } | { type: 'step'; index: number } | { type: 'fa
 
 declare global {
   interface Window {
-    zmTutorial: { start: (o: StartOptions) => Promise<void> };
+    zmTutorial: { start: (o: StartOptions) => Promise<void>; step: (dir: number) => void };
     ZmTutorial?: { postMessage: (msg: string) => void };
     /** Every message sent, for tests and debugging. */
     zmTutorialLog?: Message[];
@@ -81,4 +82,4 @@ async function start(o: StartOptions): Promise<void> {
   if (current) send({ type: 'ready' });
 }
 
-window.zmTutorial = { start };
+window.zmTutorial = { start, step: (dir) => current?.step(dir) };

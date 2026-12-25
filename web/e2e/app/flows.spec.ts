@@ -267,6 +267,12 @@ test('standalone fold tutorial bundle (D4c) reports ready and steps', async ({ p
   }
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.locator('.f3-chip')).toHaveText('Step 6 of 7');
+  // The app's voice and volume buttons press the same two buttons.
+  const step = (dir: number) => page.evaluate((d) => (window as unknown as { zmTutorial: { step: (dir: number) => void } }).zmTutorial.step(d), dir);
+  await step(-1);
+  await expect(page.locator('.f3-chip')).toHaveText('Step 5 of 7');
+  await step(1);
+  await expect(page.locator('.f3-chip')).toHaveText('Step 6 of 7');
   await page.getByRole('button', { name: 'Step 7: Fold it flat' }).click();
   await page.getByRole('button', { name: 'That was the last one' }).click();
   const after = await page.evaluate(() => (window as unknown as { zmTutorialLog: unknown[] }).zmTutorialLog);

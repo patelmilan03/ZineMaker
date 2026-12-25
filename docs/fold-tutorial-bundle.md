@@ -32,6 +32,13 @@ window.zmTutorial.start({
 - Pages are rendered by the app's own renderer (D2c) at 420 px wide, print target (white paper), in order 1–8.
 - Pages are plain renders: the bundle draws the red cut line on pages 3, 4, 7 and 8 itself.
 
+While the guide is up, the app can also change the step, for "next" and "back" by voice and the volume buttons:
+
+```js
+window.zmTutorial.step(1);   // the next button; after the last fold it sends `close`
+window.zmTutorial.step(-1);  // the back button
+```
+
 ## Bundle → app
 
 Messages are JSON strings sent with `window.ZmTutorial.postMessage(JSON.stringify(msg))` when that channel exists (it does inside the app; in a browser it's absent and nothing is sent).

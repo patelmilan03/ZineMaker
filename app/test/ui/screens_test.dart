@@ -10,7 +10,7 @@ import 'package:zinemaker/domain/core/items.dart';
 import 'package:zinemaker/domain/core/layout.dart' show PhotoMode;
 import 'package:zinemaker/domain/core/model.dart';
 import 'package:zinemaker/ui/core/tips.dart';
-import 'package:zinemaker/ui/core/zm_widgets.dart' show promptDialog;
+import 'package:zinemaker/ui/core/zm_widgets.dart' show ZmSwitchRow, promptDialog;
 import 'package:zinemaker/ui/editor/widgets/editor_screen.dart';
 import 'package:zinemaker/ui/editor/widgets/photo_picker.dart';
 import 'package:zinemaker/ui/export/widgets/export_screen.dart';
@@ -188,7 +188,7 @@ void main() {
     await start(tester, [_zine('Here')]);
     await tap(tester, find.byTooltip('Menu'));
     await tap(tester, find.text('Privacy'));
-    bool on() => tester.widget<SwitchListTile>(find.byKey(const Key('usage-stats'))).value;
+    bool on() => tester.widget<ZmSwitchRow>(find.byKey(const Key('usage-stats'))).value;
     expect(on(), isTrue);
     await tap(tester, find.text('Allow usage statistics'));
     await settle(tester);
@@ -620,6 +620,10 @@ void main() {
       expect(String.fromCharCodes(job.bytes.take(5)), '%PDF-');
       await tap(tester, find.text('Yes, help me fold it'));
       expect(await tester.runAsync(() => env.repo.getMeta('printed')), hasLength(1));
+      await tapKey(tester, 'start-folding');
+      for (var i = 0; i < 3; i++) {
+        await tapKey(tester, 'fold-next');
+      }
       await tap(tester, find.text('It is folded'));
       expect(find.byType(FoldedScreen), findsOneWidget);
       // A photo of the real thing takes the cover's place.
@@ -665,13 +669,13 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('grid-2')));
       await tester.pump();
       await tap(tester, find.text('Save 2 pictures'));
-      await until(tester, () => env.saver.pictures.isNotEmpty);
-      expect([for (final f in env.saver.pictures.single) f.name], ['snaps-3.jpg', 'snaps-4.jpg']);
+      await until(tester, () => env.saver.gallery.isNotEmpty);
+      expect([for (final f in env.saver.gallery.single) f.name], ['snaps-3.jpg', 'snaps-4.jpg']);
       await tap(tester, find.text('Story'));
       await tapKey(tester, 'pictures-share');
       await until(tester, () => env.saver.shared.isNotEmpty);
       final sizes = [
-        for (final f in [env.saver.pictures.single.first, env.saver.shared.single.first]) await tester.runAsync(() => _size(f.bytes)),
+        for (final f in [env.saver.gallery.single.first, env.saver.shared.single.first]) await tester.runAsync(() => _size(f.bytes)),
       ];
       expect(sizes, [const Size(1080, 1080), const Size(1080, 1920)]);
     });

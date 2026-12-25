@@ -20,6 +20,7 @@ import android.print.PrintDocumentInfo
 import android.print.PrintJob
 import android.print.PrintManager
 import android.provider.MediaStore
+import android.view.KeyEvent
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -44,8 +45,13 @@ class MainActivity : FlutterActivity() {
     private var pendingSave: MethodChannel.Result? = null
     private var pendingBytes: ByteArray? = null
 
+    private var flipVideo: FlipVideo? = null
+    private var handsFree: HandsFree? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        flipVideo = FlipVideo(this, flutterEngine.dartExecutor.binaryMessenger)
+        handsFree = HandsFree(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zinemaker/files").setMethodCallHandler { call, result ->
             when (call.method) {
                 "saveDocument" -> saveDocument(call, result)
@@ -53,8 +59,8 @@ class MainActivity : FlutterActivity() {
                     val shared = writeShared(call)
                     mainHandler.post { openShare(shared, result) }
                 }
-                "savePictures" -> inBackground(result) {
-                    savePictures(call)
+                "saveToGallery" -> inBackground(result) {
+                    saveToGallery(call)
                     mainHandler.post { result.success(true) }
                 }
                 "printPdf" -> printPdf(call, result)
@@ -168,17 +174,21 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** Into Pictures/AmaaZine. Needs Android 10, where apps add pictures without a permission. */
-    private fun savePictures(call: MethodCall) {
+    /** Into the AmaaZine album. Needs Android 10, where apps add pictures and videos without a permission. */
+    private fun saveToGallery(call: MethodCall) {
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { "needs Android 10" }
         for (file in filesOf(call)) {
+            val video = file.mime.startsWith("video/")
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
                 put(MediaStore.MediaColumns.MIME_TYPE, file.mime)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/AmaaZine")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, if (video) "Movies/AmaaZine" else "Pictures/AmaaZine")
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
-            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)!!
+            val uri = contentResolver.insert(
+                if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                values,
+            )!!
             try {
                 contentResolver.openOutputStream(uri)!!.use { it.write(file.bytes) }
             } catch (e: Throwable) {
@@ -263,7 +273,16 @@ class MainActivity : FlutterActivity() {
         private const val SAVE_REQUEST = 4701
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = handsFree?.onKey(event) == true || super.dispatchKeyEvent(event)
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        handsFree?.onPermission(requestCode, grantResults)
+    }
+
     override fun onDestroy() {
+        flipVideo?.close()
+        handsFree?.close()
         encoderThread.shutdown()
         super.onDestroy()
     }

@@ -8,7 +8,6 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -17,7 +16,6 @@ import '../../../platform/images/preview_cache.dart';
 import '../../../platform/jpeg/jpeg_encoder.dart';
 import '../../../platform/render/render.dart';
 import '../../core/app_providers.dart';
-import '../../core/app_sheets.dart';
 import '../../core/theme.dart';
 
 /// The bundle's last step (web/src/tutorial), counted from 0.
@@ -112,20 +110,28 @@ class TutorialHost {
   }
 }
 
-class FoldTutorialScreen extends ConsumerStatefulWidget {
-  const FoldTutorialScreen({super.key, required this.zineId});
+/// The guide itself. It fills its place with the page's own header, mat and
+/// steps, and says when it is over.
+class TutorialView extends ConsumerStatefulWidget {
+  const TutorialView({super.key, required this.zine, required this.onClose, required this.onPictures});
 
   /// Message types the bundle sent, in order; integration tests read it.
   @visibleForTesting
   static final messages = ValueNotifier<List<String>>(const []);
 
-  final String zineId;
+  final Zine zine;
+
+  /// The guide was left. [finished] is true when its last step was reached.
+  final void Function(bool finished) onClose;
+
+  /// The steps as pictures are wanted, because of [problem] or by choice.
+  final void Function(String? problem) onPictures;
 
   @override
-  ConsumerState<FoldTutorialScreen> createState() => _FoldTutorialScreenState();
+  ConsumerState<TutorialView> createState() => TutorialViewState();
 }
 
-class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
+class TutorialViewState extends ConsumerState<TutorialView> {
   final _host = TutorialHost.instance;
   bool _left = false;
   Timer? _closing;
@@ -138,18 +144,19 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
     _start();
   }
 
+  /// One fold on (1) or back (-1), as if its button was pressed.
+  void step(int dir) => _host.controller.runJavaScript('window.zmTutorial.step($dir);').ignore();
+
   void _onMessage(Map<String, dynamic> msg) {
-    FoldTutorialScreen.messages.value = [...FoldTutorialScreen.messages.value, '${msg['type']}'];
+    TutorialView.messages.value = [...TutorialView.messages.value, '${msg['type']}'];
     switch (msg['type']) {
       case 'close':
         // The bundle closes its sheet before asking for pictures or a
         // fallback, so wait a moment for either before leaving.
-        _closing ??= Timer(const Duration(milliseconds: 250), _leave);
+        _closing ??= Timer(const Duration(milliseconds: 250), () => _leave(() => widget.onClose(_finished)));
       case 'pictures':
-        _closing?.cancel();
-        _leave(pictures: true);
+        _leave(() => widget.onPictures(null));
       case 'fallback':
-        _closing?.cancel();
         _fallback(msg['reason'] as String?);
       case 'step':
         if (((msg['index'] as num?) ?? 0) >= _lastStep) _finished = true;
@@ -161,11 +168,9 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
   /// Renders the pages while the page loads (or is already loaded), then
   /// starts the tutorial.
   Future<void> _start() async {
-    final zine = ref.read(libraryProvider).value?.byId(widget.zineId);
-    if (zine == null) return _leave();
     final services = ref.read(appServicesProvider);
     final web = _host.controller;
-    final (msg, ok) = await (tutorialStartMessage(zine, services.previews, services.encoder), _host.loaded).wait;
+    final (msg, ok) = await (tutorialStartMessage(widget.zine, services.previews, services.encoder), _host.loaded).wait;
     if (!mounted || _left) return;
     if (!ok) {
       _host.reset();
@@ -178,16 +183,13 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
     await web.runJavaScript('window.zmTutorial.start(${jsonEncode(msg)});');
   }
 
-  void _fallback(String? reason) =>
-      _leave(pictures: true, note: '${reason ?? 'This device can’t show 3D right now.'} Here are the steps as pictures.');
+  void _fallback(String? reason) => _leave(() => widget.onPictures(reason ?? 'This device can’t show 3D right now.'));
 
-  /// The picture steps open over this screen, so whoever opened the guide
-  /// hears about its end once.
-  Future<void> _leave({bool pictures = false, String? note}) async {
+  void _leave(VoidCallback tell) {
+    _closing?.cancel();
     if (_left || !mounted) return;
     _left = true;
-    final done = pictures ? await openFoldSteps(context, mini: true, note: note) : _finished;
-    if (mounted) Navigator.of(context).pop(done);
+    tell();
   }
 
   @override
@@ -200,22 +202,5 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: zmBars(Zm.onMat),
-        // The page draws the mat, its header and the paper with the folds; the
-        // strips behind the system bars carry on in the same colours.
-        child: Scaffold(
-          backgroundColor: Zm.surface,
-          body: ColoredBox(
-            color: Zm.mat,
-            child: SafeArea(
-              bottom: false,
-              child: Column(children: [
-                Expanded(child: WebViewWidget(controller: _host.controller)),
-                Container(height: MediaQuery.viewPaddingOf(context).bottom, color: Zm.surface),
-              ]),
-            ),
-          ),
-        ),
-      );
+  Widget build(BuildContext context) => WebViewWidget(controller: _host.controller);
 }

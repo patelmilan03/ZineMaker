@@ -11,6 +11,7 @@ import 'dart:ui' as ui;
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -30,7 +31,8 @@ import 'package:zinemaker/ui/core/tips.dart';
 import 'package:zinemaker/ui/editor/widgets/editor_screen.dart';
 import 'package:zinemaker/ui/editor/widgets/photo_picker.dart';
 import 'package:zinemaker/ui/export/widgets/export_screen.dart';
-import 'package:zinemaker/ui/fold/widgets/fold_tutorial_screen.dart';
+import 'package:zinemaker/ui/export/flip_video.dart';
+import 'package:zinemaker/ui/fold/widgets/tutorial_view.dart';
 import 'package:zinemaker/ui/preview/widgets/preview_screen.dart';
 
 import '../test/print/support/pdf_reader.dart';
@@ -69,6 +71,16 @@ Future<void> _settle(WidgetTester t, [Duration max = const Duration(seconds: 10)
   do {
     await t.pump(const Duration(milliseconds: 100));
   } while (t.binding.hasScheduledFrame && DateTime.now().isBefore(end));
+}
+
+/// Past the fold guide's first screen, without Android's microphone question.
+Future<void> _startFolding(WidgetTester t) async {
+  await _waitFor(t, find.byKey(const Key('start-folding')));
+  await _settle(t);
+  await t.tap(find.byKey(const Key('hands-voice')));
+  await _settle(t);
+  await t.tap(find.byKey(const Key('start-folding')));
+  await _settle(t);
 }
 
 Future<void> _waitFor(WidgetTester t, Finder f, {Duration timeout = const Duration(seconds: 60)}) async {
@@ -204,6 +216,26 @@ void main() {
     await _end(t, s, dir);
   });
 
+  testWidgets('the phone makes a flip video in every shape', (t) async {
+    final (s, dir, _) = await _services();
+    for (final shape in VideoShape.values) {
+      final bytes = await makeFlipVideo(
+        createTestMini(),
+        shape: shape,
+        speed: VideoSpeed.quick,
+        previews: s.previews,
+        encoder: s.video,
+        isCancelled: () => false,
+        onProgress: (_, _) {},
+      );
+      expect(String.fromCharCodes(bytes!.sublist(4, 8)), 'ftyp');
+      // To look at afterwards, like the export check's PDF.
+      final out = await const MethodChannel('zinemaker/jpeg').invokeMethod<String>('externalFilesDir');
+      await File('$out/flip-${shape.name}.mp4').writeAsBytes(bytes);
+    }
+    await _end(t, s, dir);
+  }, timeout: const Timeout(Duration(minutes: 20)));
+
   testWidgets('mini-zine fold tutorial opens in the WebView', (t) async {
     final (s, dir, _) = await _services();
     await s.repo.put(createTestMini());
@@ -211,17 +243,18 @@ void main() {
     await _waitFor(t, find.text('Fold me'));
     await t.tap(find.byTooltip('More'));
     await _settle(t);
-    FoldTutorialScreen.messages.value = const [];
+    TutorialView.messages.value = const [];
     await t.tap(find.text('How to fold'));
-    await _waitFor(t, find.byType(FoldTutorialScreen));
+    await _startFolding(t);
+    await _waitFor(t, find.byType(TutorialView));
     // The web bundle reports 'ready' once its 3D view is up.
     final end = DateTime.now().add(const Duration(seconds: 30));
-    while (!FoldTutorialScreen.messages.value.contains('ready') && DateTime.now().isBefore(end)) {
+    while (!TutorialView.messages.value.contains('ready') && DateTime.now().isBefore(end)) {
       await t.pump(const Duration(milliseconds: 250));
     }
-    expect(FoldTutorialScreen.messages.value, contains('ready'));
-    expect(FoldTutorialScreen.messages.value, isNot(contains('fallback')));
-    expect(find.byType(FoldTutorialScreen), findsOneWidget, reason: 'no fallback to pictures on a WebGL device');
+    expect(TutorialView.messages.value, contains('ready'));
+    expect(TutorialView.messages.value, isNot(contains('fallback')));
+    expect(find.byType(TutorialView), findsOneWidget, reason: 'no fallback to pictures on a WebGL device');
     await _end(t, s, dir);
   });
 
@@ -233,8 +266,12 @@ void main() {
     await t.tap(find.byTooltip('More'));
     await _settle(t);
     await t.tap(find.text('How to fold'));
-    await _settle(t);
+    await _startFolding(t);
     expect(find.text('How to fold a booklet'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await t.tap(find.byKey(const Key('fold-next')));
+      await _settle(t);
+    }
     expect(find.text('Staple the fold'), findsOneWidget);
     await _end(t, s, dir);
   });

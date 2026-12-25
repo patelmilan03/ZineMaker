@@ -542,6 +542,32 @@ class OptionCard extends StatelessWidget {
   }
 }
 
+/// A setting on paper that is on or off, with a line about it.
+class ZmSwitchRow extends StatelessWidget {
+  const ZmSwitchRow({super.key, required this.title, required this.note, required this.value, required this.onChanged, this.icon});
+
+  final String title;
+  final String note;
+  final bool value;
+
+  /// Null when it can't be changed here.
+  final ValueChanged<bool>? onChanged;
+  final String? icon;
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        secondary: icon == null ? null : ZmIcon(icon!, size: 24, color: Zm.text),
+        title: Text(title, style: zmLabel),
+        subtitle: Text(note, style: zmNoteInk),
+        thumbColor: WidgetStatePropertyAll(value ? Zm.onAction : Zm.text2),
+        trackColor: WidgetStatePropertyAll(value ? Zm.action : Zm.sunken),
+        trackOutlineColor: WidgetStatePropertyAll(value ? Zm.action : Zm.text2),
+        value: value,
+        onChanged: onChanged,
+      );
+}
+
 /// Screen title row on the mat, with the way back.
 class ZmHeader extends StatelessWidget {
   const ZmHeader({super.key, required this.title, this.sub, this.actions = const [], this.onBack});

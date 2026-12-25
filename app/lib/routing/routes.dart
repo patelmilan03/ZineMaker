@@ -8,7 +8,8 @@ import '../ui/editor/widgets/pages_screen.dart';
 import '../ui/export/widgets/export_screen.dart';
 import '../ui/export/widgets/pictures_screen.dart';
 import '../ui/export/widgets/print_check_screen.dart';
-import '../ui/fold/widgets/fold_tutorial_screen.dart';
+import '../ui/export/widgets/video_screen.dart';
+import '../ui/fold/widgets/fold_screen.dart';
 import '../ui/fold/widgets/folded_screen.dart';
 import '../ui/home/widgets/search_screen.dart';
 import '../ui/look/widgets/look_screen.dart';
@@ -59,9 +60,11 @@ Future<void> openExport(BuildContext context, String id, {bool replace = false})
 
 Future<void> openPictures(BuildContext context, String id) => _push(context, PicturesScreen(zineId: id), '/pictures');
 
-/// True when the last step was reached.
-Future<bool> openFoldTutorial(BuildContext context, String id) async =>
-    await _push<bool>(context, FoldTutorialScreen(zineId: id), '/fold') ?? false;
+Future<void> openVideo(BuildContext context, String id) => _push(context, VideoScreen(zineId: id), '/video');
+
+/// The fold guide for a zine, or for practice without one. True when the last
+/// step was reached.
+Future<bool> openFold(BuildContext context, [String? id]) async => await _push<bool>(context, FoldScreen(zineId: id), '/fold') ?? false;
 
 Future<void> openFolded(BuildContext context, String id) => _push(context, FoldedScreen(zineId: id), '/folded');
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -7,10 +8,12 @@ import 'package:zinemaker/data/repositories/image_files.dart';
 import 'package:zinemaker/data/repositories/zine_repository.dart';
 import 'package:zinemaker/data/services/account_service.dart';
 import 'package:zinemaker/data/services/app_services.dart';
+import 'package:zinemaker/data/services/hands_free.dart';
 import 'package:zinemaker/data/services/pdf_saver.dart';
 import 'package:zinemaker/main.dart';
 import 'package:zinemaker/platform/images/photo_import.dart';
 import 'package:zinemaker/platform/jpeg/jpeg_encoder.dart';
+import 'package:zinemaker/platform/video/video_encoder.dart';
 import 'package:zinemaker/ui/core/app_providers.dart';
 import 'package:zinemaker/ui/core/tips.dart';
 
@@ -28,7 +31,7 @@ class FakeSaver implements PdfSaver {
 
   final shared = <List<NamedFile>>[];
   final printed = <({String name, String paper, bool twoSided, Uint8List bytes})>[];
-  final pictures = <List<NamedFile>>[];
+  final gallery = <List<NamedFile>>[];
 
   @override
   Future<SaveResult> share(List<NamedFile> files) async {
@@ -43,10 +46,79 @@ class FakeSaver implements PdfSaver {
   }
 
   @override
-  Future<SaveResult> savePictures(List<NamedFile> files) async {
-    pictures.add(files);
+  Future<SaveResult> saveToGallery(List<NamedFile> files) async {
+    gallery.add(files);
     return const SaveResult(SaveOutcome.saved);
   }
+}
+
+/// Counts frames instead of encoding them. [largest] is the longest side it takes.
+class FakeVideo implements VideoEncoder {
+  int largest = 1920;
+  ({int width, int height, int fps})? size;
+  int pictures = 0, frames = 0;
+  bool finished = false, cancelled = false;
+  Uint8List? first;
+
+  @override
+  Future<bool> start({required int width, required int height, required int fps}) async {
+    if (width > largest || height > largest) return false;
+    size = (width: width, height: height, fps: fps);
+    pictures = frames = 0;
+    finished = cancelled = false;
+    return true;
+  }
+
+  @override
+  Future<void> frame(Uint8List rgba, {int repeat = 1}) async {
+    if (rgba.length != size!.width * size!.height * 4) throw StateError('wrong frame size');
+    first ??= rgba;
+    pictures++;
+    frames += repeat;
+  }
+
+  @override
+  Future<Uint8List> finish() async {
+    finished = true;
+    return Uint8List.fromList([1, 2, 3]);
+  }
+
+  @override
+  Future<void> cancel() async => cancelled = !finished;
+}
+
+/// A phone that hears what the test says.
+class FakeHands implements HandsFree {
+  final heard = StreamController<HandsEvent>.broadcast(sync: true);
+  bool canListen = true;
+  VoiceStart answer = VoiceStart.listening;
+  bool listening = false, volume = false, awake = false;
+  int asked = 0, settingsOpened = 0;
+
+  @override
+  Stream<HandsEvent> get events => heard.stream;
+
+  @override
+  Future<bool> voiceAvailable() async => canListen;
+
+  @override
+  Future<VoiceStart> listen() async {
+    asked++;
+    listening = answer == VoiceStart.listening;
+    return answer;
+  }
+
+  @override
+  Future<void> stopListening() async => listening = false;
+
+  @override
+  Future<void> volumeKeys(bool on) async => volume = on;
+
+  @override
+  Future<void> keepAwake(bool on) async => awake = on;
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
 }
 
 class TestEnv {
@@ -55,6 +127,8 @@ class TestEnv {
   final AppServices services;
   final Directory dir;
   final FakeSaver saver;
+  FakeVideo get video => services.video as FakeVideo;
+  FakeHands get hands => services.hands as FakeHands;
 
   ZineRepository get repo => services.repo;
 
@@ -74,6 +148,8 @@ class TestEnv {
       importer: PhotoImporter(encoder: encoder),
       saver: saver,
       encoder: encoder,
+      video: FakeVideo(),
+      hands: FakeHands(),
     );
     if (seeded) await services.repo.setMeta('seeded', true);
     if (!tips) await services.repo.setMeta(tipsMetaKey, [for (final t in Tip.values) t.name]);

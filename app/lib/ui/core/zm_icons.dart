@@ -64,6 +64,9 @@ const _p = <String, String>{
   'align': '<path d="M4 6h16M4 12h10M4 18h13"/>',
   'size': '<path d="M4 7V5h16v2M12 5v14M9 19h6"/>',
   'camera': '<path d="M4 8h4l1.500-3h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.500"/>',
+  'video': '<path d="M3 6h13v12H3zM16 10l5-3v10l-5-3"/>',
+  'mic': '<path d="M9 3h6v10H9zM6 11v2a6 6 0 0 0 12 0v-2M12 19v3"/>',
+  'volume': '<path d="M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6"/>',
   // New in M6 (undo/redo, B5): same stroke style.
   'undo': '<path d="M8.5 5 4 9.5 8.5 14"/><path d="M4 9.5h10.5a5 5 0 0 1 0 10H11"/>',
   'redo': '<path d="M15.5 5 20 9.5 15.5 14"/><path d="M20 9.5H9.5a5 5 0 0 0 0 10H13"/>',

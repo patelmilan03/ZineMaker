@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Redeeming a friend Pro key talks to the website (docs/friend-keys.md). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- "Next" and "back" while folding (HandsFree.kt). Asked for only when
+         voice is switched on there; works without a microphone. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application
         android:label="AmaaZine"
         android:name="${applicationName}"
@@ -55,6 +59,9 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
         </intent>
     </queries>
 </manifest>

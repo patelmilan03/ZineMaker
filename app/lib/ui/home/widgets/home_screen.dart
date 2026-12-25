@@ -17,7 +17,7 @@ import '../../core/theme.dart';
 import '../../core/tips.dart';
 import '../../core/zm_icons.dart';
 import '../../core/zm_widgets.dart';
-import '../../fold/widgets/fold_tutorial_screen.dart' show TutorialHost;
+import '../../fold/widgets/tutorial_view.dart' show TutorialHost;
 import '../../new_zine/widgets/draft_screen.dart' show pickDraftPhotos;
 import '../../welcome/widgets/welcome_screen.dart';
 import 'zine_object.dart';
