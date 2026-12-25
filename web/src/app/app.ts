@@ -25,6 +25,8 @@ import { THEMES, applyMode, applyTheme, currentMode, currentTheme, type Mode, ty
 import { applyToolbar, currentToolbar, type ToolbarStyle } from './toolbar.ts';
 import { count } from './analytics.ts';
 import { usageStatsNotice, usageStatsSwitch } from '../ui/usagestats.ts';
+import { RELEASES, SEEN_KEY, unseenReleases, type Release } from './whatsnew.ts';
+import { openWhatsNew } from '../ui/whatsnew.ts';
 
 export type ScreenName = Route['name'];
 
@@ -72,6 +74,7 @@ let current: { name: ScreenName; host: HTMLElement; api: ScreenApi | null } | nu
 let navToken = 0;
 let samplesPending = false; // first visit: the samples are drawn when the app first opens, so the front page shows at once
 let tourPending = false; // first visit: the tour starts when the library first opens
+let news: readonly Release[] = []; // told when the front page or the library next opens
 
 function routeFor(name: ScreenName, p: Params): Route {
   switch (name) {
@@ -219,6 +222,12 @@ export const app = {
     }
     document.title = titleFor(name, params);
     requestAnimationFrame(() => host.classList.remove('enter'));
+    // Not over a zine someone came to edit, preview or export.
+    if (news.length && (name === 'home' || name === 'landing')) {
+      openWhatsNew(news);
+      news = [];
+      void store.setMeta(SEEN_KEY, RELEASES[0]!.id);
+    }
   },
 
   /** Delete stored photos that no zine uses any more (D16b). */
@@ -440,6 +449,12 @@ export const app = {
       h('span', { class: 'li-ic' }, icon('fold', 20)),
       h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: 'Front page' }), h('span', { class: 'li-sub', text: 'What AmaaZine does, and the Android app' })),
     );
+    const whatsNew = h(
+      'button',
+      { class: 'list-item', type: 'button', onClick: () => (sheet.close(), openWhatsNew()) },
+      h('span', { class: 'li-ic' }, icon('sparkle', 20)),
+      h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: 'What’s new' }), h('span', { class: 'li-sub', text: 'The latest changes to AmaaZine' })),
+    );
     const modes = segmented({
       label: 'Day or night',
       options: [
@@ -492,7 +507,7 @@ export const app = {
         ),
         h('div', { class: 'theme-block' }, h('p', { class: 'li-title', text: 'Day or night' }), modes),
         h('div', { class: 'theme-block' }, h('p', { class: 'li-title', text: 'Editor tools' }), tools),
-        h('div', { class: 'list' }, replay, restore, front),
+        h('div', { class: 'list' }, whatsNew, replay, restore, front),
         h(
           'div',
           { class: 'privacy-card' },
@@ -645,6 +660,9 @@ export async function boot(el: HTMLElement): Promise<void> {
   }
   // Nothing to clean up on a first visit, and the samples' photos are about to come in.
   if (!firstRun) void app.collectPhotos();
+  // A first visit has nothing to catch up on. Coming back from Google has its own message; the news waits.
+  if (firstRun) await store.setMeta(SEEN_KEY, RELEASES[0]!.id);
+  else if (!returned) news = unseenReleases(await store.getMeta<string | null>(SEEN_KEY, null));
   loading.remove();
   window.addEventListener('popstate', () => {
     const r = parseRoute(location.pathname, location.search);

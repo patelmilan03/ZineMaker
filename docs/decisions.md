@@ -719,3 +719,10 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - Older versions don't know the value: the website draws the title in solid white, the app in outline. The words stay on the page either way.
 - The label cases have print goldens but are not compared with the frozen demo, which has no label.
 - The samples are the same three names with new pages, one list per platform. A line of words under a photo is an added text box, because photo pages have no caption of their own.
+
+## D28. What's new, for people who already use the app (Milan, 2026-12-25, #262)
+
+- A sheet that opens by itself once after an update, on the website's front page or library and on Android's home, and any time from the Menu. A first visit or install counts as up to date and never sees it by itself.
+- The lists are written by hand, one per platform, because the two get different things: `web/src/app/whatsnew.ts` and `app/lib/data/services/whats_new.dart`. Only changes people would notice go in. A new release with a new id at the top makes it open again.
+- The newest id someone was shown is kept on the device (`meta` key `whatsNewSeen`). Someone who missed several releases sees all of them; someone from before this existed sees only the latest.
+- One thing at a time: the statistics notice (web) and the first tip (Android) wait until it is closed. It does not open over the editor, preview or export.
