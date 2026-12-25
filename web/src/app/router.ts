@@ -1,5 +1,7 @@
 // URL routing (D16a). Path URLs, so links can be shared and the browser's
-// Back button works. Cloudflare Pages serves index.html for every path.
+// Back button works. Cloudflare Pages serves index.html for
+// the paths listed in public/_redirects and 404.html for the rest, so a new
+// route needs a line there too.
 //   /                         landing page
 //   /library                  library (explore)
 //   /new                      new zine

@@ -12,7 +12,9 @@ The web app is static files (`web/dist/`). No server, no secrets, no environment
 | `web/public/_headers` | Security headers (CSP, no referrer, no camera/mic/location) and 1-year caching for `/assets/*` (file names are hashed) |
 | `web/tutorial.html` | The standalone fold tutorial (built too; Android ships its own copy, D16h) |
 
-Page routes such as `/zine/…/export` need no redirect file: when a Pages site has no `404.html`, Cloudflare serves `index.html` for every path.
+| `web/public/_redirects` | The app's own addresses (`/library`, `/new`, `/zine/…`), all served by `index.html` |
+| `web/404.html` | The page for every other address, with status 404. A new screen needs a line in `_redirects`, or it ends up here |
+
 
 ## Option A: connect the GitHub repo (recommended)
 

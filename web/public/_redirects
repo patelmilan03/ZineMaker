@@ -1,0 +1,7 @@
+# The app's own addresses (src/app/router.ts), all served by index.html.
+# Any other address gets 404.html with status 404.
+/library / 200
+/library/ / 200
+/new / 200
+/new/ / 200
+/zine/* / 200

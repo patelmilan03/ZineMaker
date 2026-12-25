@@ -23,7 +23,8 @@ function siteHeaders(): Record<string, string> {
   return out;
 }
 
-// Vite builds the web app (index.html) and the standalone fold tutorial the
+// Vite builds the web app (index.html), the page for unknown addresses
+// (404.html, which Cloudflare Pages serves with status 404) and the standalone fold tutorial the
 // Android app shows in a WebView (tutorial.html, D4c). Vitest reuses this config.
 export default defineConfig({
   plugins: [siteUrl(), searchFiles()],
@@ -35,7 +36,7 @@ export default defineConfig({
     assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/i.test(file) ? false : undefined),
     chunkSizeWarningLimit: 800, // three.js (tutorial) and pdf-lib (export) load on demand
     rollupOptions: {
-      input: { main: here('./index.html'), tutorial: here('./tutorial.html') },
+      input: { main: here('./index.html'), tutorial: here('./tutorial.html'), notFound: here('./404.html') },
     },
   },
   test: {
