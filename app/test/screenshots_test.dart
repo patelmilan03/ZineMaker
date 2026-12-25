@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zinemaker/domain/core/config.dart';
 import 'package:zinemaker/domain/core/model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zinemaker/data/services/hands_free.dart';
 import 'package:zinemaker/data/services/starters.dart';
 import 'package:zinemaker/ui/core/app_providers.dart';
 import 'package:zinemaker/ui/core/theme.dart';
@@ -158,6 +159,26 @@ void main() {
       await open(find.byKey(const Key('way-pictures')));
       await open(find.byKey(const Key('export-pictures')));
       await shot('pictures');
+      await back();
+      await open(find.byKey(const Key('way-video')));
+      await shot('export-video');
+      await open(find.byKey(const Key('export-video')));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await shot('video');
+      await open(find.text('Wide'));
+      await shot('video-wide');
+      await back();
+      await open(find.byKey(const Key('way-print')));
+      await tester.scrollUntilVisible(find.text('How to fold'), 200, scrollable: find.byType(Scrollable).last);
+      await open(find.text('How to fold'));
+      await shot('fold-setup');
+      await open(find.byKey(const Key('start-folding')));
+      env.hands.heard.add(const Heard('next'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await shot('fold-steps');
 
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(env.dispose);

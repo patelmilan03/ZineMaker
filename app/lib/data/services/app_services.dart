@@ -14,11 +14,13 @@ import '../../platform/images/photo_import.dart';
 import '../../platform/images/preview_cache.dart';
 import '../../platform/jpeg/jpeg_encoder.dart';
 import '../../platform/pdf/pdf_builder.dart';
+import '../../platform/video/video_encoder.dart';
 import '../db/app_database.dart';
 import '../repositories/image_files.dart';
 import '../repositories/zine_repository.dart';
 import '../../ui/editor/view_models/edit_memory.dart';
 import 'account_service.dart';
+import 'hands_free.dart';
 import 'pdf_saver.dart';
 import 'pro_service.dart';
 import 'starters.dart';
@@ -30,9 +32,12 @@ class AppServices {
     required this.importer,
     required this.saver,
     required this.encoder,
+    this.video = const AndroidVideoEncoder(),
+    HandsFree? hands,
     ProService? pro,
     AccountService? account,
-  })  : pro = pro ?? ProService(repo),
+  })  : hands = hands ?? AndroidHandsFree(),
+        pro = pro ?? ProService(repo),
         account = account ?? AccountService(repo, pro ?? ProService(repo), gateway: openSupabaseGateway),
         previews = PreviewCache((id) async {
           if (id.startsWith(artPrefix)) return PreviewData(await artBytes(id), w: artWidth, h: artHeight, pw: artWidth, ph: artHeight);
@@ -50,6 +55,8 @@ class AppServices {
   final PhotoImporter importer;
   final PdfSaver saver;
   final JpegEncoder encoder;
+  final VideoEncoder video;
+  final HandsFree hands;
   final PreviewCache previews;
   final ProService pro;
   final AccountService account;

@@ -718,3 +718,10 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - Older versions don't know the value: the website draws the title in solid white, the app in outline. The words stay on the page either way.
 - The label cases have print goldens but are not compared with the frozen demo, which has no label.
 - The samples are the same three names with new pages, one list per platform. A line of words under a photo is an added text box, because photo pages have no caption of their own.
+
+## D28. Android flip video and hands-free folding (#231)
+
+- **Flip video.** Story, post or wide at 1080p (720p where the phone's encoder can't do more), 30 frames a second, no sound. The screen's preview and the file's frames are one painter, `FlipFramePainter`, which draws the preview's book on the mat. The phone's own H.264 encoder makes the MP4 (`FlipVideo.kt`), so there is no video library in the app. It saves to the gallery from Android 10; before that through "Save to".
+- **Voice stays on the phone.** Only Android's on-device recogniser is used (Android 12 and newer, where the phone has one). There is no fallback to the online one: those phones get the volume buttons. "Next" and "back" are English, so it needs an English voice pack and asks the phone to fetch one when it is missing. What is heard is not stored, logged or sent.
+- **The microphone is asked for at "Start folding"**, never before, and a no is remembered. Listening stops when the guide closes or the app is out of sight.
+- **One guide.** Booklet steps, and the picture steps of a mini-zine, are now one step at a time on a full screen instead of one long sheet, so voice and volume buttons work there too. The 3D guide gained `zmTutorial.step()` ([fold-tutorial-bundle.md](fold-tutorial-bundle.md)).

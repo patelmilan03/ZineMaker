@@ -1,6 +1,6 @@
 // Handing a finished file to Android: the "Save to…" picker (Storage Access
-// Framework), the share sheet, the print screen, and pictures straight into
-// the gallery. Implemented in MainActivity.kt on channel `zinemaker/files`.
+// Framework), the share sheet, the print screen, and pictures and videos
+// straight into the gallery. Implemented in MainActivity.kt on channel `zinemaker/files`.
 
 import 'package:flutter/services.dart';
 
@@ -26,14 +26,15 @@ abstract interface class PdfSaver {
   /// it was closed without printing.
   Future<SaveResult> printPdf(Uint8List bytes, String fileName, {required String paper, required bool twoSided});
 
-  /// Puts pictures in the gallery's AmaaZine album.
-  Future<SaveResult> savePictures(List<NamedFile> files);
+  /// Puts pictures and videos in the gallery's AmaaZine album.
+  Future<SaveResult> saveToGallery(List<NamedFile> files);
 }
 
 String _mime(String fileName) => switch (fileName.split('.').last) {
       'zip' => 'application/zip',
       'jpg' => 'image/jpeg',
       'png' => 'image/png',
+      'mp4' => 'video/mp4',
       _ => 'application/pdf',
     };
 
@@ -76,6 +77,6 @@ class AndroidPdfSaver implements PdfSaver {
           'This phone has no print screen. Save the PDF instead and print it from a computer.');
 
   @override
-  Future<SaveResult> savePictures(List<NamedFile> files) =>
-      _call('savePictures', {'files': _files(files)}, 'Couldn’t save the pictures.');
+  Future<SaveResult> saveToGallery(List<NamedFile> files) =>
+      _call('saveToGallery', {'files': _files(files)}, 'Couldn’t save to the gallery.');
 }

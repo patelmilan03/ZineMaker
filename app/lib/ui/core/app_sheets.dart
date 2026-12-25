@@ -4,7 +4,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/services/posthog_setup.dart';
@@ -16,7 +15,6 @@ import '../../domain/core/model.dart' as core show changeFormat;
 import '../../routing/routes.dart';
 import '../../version.dart';
 import '../account/widgets/account_sheets.dart';
-import '../fold/diagrams.dart';
 import 'app_providers.dart';
 import 'theme.dart';
 import 'tips.dart';
@@ -67,7 +65,7 @@ void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId
           title: 'Practise folding',
           onTap: () => go(() {
             final mini = library.value?.zines.where((z) => z.format == ZineFormat.mini).firstOrNull;
-            mini == null ? openFoldSteps(context, mini: true) : openFoldHelp(context, mini);
+            openFold(context, mini?.id);
           }),
         ),
         ListItem(icon: 'lock', title: 'Privacy', onTap: () => go(() => openPrivacy(context, ref))),
@@ -85,6 +83,7 @@ void openPrivacy(BuildContext context, WidgetRef ref) => showZmSheet<void>(
           'Your zines and photos are kept on this phone. We hold no copy of them.',
           'If your phone’s own backup is on, Android may include them in the backup in your Google account.',
           'You don’t need an account, and there are no ads. Making, printing and folding work in flight mode.',
+          'If you let the fold guide hear “next” and “back”, the phone itself recognises the words. We don’t record, keep or send what it hears.',
           'A file only leaves the phone when you print, save or share it.',
           'Deleting the app deletes your zines, so save the ones you want to keep.',
         ])
@@ -107,17 +106,10 @@ class _UsageStatsSwitch extends StatelessWidget {
         valueListenable: usageStatsAllowed,
         builder: (context, on, _) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: SwitchListTile(
+          child: ZmSwitchRow(
             key: const Key('usage-stats'),
-            contentPadding: EdgeInsets.zero,
-            title: Text('Allow usage statistics', style: zmLabel),
-            subtitle: Text(
-              'Sends which screens you open and what you make, plus error reports. These can quote words from a zine, but never hold your photos.',
-              style: zmNoteInk,
-            ),
-            thumbColor: WidgetStatePropertyAll(on ? Zm.onAction : Zm.text2),
-            trackColor: WidgetStatePropertyAll(on ? Zm.action : Zm.sunken),
-            trackOutlineColor: WidgetStatePropertyAll(on ? Zm.action : Zm.text2),
+            title: 'Allow usage statistics',
+            note: 'Sends which screens you open and what you make, plus error reports. These can quote words from a zine, but never hold your photos.',
             value: on,
             onChanged: onChanged,
           ),
@@ -301,55 +293,11 @@ void openMore(BuildContext context, WidgetRef ref, Zine zine, {void Function(Str
   );
 }
 
-/// Mini-zines get the 3D walkthrough; booklets get pictures (D4c). After
-/// printing ([thenFolded]) the end of the guide leads on to the finished zine.
+/// The fold guide for [zine]. After printing ([thenFolded]) its end leads on to
+/// the finished zine.
 Future<void> openFoldHelp(BuildContext context, Zine zine, {bool thenFolded = false}) async {
-  final guide = zine.format == ZineFormat.mini ? openFoldTutorial(context, zine.id) : openFoldSteps(context, mini: false);
-  final done = await guide;
+  final done = await openFold(context, zine.id);
   if (done && thenFolded && context.mounted) await openFolded(context, zine.id);
-}
-
-/// The steps as pictures. True when they were followed to the end.
-Future<bool> openFoldSteps(BuildContext context, {required bool mini, String? note}) async {
-  final steps = foldSteps(mini: mini);
-  final done = await showZmSheet<bool>(
-    context,
-    title: mini ? 'How to fold a mini-zine' : 'How to fold a booklet',
-    builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (note != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(note, style: zmNoteInk)),
-      for (var i = 0; i < steps.length; i++)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 18),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Container(
-              color: Zm.lemonSoft,
-              padding: const EdgeInsets.all(8),
-              child: AspectRatio(aspectRatio: 1.6, child: SvgPicture.string(steps[i].svg)),
-            ),
-            const SizedBox(height: 10),
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(
-                width: 28,
-                height: 28,
-                color: Zm.solid,
-                child: Center(
-                  child: Text('${i + 1}', style: zmLabel.copyWith(color: Zm.onSolid)),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(steps[i].title, style: zmItemTitle),
-                  Text(steps[i].text, style: zmItemSub),
-                ]),
-              ),
-            ]),
-          ]),
-        ),
-      ZmButton(label: 'It is folded', wide: true, onPressed: () => Navigator.pop(ctx, true)),
-    ]),
-  );
-  return done ?? false;
 }
 
 /// Asks for a new format and page count for [zine]. When some pages with

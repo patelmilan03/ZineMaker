@@ -81,7 +81,7 @@ class _PicturesScreenState extends ConsumerState<PicturesScreen> {
     if (files == null) return;
     final saver = ref.read(appServicesProvider).saver;
     final many = files.length > 1;
-    var r = await saver.savePictures(files);
+    var r = await saver.saveToGallery(files);
     var where = 'in your gallery';
     if (!r.ok) {
       // Before Android 10 the gallery needs a permission; "Save to" does not.

@@ -1,6 +1,6 @@
 // Print or share: the sheets as they print, then what to do with them. Print
 // opens Android's print screen; a file can be saved or shared; single pages
-// go out as pictures.
+// go out as pictures, and the whole zine as a video of its pages turning.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -25,7 +25,7 @@ import 'sheet_painter.dart';
 
 String fmtSize(int bytes) => bytes > 1e6 ? '${(bytes / 1e6).toStringAsFixed(1)} MB' : '${math.max(1, (bytes / 1e3).round())} KB';
 
-enum _Way { print, file, pictures }
+enum _Way { print, file, pictures, video }
 
 enum _FileType {
   pdf('PDF'),
@@ -265,7 +265,6 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final mini = zine.format == ZineFormat.mini;
     final sheets = mini ? 1 : plan.sides.length ~/ 2;
     final paper = papers[zine.paper]!.label;
-    void pick(_Way w) => setState(() => _way = w);
     Widget heading(String t) => Padding(padding: const EdgeInsets.only(top: 26, bottom: 10), child: Text(t, style: zmH2));
     return PopScope(
       canPop: !_running,
@@ -284,6 +283,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
               ]),
             _Way.pictures =>
               ZmButton(key: const Key('export-pictures'), label: 'Pick the pages', wide: true, onPressed: () => openPictures(context, zine.id)),
+            _Way.video => ZmButton(key: const Key('export-video'), label: 'Set up the video', wide: true, onPressed: () => openVideo(context, zine.id)),
           },
           children: [
             Text(zine.name, style: zmH1),
@@ -292,21 +292,23 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
             const SizedBox(height: 14),
             _sheet(zine, plan),
             const SizedBox(height: 18),
-            IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(
-                  child: OptionCard(key: const Key('way-print'), icon: 'print', title: 'Print', text: 'From this phone', selected: _way == _Way.print, onTap: () => pick(_Way.print)),
+            for (final (i, row) in [
+              [(_Way.print, 'print', 'Print', 'From this phone'), (_Way.file, 'share', 'Share', 'Send or save a file')],
+              [(_Way.pictures, 'image', 'Pictures', 'One per page'), (_Way.video, 'video', 'Flip video', 'Pages turning')],
+            ].indexed)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+                child: IntrinsicHeight(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (final (j, (way, icon, title, text)) in row.indexed) ...[
+                      if (j > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: OptionCard(key: Key('way-${way.name}'), icon: icon, title: title, text: text, selected: _way == way, onTap: () => setState(() => _way = way)),
+                      ),
+                    ],
+                  ]),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OptionCard(key: const Key('way-file'), icon: 'share', title: 'Share', text: 'Send or save a file', selected: _way == _Way.file, onTap: () => pick(_Way.file)),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OptionCard(key: const Key('way-pictures'), icon: 'image', title: 'Pictures', text: 'One per page', selected: _way == _Way.pictures, onTap: () => pick(_Way.pictures)),
-                ),
-              ]),
-            ),
+              ),
             if (_way == _Way.file) ...[
               const SizedBox(height: 14),
               Text('File type', style: zmLabel),
@@ -330,7 +332,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
               const SizedBox(height: 8),
               Text('Your zine is saved only in this app, and uninstalling or clearing its data deletes it. Keep the file as your copy.', style: zmNoteInk),
             ],
-            if (_way != _Way.pictures) ...[
+            if (_way == _Way.print || _way == _Way.file) ...[
               heading('Paper'),
               Segmented<Paper>(label: 'Paper size', options: paperOptions, value: zine.paper, onChanged: (p) => _setPaper(zine, p)),
               heading('In the print screen'),

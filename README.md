@@ -15,7 +15,8 @@ It is free, with no account, no ads and nothing to buy.
 - **Page editor.** Add photos, crop, zoom and rotate them, and type directly on the page. Pages can hold one photo, two photos, text, or one photo spread across two facing pages.
 - **3D preview.** Flip through the finished zine on screen before using any paper.
 - **Print-ready export.** Save a PDF with every page already in the right place for printing, or a JPEG or PNG picture on the website.
-- **Folding guide.** An animated 3D guide shows each fold and the one cut.
+- **Folding guide.** An animated 3D guide shows each fold and the one cut. On Android you can say "next" or press a volume button when your hands are full.
+- **Flip video.** On Android, save or share a short video of the pages turning.
 - **Colour themes.** Nine looks for the app, from a green cutting mat to dark and pastel.
 
 | 3D preview | Folding guide |

@@ -34,6 +34,8 @@ export interface FoldTutorialOptions {
 }
 
 export interface FoldTutorial {
+  /** One fold on (1) or back (-1), as if its button was pressed. */
+  step: (dir: number) => void;
   destroy: () => void;
 }
 
@@ -342,10 +344,11 @@ export function mountFoldTutorial(host: HTMLElement, opts: FoldTutorialOptions):
     return b;
   });
   backBtn.addEventListener('click', goBack);
-  nextBtn.addEventListener('click', () => {
+  const next = () => {
     if (stepAt(T) === m.steps.length - 1) opts.onDone?.();
     else goNext();
-  });
+  };
+  nextBtn.addEventListener('click', next);
   const again = () => goTo(stepAt(T));
   opts.again.addEventListener('click', again);
 
@@ -415,6 +418,7 @@ export function mountFoldTutorial(host: HTMLElement, opts: FoldTutorialOptions):
   goTo(0);
 
   return {
+    step: (dir) => (dir > 0 ? next() : goBack()),
     destroy() {
       playing = false;
       cancelAnimationFrame(raf);
