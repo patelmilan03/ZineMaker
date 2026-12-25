@@ -154,7 +154,6 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
 .bar-title, .name-btn { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.2; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-sub { margin: 0; font-size: 15px; font-weight: 500; color: var(--mat-pale); display: flex; gap: 8px; white-space: nowrap; overflow: hidden; }
 .bar-sub .fmt { overflow: hidden; text-overflow: ellipsis; }
-.fmt-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
 .name-btn { position: relative; justify-self: start; max-width: 100%; background: none; border: 0; padding: 0; text-align: left; min-height: 28px; }
 .name-btn:hover { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
 .name-btn::after { content: ''; position: absolute; inset: -9px 0; }
@@ -426,7 +425,7 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
 .group { display: grid; gap: 10px; }
 .nav-rows { display: grid; }
 .nav-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 4px; border: 0; border-bottom: 1.5px solid var(--subtle); background: none; color: var(--text); text-align: left; }
-.nav-row:hover { background: var(--sunken); }
+.nav-row:not(.fixed):hover { background: var(--sunken); }
 .nav-label { font-weight: 700; font-size: 17px; margin-right: auto; }
 .nav-value { font-size: 15.5px; color: var(--text-2); }
 .tool-row { position: sticky; bottom: -10px; z-index: 1; display: flex; margin: 0 -16px -10px; border-top: 1.5px solid var(--border); background: var(--surface); }
