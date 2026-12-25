@@ -12,7 +12,9 @@ The web app is static files (`web/dist/`). No server, no secrets, no environment
 | `web/public/_headers` | Security headers (CSP, no referrer, no camera/mic/location) and 1-year caching for `/assets/*` (file names are hashed) |
 | `web/tutorial.html` | The standalone fold tutorial (built too; Android ships its own copy, D16h) |
 
-Page routes such as `/zine/…/export` need no redirect file: when a Pages site has no `404.html`, Cloudflare serves `index.html` for every path.
+| `web/public/_redirects` | The app's own addresses (`/library`, `/new`, `/zine/…`), all served by `index.html` |
+| `web/404.html` | The page for every other address, with status 404. A new screen needs a line in `_redirects`, or it ends up here |
+
 
 ## Option A: connect the GitHub repo (recommended)
 
@@ -42,13 +44,17 @@ Every push then builds automatically, and each branch gets its own preview URL.
 - Check the headers: `curl -I https://<site>.pages.dev/` shows `content-security-policy`.
 - A custom domain waits for the name check (milestones M11).
 
+## Changing the site's address
+
+For example to a custom domain: change `SITE_URL` in `web/site.ts`, which feeds the link preview tags, `robots.txt` and `sitemap.xml`. The Android app has its own copies in `app/lib/ui/core/app_sheets.dart` and `app/lib/domain/core/config.dart`. Zines are saved per web address, so visitors won't find their old zines at the new one.
+
 ## Anonymous counts on the website (PostHog)
 
 Off until a project key is set. The privacy page (`web/public/privacy.html`) says what is counted, so it must be live first.
 
 - **PostHog project:** 844136, US hosting, shared with the Android app. It stores IP addresses (Milan, 2026-12-25) and the privacy page says so, so change both together.
 - **Key:** Cloudflare Pages → Settings → Environment variables → Production: `VITE_POSTHOG_KEY`. Leave Preview empty, so previews aren't counted. It is read at build time, so redeploy after setting it.
-- **Android:** GitHub secret `POSTHOG_PROJECT_TOKEN`, the same project key. The next release build picks it up, and the app then shows the "Allow usage statistics" switch (off by default).
+- **Android:** GitHub secret `POSTHOG_PROJECT_TOKEN`, the same project key. The next release build picks it up, and the app then shows the "Allow usage statistics" switch (on by default).
 
 What is sent is decided in `web/src/app/analytics.ts`: `visit`, `zine started`, and `zine exported` with the format and file type. Copies, test sheets, and the tour's own export are not counted. Every event gets a new random id, so PostHog shows totals and can't show unique or returning visitors on the website.
 

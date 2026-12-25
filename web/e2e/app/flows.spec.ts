@@ -152,6 +152,32 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   expect(errors).toEqual([]);
 });
 
+test('a browser that refuses to store Blobs (Safari in a private window) still keeps photos', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: Record<string, unknown>, key?: IDBValidKey) {
+      if (Object.values(value).some((v) => v instanceof Blob)) throw new DOMException('Error preparing Blob/File data to be stored in object store', 'UnknownError');
+      return key === undefined ? put.call(this, value) : put.call(this, value, key);
+    };
+  });
+  await openHome(page); // the samples' photos were stored
+  await page.getByRole('button', { name: 'New zine', exact: true }).click();
+  await page.getByRole('button', { name: 'Create mini-zine' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('.pg[data-page="1"]').click();
+  await (await chooser).setFiles(photo);
+  await expect(page.getByRole('button', { name: 'Replace photo' })).toBeVisible();
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Replace photo' })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export PDF' }).click();
+  expect(fs.statSync(await (await download).path()).size).toBeGreaterThan(50_000);
+  expect(errors).toEqual([]);
+});
+
 test('library: open a sample, rename it, duplicate it', async ({ page }) => {
   const errors = watchErrors(page);
   await openHome(page);

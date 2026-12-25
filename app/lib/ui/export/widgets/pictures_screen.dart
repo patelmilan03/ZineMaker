@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/services/pdf_saver.dart';
+import '../../../data/services/posthog_setup.dart';
 import '../../../domain/core/model.dart';
 import '../../../domain/print/print_units.dart' show safeFilename;
 import '../../../domain/print/zip.dart';
@@ -64,10 +65,14 @@ class _PicturesScreenState extends ConsumerState<PicturesScreen> {
     }
   }
 
+  void _exported(String method, int count) =>
+      captureEvent('zine_pictures_exported', {'method': method, 'picture_count': count, 'shape': _shape.name});
+
   Future<void> _share(Zine zine) async {
     final files = await _make(zine);
     if (files == null) return;
     final r = await ref.read(appServicesProvider).saver.share(files);
+    if (r.ok) _exported('share', files.length);
     if (r.outcome == SaveOutcome.failed && mounted) toast(context, r.message!, error: true);
   }
 
@@ -83,6 +88,7 @@ class _PicturesScreenState extends ConsumerState<PicturesScreen> {
       r = many ? await saver.save(zipStore(files), '${safeFilename(zine.name)}-pictures.zip') : await saver.save(files.single.bytes, files.single.name);
       where = 'saved';
     }
+    if (r.ok) _exported('save', files.length);
     if (!mounted) return;
     if (r.ok) toast(context, many ? '${files.length} pictures are $where.' : 'The picture is $where.');
     if (r.outcome == SaveOutcome.failed) toast(context, r.message ?? 'Couldn’t save the pictures.', error: true);

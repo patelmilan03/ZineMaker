@@ -145,17 +145,36 @@ export async function deleteZine(id: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------- images
+// Photos are stored as Blobs. Safari's Private Browsing refuses those, so there
+// the same bytes are stored in a buffer and turned back into a Blob on reading.
+interface Bytes {
+  type: string;
+  bytes: ArrayBuffer;
+}
+type StoredImage = Omit<ImageRecord, 'blob' | 'preview'> & { blob: Blob | Bytes; preview: Blob | Bytes };
+
+const toBytes = async (b: Blob): Promise<Bytes> => ({ type: b.type, bytes: await b.arrayBuffer() });
+const toBlob = (b: Blob | Bytes): Blob => (b instanceof Blob ? b : new Blob([b.bytes], { type: b.type }));
+const readImage = (r: StoredImage): ImageRecord => ({ ...r, blob: toBlob(r.blob), preview: toBlob(r.preview) });
+
 export async function putImage(rec: ImageRecord): Promise<void> {
   if (mode === 'memory') {
     mem.images.set(rec.id, rec);
     return;
   }
-  await run('images', 'readwrite', (s) => s.put(rec));
+  try {
+    await run('images', 'readwrite', (s) => s.put(rec));
+  } catch {
+    // If the disk is full this fails too, and that error is the one to report.
+    const plain: StoredImage = { ...rec, blob: await toBytes(rec.blob), preview: await toBytes(rec.preview) };
+    await run('images', 'readwrite', (s) => s.put(plain));
+  }
 }
 
 export async function getImage(id: string): Promise<ImageRecord | null> {
   if (mode === 'memory') return mem.images.get(id) || null;
-  return (await run<ImageRecord | undefined>('images', 'readonly', (s) => s.get(id))) || null;
+  const rec = await run<StoredImage | undefined>('images', 'readonly', (s) => s.get(id));
+  return rec ? readImage(rec) : null;
 }
 
 export async function deleteImage(id: string): Promise<void> {
@@ -168,7 +187,8 @@ export async function deleteImage(id: string): Promise<void> {
 
 export async function getImagesForZine(zineId: string): Promise<ImageRecord[]> {
   if (mode === 'memory') return [...mem.images.values()].filter((r) => r.zineId === zineId);
-  return (await run<ImageRecord[]>('images', 'readonly', (s) => s.index('zineId').getAll(zineId))) || [];
+  const recs = (await run<StoredImage[]>('images', 'readonly', (s) => s.index('zineId').getAll(zineId))) || [];
+  return recs.map(readImage);
 }
 
 /** Ids and zine ids of every stored image, without loading the blobs. */

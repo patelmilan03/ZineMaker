@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zinemaker/data/services/posthog_setup.dart';
 import 'package:zinemaker/data/services/starters.dart' show artBytes;
 import 'package:zinemaker/domain/core/config.dart';
 import 'package:zinemaker/domain/core/items.dart';
@@ -171,6 +173,30 @@ void main() {
       await tap(tester, find.text('Delete'));
       expect(await all(tester), isEmpty);
     });
+  });
+
+  testWidgets('usage statistics are on until switched off under Privacy', (tester) async {
+    const channel = MethodChannel('posthog_flutter');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) async => null);
+    postHogTokenForTest = 'phc_test';
+    addTearDown(() {
+      postHogTokenForTest = null;
+      usageStatsAllowed.value = false;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+    });
+    await tester.runAsync(() => loadUsageStatsChoice(env.repo));
+    await start(tester, [_zine('Here')]);
+    await tap(tester, find.byTooltip('Menu'));
+    await tap(tester, find.text('Privacy'));
+    bool on() => tester.widget<SwitchListTile>(find.byKey(const Key('usage-stats'))).value;
+    expect(on(), isTrue);
+    await tap(tester, find.text('Allow usage statistics'));
+    await settle(tester);
+    expect(on(), isFalse);
+    expect(await tester.runAsync(() => env.repo.getMeta(usageStatsMetaKey)), isFalse);
+    await tap(tester, find.text('Allow usage statistics'));
+    await settle(tester);
+    expect(on(), isTrue);
   });
 
   testWidgets('every menu line leads somewhere', (tester) async {

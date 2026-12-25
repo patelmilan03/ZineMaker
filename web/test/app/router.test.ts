@@ -1,4 +1,5 @@
 // URL routing for the web app (M5, D16a).
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { formatRoute, parseRoute, type Route } from '../../src/app/router.ts';
 
@@ -41,5 +42,28 @@ describe('router', () => {
     const r: Route = { name: 'editor', id: 'a b/c' };
     expect(formatRoute(r)).toBe('/zine/a%20b%2Fc');
     expect(parseRoute('/zine/a%20b%2Fc', '')).toEqual(r);
+  });
+
+  // On Cloudflare Pages an address without a rule gets the 404 page.
+  it('every screen has a rule in public/_redirects', () => {
+    const file = fs.readFileSync(new URL('../../public/_redirects', import.meta.url), 'utf8');
+    const rules = file.split(/\r?\n/).filter((l) => l && !l.startsWith('#')).map((l) => l.split(/\s+/));
+    for (const [, to, status] of rules) expect([to, status]).toEqual(['/', '200']);
+    const served = (path: string) => rules.some(([from]) => (from!.endsWith('*') ? path.startsWith(from!.slice(0, -1)) : path === from));
+    const screens: { [N in Route['name']]: Route } = {
+      landing: { name: 'landing' },
+      home: { name: 'home' },
+      new: { name: 'new' },
+      editor: { name: 'editor', id: 'z1' },
+      preview: { name: 'preview', id: 'z1' },
+      export: { name: 'export', id: 'z1' },
+    };
+    for (const r of Object.values(screens)) {
+      if (r.name === 'landing') continue; // index.html itself
+      const path = formatRoute(r);
+      expect(served(path), path).toBe(true);
+      expect(served(`${path}/`), `${path}/`).toBe(true);
+    }
+    expect(served('/nope')).toBe(false);
   });
 });
