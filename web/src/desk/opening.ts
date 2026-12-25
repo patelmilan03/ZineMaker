@@ -26,6 +26,8 @@ export interface OpeningOptions {
 }
 
 export interface Opening {
+  /** The page has scrolled as far as the pictures go, and the 3D desk isn't ready yet. */
+  waiting(): boolean;
   night(on: boolean): void;
   destroy(): void;
 }
@@ -285,6 +287,7 @@ export function startOpening(o: OpeningOptions): Opening {
   wake();
 
   return {
+    waiting: () => box.classList.contains('late'),
     night(on) {
       if (on === night) return;
       night = on;
