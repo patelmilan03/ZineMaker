@@ -12,8 +12,8 @@
 // and the privacy page describes them: change all three together.
 import type { FormatKey } from '../core/config.ts';
 
-/** PostHog's EU servers. Also allowed in public/_headers. */
-export const ANALYTICS_HOST = 'https://eu.i.posthog.com';
+/** PostHog's US servers. Also allowed in public/_headers. */
+export const ANALYTICS_HOST = 'https://us.i.posthog.com';
 
 export type AnalyticsEvent =
   | { name: 'visit' }

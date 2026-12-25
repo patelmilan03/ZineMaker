@@ -17,8 +17,8 @@ import '../../domain/core/config.dart' show ZineFormat;
 
 const _key = String.fromEnvironment('POSTHOG_KEY');
 
-/// PostHog's EU servers.
-const analyticsUrl = 'https://eu.i.posthog.com/i/v0/e/';
+/// PostHog's US servers.
+const analyticsUrl = 'https://us.i.posthog.com/i/v0/e/';
 
 typedef AnalyticsPost = Future<void> Function(Uri url, String body);
 

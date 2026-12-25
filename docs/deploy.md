@@ -46,7 +46,7 @@ Every push then builds automatically, and each branch gets its own preview URL.
 
 Off until a project key is set. Change the privacy page first, because it says what is counted.
 
-- **PostHog project:** EU hosting. In Settings → Project → General, "IP data capture configuration" must be off. Don't run PostHog's setup wizard on this repo: it adds their script, which records clicks and keeps an id in a cookie.
+- **PostHog project:** 844136, US hosting. In Settings → Project → General, "IP data capture configuration" must be off. Don't run PostHog's setup wizard on this repo: it adds their script, which records clicks and keeps an id in a cookie.
 - **Web:** Cloudflare Pages → Settings → Environment variables → Production: `VITE_POSTHOG_KEY`. Leave Preview empty, so previews aren't counted. It is read at build time, so redeploy after setting it.
 - **Android:** GitHub secret `POSTHOG_KEY`. The next release build picks it up.
 
