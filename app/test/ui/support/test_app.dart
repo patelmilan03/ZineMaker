@@ -8,6 +8,7 @@ import 'package:zinemaker/data/repositories/zine_repository.dart';
 import 'package:zinemaker/data/services/account_service.dart';
 import 'package:zinemaker/data/services/app_services.dart';
 import 'package:zinemaker/data/services/pdf_saver.dart';
+import 'package:zinemaker/data/services/whats_new.dart';
 import 'package:zinemaker/main.dart';
 import 'package:zinemaker/platform/images/photo_import.dart';
 import 'package:zinemaker/platform/jpeg/jpeg_encoder.dart';
@@ -61,7 +62,8 @@ class TestEnv {
   /// Storage in memory and a temp folder. [seeded] skips the sample zines
   /// (they take a while to draw), unless a test wants them.
   /// [tips] shows the one-time tips; they would cover the screens under test.
-  static Future<TestEnv> create({bool seeded = true, bool tips = false, AccountService Function(ZineRepository)? account}) async {
+  /// [news] does the same for What's new.
+  static Future<TestEnv> create({bool seeded = true, bool tips = false, bool news = false, AccountService Function(ZineRepository)? account}) async {
     final db = memoryDatabase();
     final dir = await tempDir();
     const encoder = DartJpegEncoder();
@@ -77,6 +79,7 @@ class TestEnv {
     );
     if (seeded) await services.repo.setMeta('seeded', true);
     if (!tips) await services.repo.setMeta(tipsMetaKey, [for (final t in Tip.values) t.name]);
+    if (seeded && !news) await services.repo.setMeta(whatsNewMetaKey, releases.first.id);
     return TestEnv._(services, dir, saver);
   }
 

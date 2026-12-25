@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/services/whats_new.dart';
 import '../../../domain/core/model.dart';
 import '../../../platform/images/preview_cache.dart';
 import '../../../routing/routes.dart';
@@ -44,6 +45,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   ZineTag? _filter;
   bool _warmed = false;
   bool _welcomed = false;
+  bool _newsAsked = false;
+  bool _newsDone = false; // the first tip waits for it, so they never overlap
   Timer? _warmTimer;
 
   @override
@@ -95,6 +98,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.read(appServicesProvider).repo.setMeta(gridMetaKey, on);
   }
 
+  /// What's new, once after an update.
+  Future<void> _tellNews(bool firstRun) async {
+    final news = await takeNews(ref.read(appServicesProvider).repo, firstRun: firstRun);
+    if (!mounted) return;
+    if (news.isNotEmpty) await openWhatsNew(context, news);
+    if (mounted) setState(() => _newsDone = true);
+  }
+
   Future<void> _search() async {
     final id = await openSearch(context);
     if (id == null || !mounted) return;
@@ -109,6 +120,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       loading: () => const Scaffold(body: ZmBackground(child: _Boot())),
       error: (e, _) => Scaffold(body: ZmBackground(child: Center(child: Text('Couldn’t open your zines: $e', style: zmNote)))),
       data: (state) {
+        if (!_newsAsked) {
+          _newsAsked = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) => _tellNews(state.firstRun));
+        }
         if (state.firstRun && !_welcomed) {
           return WelcomeScreen(onDone: (id) {
             setState(() => _welcomed = true);
@@ -145,7 +160,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: ZmBackground(
         child: TipHost(
           tip: Tip.home,
-          enabled: !empty,
+          enabled: !empty && _newsDone,
           child: SafeArea(
             child: LayoutBuilder(builder: (context, box) {
               final low = box.maxHeight < 520;

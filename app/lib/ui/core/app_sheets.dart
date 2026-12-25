@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/services/posthog_setup.dart';
 import '../../data/services/pro_service.dart';
+import '../../data/services/whats_new.dart';
 import '../../domain/core/config.dart';
 import '../../domain/core/model.dart';
 import '../../domain/core/pro_key.dart';
@@ -76,6 +77,7 @@ void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId
           }),
         ),
         ListItem(icon: 'lock', title: 'Privacy', onTap: () => go(() => openPrivacy(context, ref))),
+        ListItem(icon: 'sparkle', title: 'What’s new', onTap: () => go(() => openWhatsNew(context))),
         ListItem(icon: 'book', title: 'About', note: 'Version $appVersion', onTap: () => go(() => openAbout(context))),
       ]);
     },
@@ -129,6 +131,35 @@ class _UsageStatsSwitch extends StatelessWidget {
         ),
       );
 }
+
+/// Opens by itself once after an update, with only what is new to this person,
+/// or from the menu with everything.
+Future<void> openWhatsNew(BuildContext context, [List<Release> news = releases]) => showZmSheet<void>(
+      context,
+      title: 'What’s new',
+      builder: (ctx) => Column(key: const Key('whats-new'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final r in news) ...[
+          Text(r.date, style: zmNoteInk),
+          const SizedBox(height: 4),
+          for (final n in r.items)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                ZmIcon(n.icon, size: 24, color: Zm.text),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(n.title, style: zmItemTitle),
+                    Text(n.text, style: zmItemSub),
+                  ]),
+                ),
+              ]),
+            ),
+          const SizedBox(height: 12),
+        ],
+        ZmButton(key: const Key('whats-new-ok'), label: 'Got it', wide: true, onPressed: () => Navigator.pop(ctx)),
+      ]),
+    );
 
 void openAbout(BuildContext context) => showZmSheet<void>(
       context,
