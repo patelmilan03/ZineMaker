@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createZine, setPhotoLayout, setSpanSpread, syncSpanPhotos, boxOptsOf, newPhoto, type Zine } from '../../src/core/model.ts';
+import { createZine, setPhotoLayout, setSpanSpread, setPageBleed, syncSpanFrame, syncSpanPhotos, pageFullBleed, boxOptsOf, newPhoto, type Zine } from '../../src/core/model.ts';
 import { pageBoxes } from '../../src/core/layout.ts';
 
 const make = (): Zine => createZine({ format: 'booklet', pageCount: 8, paper: 'a4' }, { now: () => 1, newId: () => 'z1' });
@@ -62,5 +62,30 @@ describe('one photo across two pages', () => {
     const z = make();
     expect(setSpanSpread(z, 1, true)).toBe(z);
     expect(setSpanSpread(z, 8, true)).toBe(z);
+  });
+  it('full page or margins go to both pages, so the halves stay the same size', () => {
+    let z = make();
+    z.pages[1]!.photo = { ...newPhoto('i9'), mode: 'fit' };
+    z = setPageBleed(setSpanSpread(z, 2, true), 3, true);
+    expect([2, 3].map((p) => pageFullBleed(z, p))).toEqual([true, true]);
+    expect([1, 2].map((i) => z.pages[i]!.photo!.mode)).toEqual(['fill', 'fill']);
+    z = setPageBleed(z, 2, false);
+    expect([2, 3].map((p) => pageFullBleed(z, p))).toEqual([false, false]);
+    // A page of its own still changes alone.
+    expect([4, 5].map((p) => pageFullBleed(setPageBleed(z, 4, true), p))).toEqual([true, false]);
+  });
+  it('turning it on takes the frame of the page whose photo is kept', () => {
+    const z = make();
+    z.pages[2]!.photo = newPhoto('i9');
+    const on = setSpanSpread(setPageBleed(z, 3, true), 2, true);
+    expect([2, 3].map((p) => pageFullBleed(on, p))).toEqual([true, true]);
+  });
+  it('an older spread with two different frames is evened out only when it is edited', () => {
+    const z = setSpanSpread(make(), 2, true);
+    z.pages[1]!.bleed = true;
+    expect(syncSpanFrame(z, 4)).toBe(z);
+    expect(syncSpanPhotos(z)).toBe(z);
+    expect([2, 3].map((p) => pageFullBleed(syncSpanFrame(z, 3), p))).toEqual([false, false]);
+    expect([2, 3].map((p) => pageFullBleed(syncSpanFrame(z, 2), p))).toEqual([true, true]);
   });
 });

@@ -175,7 +175,7 @@ void main() {
 
   testWidgets('every menu line leads somewhere', (tester) async {
     await start(tester, [_zine('Here')]);
-    for (final (line, shows) in const [('Look', 'Day and night'), ('Privacy', 'There is no account and no tracking. Making, printing and folding work in flight mode.'), ('About', 'Open source licences')]) {
+    for (final (line, shows) in const [('Look', 'Day and night'), ('Privacy', 'You don’t need an account, and there are no ads. Making, printing and folding work in flight mode.'), ('About', 'Open source licences')]) {
       await tap(tester, find.byTooltip('Menu'));
       await tap(tester, find.text(line));
       expect(find.text(shows), findsOneWidget);

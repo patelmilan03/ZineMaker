@@ -1,6 +1,6 @@
 // The golden zines for M3 (D14e). The same definitions feed the frozen demo
 // and our pipeline, so any difference in the PDFs comes from the code.
-import { createZine, newPhoto, swapLayout, type Page, type Photo, type Zine } from '../../src/core/model.ts';
+import { createZine, newPhoto, setPageBleed, setSpanSpread, swapLayout, type Page, type Photo, type Zine } from '../../src/core/model.ts';
 import type { FontId, FormatKey, PaperKey, PatternKey, BackgroundSettings } from '../../src/core/config.ts';
 
 export const TEST_IMAGES = ['portrait.png', 'landscape.png', 'square.png', 'small.png'] as const;
@@ -12,6 +12,8 @@ export interface GoldenCase {
   test: boolean; // fold test sheet instead of content
   /** Not in the frozen demo: checked against the app only (shared/goldens). */
   newer?: boolean;
+  /** Not on Android yet: the web app is checked against its own reference in shared/goldens. */
+  webOnly?: boolean;
 }
 
 const NOW = 1764201600000;
@@ -121,6 +123,16 @@ export function goldenCases(): GoldenCase[] {
     test: false,
     newer: true,
   });
+  // One photo across two facing pages: Fit, Fill zoomed and turned, and edge to edge.
+  const spanning = (z: Zine): Zine => {
+    setPage(z, 2, { photo: photo(1, { mode: 'fit' }) });
+    setPage(z, 4, { photo: photo(1, { mode: 'fill', quarter: 2, fine: 6, zoom: 1.5, panX: 0.1, panY: -0.1 }) });
+    setPage(z, 6, { photo: photo(0, { mode: 'fill' }) });
+    for (const p of [2, 4, 6]) z = setSpanSpread(z, p, true);
+    return setPageBleed(z, 7, true);
+  };
+  cases.push({ name: 'photo-across-mini-a4', zine: spanning(filled('Night Walks', 'mini', 8, 'a4', { background: 'dots', bg: { photoMat: 'plain' } })), test: false, newer: true, webOnly: true });
+  cases.push({ name: 'photo-across-booklet-8-letter', zine: spanning(filled('Field Notes 8', 'booklet', 8, 'letter')), test: false, newer: true, webOnly: true });
   return cases;
 }
 
