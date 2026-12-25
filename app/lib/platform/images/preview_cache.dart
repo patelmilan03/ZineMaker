@@ -44,13 +44,13 @@ class PreviewCache extends ChangeNotifier {
   }
 
   Future<void> load(Iterable<String?> ids) => Future.wait([
+        // Future.wait breaks on a future that is already done (SynchronousFuture)
+        // after one that isn't, so photos already here are left out.
         for (final id in ids)
-          if (id != null && id.isNotEmpty) _load(id),
+          if (id != null && id.isNotEmpty && !_cache.containsKey(id)) _load(id),
       ]);
 
   Future<ImageSource?> _load(String id) {
-    final hit = _cache[id];
-    if (hit != null) return SynchronousFuture(hit);
     return _pending[id] ??= () async {
       try {
         final data = await _loader(id);

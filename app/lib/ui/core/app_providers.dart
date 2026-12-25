@@ -2,7 +2,9 @@
 // of zines. Riverpod notifiers are the view models (D10).
 
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../data/services/account_service.dart';
@@ -19,8 +21,37 @@ part 'app_providers.g.dart';
 @Riverpod(keepAlive: true)
 AppServices appServices(Ref ref) => throw UnimplementedError('appServicesProvider must be overridden');
 
+/// Which shelf filter a zine belongs to.
+enum ZineTag {
+  sample('Sample'),
+  draft('Draft'),
+  printed('Printed');
+
+  const ZineTag(this.label);
+  final String label;
+}
+
 class LibraryState {
-  const LibraryState({required this.zines, required this.pro, this.search = '', this.accountEmail, this.zinesCreated = 0, this.firstRun = false});
+  const LibraryState(
+      {required this.zines,
+      required this.pro,
+      this.accountEmail,
+      this.zinesCreated = 0,
+      this.firstRun = false,
+      this.printed = const {},
+      this.shelfPhotos = const {}});
+
+  /// Zines marked as printed, and photos of folded zines shown instead of
+  /// their cover (zine id to photo id). Both belong to this phone's shelf, not
+  /// to the zine, so they are kept beside the zines.
+  final Set<String> printed;
+  final Map<String, String> shelfPhotos;
+
+  ZineTag tagOf(Zine z) => printed.contains(z.id)
+      ? ZineTag.printed
+      : z.sample == true
+          ? ZineTag.sample
+          : ZineTag.draft;
 
   /// Zines of their own ever created on this device (samples don't count).
   final int zinesCreated;
@@ -35,7 +66,6 @@ class LibraryState {
   /// True only with a signed Pro pass: this device's friend key (ProService)
   /// or the signed-in account's (AccountService).
   final bool pro;
-  final String search;
 
   /// Who is signed in to a Pro account; null when nobody is.
   final String? accountEmail;
@@ -49,18 +79,24 @@ class LibraryState {
 
   bool isAllowed(String feature) => true;
 
-  List<Zine> get filtered {
-    final q = search.trim().toLowerCase();
-    return q.isEmpty ? zines : [for (final z in zines) if (z.name.toLowerCase().contains(q)) z];
-  }
+  LibraryState copyWith({List<Zine>? zines, bool? pro, int? zinesCreated, Set<String>? printed, Map<String, String>? shelfPhotos}) =>
+      LibraryState(
+          zines: zines ?? this.zines,
+          pro: pro ?? this.pro,
+          accountEmail: accountEmail,
+          zinesCreated: zinesCreated ?? this.zinesCreated,
+          firstRun: firstRun,
+          printed: printed ?? this.printed,
+          shelfPhotos: shelfPhotos ?? this.shelfPhotos);
 
-  LibraryState copyWith({List<Zine>? zines, bool? pro, String? search, int? zinesCreated}) => LibraryState(
-      zines: zines ?? this.zines,
-      pro: pro ?? this.pro,
-      search: search ?? this.search,
-      accountEmail: accountEmail,
-      zinesCreated: zinesCreated ?? this.zinesCreated,
-      firstRun: firstRun);
+  LibraryState withAccount({required bool pro, required String? email}) => LibraryState(
+      zines: zines,
+      pro: pro,
+      accountEmail: email,
+      zinesCreated: zinesCreated,
+      firstRun: firstRun,
+      printed: printed,
+      shelfPhotos: shelfPhotos);
 }
 
 bool isAllowedFeature(String feature, bool pro) => isAllowed(feature, pro);
@@ -88,7 +124,24 @@ class Library extends _$Library {
     }
     // Renew the account's pass once a day, without holding up the app.
     unawaited(Future(renewAccount).catchError((Object _) {}));
-    return LibraryState(zines: _sorted(zines), pro: pro, accountEmail: await _accountEmail(), zinesCreated: created, firstRun: firstRun);
+    final shelf = ((await repo.getMeta(_shelfKey) as Map?) ?? const {}).cast<String, String>();
+    // Photos the last run kept only for undo. Done before anyone can add new
+    // ones, so nothing in use is taken for a leftover.
+    for (final z in zines) {
+      try {
+        await _s.images.deleteUnused(z.id, {...imageIdsOf(z), ?shelf[z.id]});
+      } catch (e) {
+        debugPrint('[library] tidy: $e');
+      }
+    }
+    return LibraryState(
+        zines: _sorted(zines),
+        pro: pro,
+        accountEmail: await _accountEmail(),
+        zinesCreated: created,
+        firstRun: firstRun,
+        printed: {...((await repo.getMeta(_printedKey) as List?) ?? const []).cast<String>()},
+        shelfPhotos: shelf);
   }
 
   Future<bool> _isPro() async {
@@ -103,7 +156,7 @@ class Library extends _$Library {
     final pro = await _isPro();
     final email = await _accountEmail();
     if (state.hasValue) {
-      state = AsyncData(LibraryState(zines: _now.zines, pro: pro, search: _now.search, accountEmail: email, zinesCreated: _now.zinesCreated, firstRun: _now.firstRun));
+      state = AsyncData(_now.withAccount(pro: pro, email: email));
     }
   }
 
@@ -165,7 +218,44 @@ class Library extends _$Library {
     _set([for (final z in _now.zines) z.id == zine.id ? zine : z]);
   }
 
+  static const _printedKey = 'printed', _shelfKey = 'shelfPhotos';
+
+  Future<void> setPrinted(String id, bool on) async {
+    final next = {..._now.printed};
+    on ? next.add(id) : next.remove(id);
+    state = AsyncData(_now.copyWith(printed: next));
+    await _s.repo.setMeta(_printedKey, next.toList());
+  }
+
+  /// A photo of the folded zine takes its cover's place on the mat.
+  Future<void> setShelfPhoto(Zine zine, Uint8List photo) async {
+    final rec = await _s.importer.importBytes(photo, zine.id);
+    await _s.images.putImage(rec);
+    await _dropShelfPhoto(zine.id);
+    await _saveShelf({..._now.shelfPhotos, zine.id: rec.id});
+    await setPrinted(zine.id, true);
+  }
+
+  Future<void> removeShelfPhoto(String id) async {
+    await _dropShelfPhoto(id);
+    await _saveShelf({..._now.shelfPhotos}..remove(id));
+  }
+
+  Future<void> _dropShelfPhoto(String id) async {
+    final old = _now.shelfPhotos[id];
+    if (old == null) return;
+    _s.previews.evict(old);
+    await _s.images.deleteImage(old);
+  }
+
+  Future<void> _saveShelf(Map<String, String> next) async {
+    state = AsyncData(_now.copyWith(shelfPhotos: next));
+    await _s.repo.setMeta(_shelfKey, next);
+  }
+
   Future<void> delete(String id) async {
+    if (_now.shelfPhotos.containsKey(id)) await removeShelfPhoto(id);
+    if (_now.printed.contains(id)) await setPrinted(id, false);
     final z = _now.byId(id);
     for (final img in z == null ? const <String>[] : imageIdsOf(z)) {
       _s.previews.evict(img);
@@ -202,7 +292,7 @@ class Library extends _$Library {
   Future<void> changeFormat(Zine zine, ZineFormat format, int pageCount) async {
     final r = core.changeFormat(zine, format, pageCount);
     await save(r.zine.copyWith(updatedAt: DateTime.now().millisecondsSinceEpoch));
-    await _s.images.deleteUnused(zine.id, imageIdsOf(r.zine).toSet());
+    await _s.images.deleteUnused(zine.id, {...imageIdsOf(r.zine), ?_now.shelfPhotos[zine.id]});
   }
 
   /// Sends a friend Pro key; unlocks Pro here when it works.
@@ -215,8 +305,6 @@ class Library extends _$Library {
     }
     return r;
   }
-
-  void setSearch(String q) => state = AsyncData(_now.copyWith(search: q));
 
   /// "Add the sample zines again" from the menu.
   /// Only brings back missing samples, so there are never more than three

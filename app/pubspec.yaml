@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.9.3
+version: 0.10.0
 
 environment:
   sdk: ^3.11.0
@@ -80,8 +80,8 @@ flutter:
   # Print font (D14c): Courier Prime from the same @fontsource files as the
   # web, merged to TTF by tool/make_fonts.py. OFL-1.1, see assets/fonts/OFL.txt.
   fonts:
-    # UI font (M6): Nunito from the demo's variable font, cut into static
-    # weights by tool/make_ui_fonts.py. OFL-1.1.
+    # Nunito draws the page numbers of the test sheet (render.dart). OFL-1.1,
+    # static weights by tool/make_ui_fonts.py.
     - family: Nunito
       fonts:
         - asset: assets/fonts/Nunito-Regular.ttf
@@ -91,6 +91,25 @@ flutter:
           weight: 700
         - asset: assets/fonts/Nunito-ExtraBold.ttf
           weight: 800
+    # Anek Latin, the cutting mat's typeface (the same family as the web), cut
+    # by tool/make_mat_fonts.py. OFL-1.1. Narrow and Wide are for the logo.
+    - family: AnekLatin
+      fonts:
+        - asset: assets/fonts/AnekLatin-Regular.ttf
+        - asset: assets/fonts/AnekLatin-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/AnekLatin-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/AnekLatin-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/AnekLatin-ExtraBold.ttf
+          weight: 800
+    - family: AnekLatinNarrow
+      fonts:
+        - asset: assets/fonts/AnekLatinNarrow-ExtraBold.ttf
+    - family: AnekLatinWide
+      fonts:
+        - asset: assets/fonts/AnekLatinWide-ExtraBold.ttf
     - family: Courier Prime
       fonts:
         - asset: assets/fonts/CourierPrime-Regular.ttf
@@ -129,6 +148,8 @@ flutter:
   # tool/tutorial_bundle/build.mjs. See docs/fold-tutorial-bundle.md.
   assets:
     - assets/tutorial/index.html
+    # Drawn pictures of the starters and Staple's sample photos (tool/make_art.mjs).
+    - assets/art/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

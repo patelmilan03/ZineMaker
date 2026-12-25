@@ -4,7 +4,8 @@ import { formatRoute, parseRoute, type Route } from '../../src/app/router.ts';
 
 describe('router', () => {
   const cases: Array<[string, Route]> = [
-    ['/', { name: 'home' }],
+    ['/', { name: 'landing' }],
+    ['/library', { name: 'home' }],
     ['/new', { name: 'new' }],
     ['/zine/z123', { name: 'editor', id: 'z123' }],
     ['/zine/z123?page=5', { name: 'editor', id: 'z123', page: 5 }],
@@ -20,13 +21,13 @@ describe('router', () => {
   });
 
   it('unknown paths go home', () => {
-    expect(parseRoute('/nope', '')).toEqual({ name: 'home' });
-    expect(parseRoute('/zine', '')).toEqual({ name: 'home' });
-    expect(parseRoute('/zine/a/b/c', '')).toEqual({ name: 'home' });
+    expect(parseRoute('/nope', '')).toEqual({ name: 'landing' });
+    expect(parseRoute('/zine', '')).toEqual({ name: 'landing' });
+    expect(parseRoute('/zine/a/b/c', '')).toEqual({ name: 'landing' });
   });
 
   it('a trailing slash and index.html are home', () => {
-    expect(parseRoute('/index.html', '')).toEqual({ name: 'home' });
+    expect(parseRoute('/index.html', '')).toEqual({ name: 'landing' });
     expect(parseRoute('/new/', '')).toEqual({ name: 'new' });
   });
 

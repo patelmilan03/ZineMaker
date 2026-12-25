@@ -1,7 +1,7 @@
 // Fold diagrams as static SVG strings (no user data inside). Ported from the demo's diagrams.js.
-const INK = '#23222b';
-const SOFT = '#8a86a3';
-const CUT = '#c8553d';
+const INK = 'var(--print-ink)';
+const SOFT = 'var(--print-ink-soft)';
+const CUT = 'var(--cut-line)';
 const PAPER = '#ffffff';
 
 const wrap = (vb: string, body: string, label: string): string =>
@@ -131,6 +131,25 @@ const BOOKLET_STEPS: FoldStepPicture[] = [
 
 export interface FoldStepPicture { title: string; text: string; svg: string }
 
+const ACCORDION_STEPS: FoldStepPicture[] = [
+  {
+    title: 'Print both sheets',
+    text: 'Print both sheets on one side only, landscape, at 100% (turn off "Fit to page"). Four tall panels on each.',
+    svg: wrap('0 0 160 100', `${sheet(14.5, 22.5, 60, 56)}${sheet(85.5, 22.5, 60, 56)}${dash('M29.5 22.5v56M44.5 22.5v56M59.5 22.5v56M100.5 22.5v56M115.5 22.5v56M130.5 22.5v56')}`, 'Two sheets with four panels each'),
+  },
+  {
+    title: 'Join into one strip',
+    text: 'Glue or tape the right edge of sheet 1 to the left edge of sheet 2, so panels 1 to 8 run in a row.',
+    svg: wrap('0 0 160 100', `${sheet(10.5, 34.5, 70, 34)}${sheet(80.5, 34.5, 70, 34)}${dash('M28 34.5v34M45.5 34.5v34M63 34.5v34M98 34.5v34M115.5 34.5v34M133 34.5v34')}`, 'One long strip of eight panels'),
+  },
+  {
+    title: 'Fold zigzag',
+    text: 'Fold along each dashed line, alternating forward and back, so it folds up like a fan with panel 1 on top.',
+    svg: wrap('0 0 160 100', `<path d="M30 70 50 30 70 70 90 30 110 70 130 30" fill="none" stroke="${INK}" stroke-width="2"/>`, 'Zigzag folded strip'),
+  },
+];
+
 export function foldSteps(format: string): FoldStepPicture[] {
-  return format === 'mini' ? MINI_STEPS : BOOKLET_STEPS;
+  if (format === 'accordion') return ACCORDION_STEPS;
+  return format === 'mini' || format === 'poster' ? MINI_STEPS : BOOKLET_STEPS;
 }

@@ -1,206 +1,89 @@
-// Page backgrounds (paper styles): pattern swatches and the zine-wide controls
-// (the demo's ui/background.js).
+// Page backgrounds (paper styles): the zine-wide controls.
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/core/config.dart';
 import '../../domain/core/model.dart';
 import '../editor/view_models/editor_controller.dart';
-import 'app_providers.dart';
 import 'theme.dart';
 import 'zm_widgets.dart';
 
-/// A small square that looks like the pattern, for chips.
-class PatternSwatch extends StatelessWidget {
-  const PatternSwatch(this.pattern, {super.key, this.selected = false});
-  final PatternKey pattern;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 20,
-    height: 20,
-    decoration: BoxDecoration(
-      color: const Color(0xFFFBFAF6),
-      borderRadius: BorderRadius.circular(5),
-      border: Border.all(color: selected ? Zm.line : Zm.glassLine),
-    ),
-    child: CustomPaint(painter: _SwatchPainter(pattern)),
-  );
-}
-
-class _SwatchPainter extends CustomPainter {
-  _SwatchPainter(this.pattern);
-  final PatternKey pattern;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = const Color(0xFF8F8D9C)
-      ..strokeWidth = 1;
-    const s = 5.0;
-    if (pattern == PatternKey.squares) {
-      for (var x = s; x < size.width; x += s) {
-        canvas.drawLine(Offset(x, 0), Offset(x, size.height), p);
-      }
-      for (var y = s; y < size.height; y += s) {
-        canvas.drawLine(Offset(0, y), Offset(size.width, y), p);
-      }
-    } else if (pattern == PatternKey.dots) {
-      for (var x = s; x < size.width; x += s) {
-        for (var y = s; y < size.height; y += s) {
-          canvas.drawCircle(Offset(x, y), 1, p);
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_SwatchPainter old) => old.pattern != pattern;
-}
-
 const _patternIcon = {PatternKey.none: 'blank', PatternKey.squares: 'grid', PatternKey.dots: 'dots'};
 
-List<SegOption<PatternKey>> patternOptions(LibraryState? lib, {bool icons = true}) => [
-  for (final p in background.patterns.values)
-    SegOption(
-      p.key,
-      p.label,
-      icon: icons ? _patternIcon[p.key] : null,
-      locked: false,
-    ),
-];
-
-/// The zine-wide background controls, a dropdown in the editor panel so the
-/// page stays in view while they are adjusted (#38). Changes apply live.
-class ZineBackgroundSection extends ConsumerWidget {
+/// The zine-wide background controls. Changes show on the page at once.
+class ZineBackgroundSection extends StatelessWidget {
   const ZineBackgroundSection({super.key, required this.controller});
 
   final EditorController controller;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => _controls(context, ref, controller);
-
-  Widget _controls(BuildContext ctx, WidgetRef ref, EditorController c) {
-    final lib = ref.watch(libraryProvider).value;
+  Widget build(BuildContext context) {
+    final c = controller;
     final bg = zineBackground(c.zine);
     void set(BackgroundSettings next) => c.setZineBackground(next);
-    final hasOverrides = c.zine.pages.any((p) => p.background != PageBackground.inherit);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text('All pages', style: zmLabel),
-        const SizedBox(height: 6),
-        Segmented<PatternKey>(
-          label: 'Background for all pages',
-          options: patternOptions(lib),
-          value: bg.pattern,
-          onChanged: (v) {
-            set(bg.copyWith(pattern: v));
-          },
+    Widget label(String t) => Padding(padding: const EdgeInsets.only(top: 14, bottom: 6), child: Text(t, style: zmLabel));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Segmented<PatternKey>(
+        label: 'Background for all pages',
+        options: [for (final p in background.patterns.values) SegOption(p.key, p.label, icon: _patternIcon[p.key])],
+        value: bg.pattern,
+        onChanged: (v) => set(bg.copyWith(pattern: v)),
+      ),
+      if (hasPageOverrides(c.zine))
+        Align(alignment: Alignment.centerLeft, child: LinkButton(label: 'Set every page back to this', onPressed: c.resetPageBackgrounds)),
+      if (bg.pattern == PatternKey.none)
+        Padding(padding: const EdgeInsets.only(top: 8), child: Text('Squares and dots print faintly behind your pages.', style: zmNoteInk))
+      else ...[
+        label('Ink'),
+        Wrap(spacing: 4, children: [
+          for (final e in background.colors.entries)
+            Semantics(
+              button: true,
+              selected: e.key == bg.color,
+              label: e.value.label,
+              excludeSemantics: true,
+              onTap: () => set(bg.copyWith(color: e.key)),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => set(bg.copyWith(color: e.key)),
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: e.key == bg.color ? Zm.border : Colors.transparent, width: 3)),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: Color(int.parse('FF${e.value.hex.substring(1)}', radix: 16))),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+        label('Spacing'),
+        Segmented<double>(
+          label: 'Spacing',
+          options: [for (final mm in background.spacingOptionsMm) SegOption(mm, '${mm.round()} mm')],
+          value: bg.spacingMm,
+          onChanged: (mm) => set(bg.copyWith(spacingMm: mm)),
         ),
-        const SizedBox(height: 6),
-        const Text('Any page can still pick its own background.', style: zmNoteInk),
-        if (hasOverrides) LinkButton(label: 'Set every page back to this default', onPressed: c.resetPageBackgrounds),
-        const SizedBox(height: 16),
-        const Text('Around photos in Fit mode', style: zmLabel),
-        const SizedBox(height: 6),
+        const SizedBox(height: 14),
+        LabeledSlider(
+          label: 'Strength',
+          value: bg.opacity * 100,
+          min: background.opacityMin * 100,
+          max: background.opacityMax * 100,
+          step: 5,
+          format: (v) => '${v.round()}%',
+          onChanged: (v) => set(bg.copyWith(opacity: v / 100)),
+        ),
+        label('Around photos that show all of themselves'),
         Segmented<PhotoMat>(
-          options: const [SegOption(PhotoMat.grid, 'Grid shows'), SegOption(PhotoMat.plain, 'Plain border')],
+          label: 'Around photos',
+          options: const [SegOption(PhotoMat.grid, 'Background shows'), SegOption(PhotoMat.plain, 'Plain border')],
           value: bg.photoMat,
           onChanged: (v) => set(bg.copyWith(photoMat: v)),
         ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-          child: Stack(
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(child: Text('Fine-tune', style: zmItemTitle)),
-                    ],
-                  ),
-                  Opacity(
-                    opacity: 1,
-                    child: AbsorbPointer(
-                      absorbing: false,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 10),
-                          const Text('Spacing', style: zmLabel),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final mm in background.spacingOptionsMm)
-                                ZmChip(
-                                  label: '${mm.round()} mm',
-                                  selected: mm == bg.spacingMm,
-                                  onLight: true,
-                                  onPressed: () => set(bg.copyWith(spacingMm: mm)),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          const Text('Ink colour', style: zmLabel),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 10,
-                            children: [
-                              for (final e in background.colors.entries)
-                                Semantics(
-                                  button: true,
-                                  selected: e.key == bg.color,
-                                  label: e.value.label,
-                                  excludeSemantics: true,
-                                  child: GestureDetector(
-                                    onTap: () => set(bg.copyWith(color: e.key)),
-                                    child: Container(
-                                      width: 40,
-                                      height: 40,
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(color: e.key == bg.color ? Zm.ink : Colors.transparent, width: 2),
-                                      ),
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: Color(int.parse('FF${e.value.hex.substring(1)}', radix: 16)),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          LabeledSlider(
-                            label: 'Strength',
-                            value: bg.opacity * 100,
-                            min: background.opacityMin * 100,
-                            max: background.opacityMax * 100,
-                            step: 5,
-                            format: (v) => '${v.round()}%',
-                            onChanged: (v) => set(bg.copyWith(opacity: v / 100)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ],
-    );
+    ]);
   }
 }
 

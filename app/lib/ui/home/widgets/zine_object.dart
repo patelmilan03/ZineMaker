@@ -8,22 +8,26 @@ import '../../../domain/core/model.dart';
 import '../../../platform/images/preview_cache.dart';
 import '../../../platform/render/render.dart';
 import '../../core/page_canvas.dart';
+import '../../core/theme.dart';
 
 /// Booklet spines take the cover photo's colour, deepened; minis are paper.
 Color spineColor(Zine zine, PreviewCache previews) {
-  if (zine.format == ZineFormat.mini) return const Color(0xFFF2EFE7);
+  if (zine.format == ZineFormat.mini) return ZmFixed.zineSpine;
   final c = previews.averageColor(zine.pages.first.photo?.imageId);
-  if (c == null) return const Color(0xFF8E8AA6);
+  if (c == null) return ZmFixed.zineSpineMute;
   const k = 0.72;
   return Color.fromARGB(255, (c.r * k).round(), (c.g * k).round(), (c.b * k).round());
 }
 
 class ZineObject extends StatelessWidget {
-  const ZineObject({super.key, required this.zine, required this.previews, this.dim = 0});
+  const ZineObject({super.key, required this.zine, required this.previews, this.dim = 0, this.photoId});
 
   final Zine zine;
   final PreviewCache previews;
   final double dim;
+
+  /// A photo of the folded zine, shown instead of its drawn cover.
+  final String? photoId;
 
   @override
   Widget build(BuildContext context) {
@@ -31,18 +35,12 @@ class ZineObject extends StatelessWidget {
     final edge = mini ? 6.0 : 8.0;
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth;
-      final h = box.maxHeight;
       return Stack(clipBehavior: Clip.none, children: [
-        // soft shadow on the desk
-        Positioned(
-          left: w * 0.06 + 14,
-          right: -w * 0.08 - 14,
-          top: h * 0.1 + 18,
-          bottom: -h * 0.06 - 18,
+        // the soft shadow it throws on the mat
+        Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: const [BoxShadow(color: Color(0x80242040), blurRadius: 36)],
+              boxShadow: [BoxShadow(color: Zm.shadow.withValues(alpha: 0.5), blurRadius: 30, offset: Offset(edge + 6, edge + 14))],
             ),
           ),
         ),
@@ -52,10 +50,13 @@ class ZineObject extends StatelessWidget {
         // cover
         Positioned.fill(
           child: ClipRRect(
-            borderRadius: const BorderRadius.horizontal(left: Radius.circular(3), right: Radius.circular(12)),
+            borderRadius: const BorderRadius.horizontal(right: Radius.circular(2)),
             child: Stack(fit: StackFit.expand, children: [
-              const ColoredBox(color: Color(0xFFFBFAF6)),
-              CustomPaint(painter: PagePainter(zine: zine, page: 1, previews: previews, target: RenderTarget.thumb)),
+              const ColoredBox(color: ZmFixed.zinePaper),
+              if (photoId case final id?)
+                PhotoFill(id: id, previews: previews)
+              else
+                CustomPaint(painter: PagePainter(zine: zine, page: 1, previews: previews, target: RenderTarget.thumb)),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -89,9 +90,8 @@ class ZineObject extends StatelessWidget {
             bottom: -6,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xFF4C4A63).withValues(alpha: dim),
-                borderRadius: BorderRadius.circular(12),
-              ),
+                color: ZmFixed.zineDim.withValues(alpha: dim),
+                ),
             ),
           ),
       ]);
@@ -108,7 +108,6 @@ class _Spine extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
           color: color,
-          borderRadius: const BorderRadius.horizontal(left: Radius.circular(3)),
         ),
         child: DecoratedBox(
           decoration: const BoxDecoration(
@@ -127,7 +126,7 @@ class _Spine extends StatelessWidget {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(2),
-                            gradient: const LinearGradient(colors: [Color(0xFFCFD0D6), Color(0xFFF7F7F9), Color(0xFFA9AAB3)]),
+                            gradient: const LinearGradient(colors: [ZmFixed.metalMid, ZmFixed.metalLight, ZmFixed.metalDark]),
                             boxShadow: const [BoxShadow(color: Color(0x4D000000), blurRadius: 1, offset: Offset(0, 1))],
                           ),
                         ),
@@ -144,12 +143,7 @@ class _Edges extends StatelessWidget {
   final bool vertical;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: vertical
-            ? const BorderRadius.horizontal(right: Radius.circular(11))
-            : const BorderRadius.only(bottomLeft: Radius.circular(4), bottomRight: Radius.circular(11)),
-        child: CustomPaint(painter: _StripesPainter(vertical)),
-      );
+  Widget build(BuildContext context) => CustomPaint(painter: _StripesPainter(vertical));
 }
 
 class _StripesPainter extends CustomPainter {
@@ -158,8 +152,8 @@ class _StripesPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFF8F6F0));
-    final p = Paint()..color = const Color(0xFFD4CFC4);
+    canvas.drawRect(Offset.zero & size, Paint()..color = ZmFixed.zineStack);
+    final p = Paint()..color = ZmFixed.zineStackLine;
     if (vertical) {
       for (var x = 1.0; x < size.width; x += 2) {
         canvas.drawRect(Rect.fromLTWH(x, 0, 1, size.height), p);
@@ -173,4 +167,18 @@ class _StripesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StripesPainter old) => false;
+}
+
+/// A stored photo that covers its box.
+class PhotoFill extends StatelessWidget {
+  const PhotoFill({super.key, required this.id, required this.previews});
+
+  final String id;
+  final PreviewCache previews;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: previews,
+        builder: (context, _) => RawImage(image: previews.peek(id)?.img, fit: BoxFit.cover),
+      );
 }

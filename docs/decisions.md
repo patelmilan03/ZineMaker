@@ -649,7 +649,7 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - Same rule and UI on web and Android. Page counts above 8 stay Pro (D18).
 
 ## D19. First-run tour and the free zine limit (Milan, 2026-12-05)
-**Tour.** A 17-step spotlight (12 before 2026-12-13: page type, margins, added boxes, file type and tap to edit were added) over the real screens on Android (`app/lib/ui/tour/`) and web (`web/src/ui/tour.ts`); keep the two step lists the same. Tapping the spot and "Next" do the same. It starts by itself on a first install or first visit, and from "Replay the tour" in the menu. The library hides Field Notes until the Create step, which opens the ready-made sample instead of making a zine. The tour's export uses no free export, once; on a replay the last step ends without a PDF.
+**Tour.** A 17-step spotlight (12 before 2026-12-13: page type, margins, added boxes, file type and tap to edit were added) over the real screens on Android (until D23) and web (`web/src/ui/tour.ts`); keep the two step lists the same. Tapping the spot and "Next" do the same. It starts by itself on a first install or first visit, and from "Replay the tour" in the menu. The library hides Field Notes until the Create step, which opens the ready-made sample instead of making a zine. The tour's export uses no free export, once; on a replay the last step ends without a PDF.
 **Zine limit (replaces the 3 lifetime creations of D5-T3).** The 3 samples don't count; free users get 1 zine of their own, ever. New and Duplicate count; deleting never gives it back. Zines made before the limit stay usable. Counted per device (`zinesCreated` in meta), so clearing data resets it (accepted, as for exports).
 **Samples.** Free users can edit them but not change their layout (format, page count, swap sides). Only missing samples can be added back, so there are never more than 3. Field Notes is now a mini-zine, so the tour can show the 3D fold tutorial.
 **Not built here.** Intro slides (instructions to come), custom layouts.
@@ -657,3 +657,63 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 ## D20. Tap-to-edit editor panel (Milan, 2026-12-13, #122)
 **Context.** The editor's settings had grown into one long scroll (46 controls on a plain page, 71 with a text box selected) that mixed zine, page and box settings.
 **Decision.** Milan picked "tap to edit" over fixed tabs and collapsible sections. The panel shows one view: the page, its photo, its words, one added box, the page's background, or the whole zine. A tap on the page opens the view of what is there; Done, the back arrow, Esc and Android back return to the page view. Each view has one bottom row: tool groups inside a view, and the other views on the page view. Web and Android keep the same views and names.
+
+## D21. The cutting mat redesign, web first (Milan, 2026-12-23, #227)
+**Context.** Milan chose the cutting mat prototype as the final design, with "new look, keep strengths": the same tools, formats, carousel and engine. The eight colour themes stay, as mats. Android waits for his go.
+**Decision.**
+- Look: see "The cutting mat" in `DESIGN.md`. The web has its own colour group (`color.desk`), so Android's colours don't move.
+- One source each: Motion for web animation (plus a small spring in `ui/spring.ts` where many values share one frame), Google Fonts through Fontsource, pub.dev for Flutter.
+- The front page's 3D desk (`src/desk/`) loads on demand with three.js and draws its zine with the app's own page engine. Without a graphics chip it shows a still picture. Light mats show their night colour there, because the words on the scene are white.
+- The front page opens on pictures of that desk (`public/lay`), so there is something to see at once (#233). `src/desk/opening.ts` places them with the scene's own camera (`camera.ts`), flies eight loose photos onto the sheet (`flight.ts`), then lets the 3D desk take over from the same view. For the other eight mats `pictures.ts` swaps the green in the browser. After a change to the desk's objects, light or first camera stops, run `node scripts/desk-pictures.mjs`.
+- The desk's scans are CC0 (Poly Haven, ambientCG). The eight loose photos are CC0 or public domain: [cat](https://stocksnap.io/photo/sleeping-cat-CYUELCXZ74), [kite](https://www.rawpixel.com/image/5901198/photo-image-background-public-domain-kids), [slippers](https://commons.wikimedia.org/wiki/File:White_flip_flops_with_Brazilian_flag.jpg), [umbrella](https://stocksnap.io/photo/red-umbrella-45JIYYO371), [auto](https://www.rawpixel.com/image/3283878/free-photo-image-india-rickshaw-alloy-wheel), [tea](https://commons.wikimedia.org/wiki/File:Green_tea_on_glass.jpg), [crow](https://commons.wikimedia.org/wiki/File:Crow_bird_and_beach_11.jpg), [sunset](https://www.flickr.com/photos/89918055@N05/51345497776).
+- Starters (`src/art/zines.ts`) are ordinary zines: their drawn pictures are stored like the visitor's photos and can be replaced.
+- An accordion previews as a strip (`ui/strip3d.ts`), not as a book.
+- One Add photo button, in the panel. The phone scrubber went because the page strip does the same.
+- Delete is in the More menu.
+**Not changed.** The page engine, imposition, PDFs, storage and the Android app. `app/assets/tutorial/index.html` is not rebuilt; its next rebuild picks up the new shared styles.
+
+## D22. Editor tools in side panel tabs, floating toolbar as an option (Milan, 2026-12-23, #236)
+**Context.** Milan compared our editor toolbar with the desk site's and chose the desk site's, with ours kept as a Menu option.
+**Decision.**
+- Web only. Default: no bar above the page; the panel has Page, Background and Whole zine tabs with every tool (replaces D20's one view at a time on the web). Android keeps D20.
+- Menu > Editor tools > Floating toolbar brings back the bar and the D20 panel. The choice is stored per browser (`zm-toolbar`, `src/app/toolbar.ts`) and read when the editor opens.
+- Both layouts share the same control builders in `ui/editor.ts` (`tabbed` picks the layout), so a control changes in both.
+
+## D23. The cutting mat on Android (Milan, 2026-12-23, #229)
+**Context.** Penpot page 16 (45 screens) and its clickable prototype are the approved Android design. Milan asked that controls which led nowhere in the prototype, such as Share, get real behaviour as they come up.
+**Decision.**
+- Looks: the website's nine mats with day and night, because Milan asked to keep the eight themes (D21). Page 16 draws three; dropping six later is a change to one list.
+- First launch: Staple's chat makes a real zine, and four one-time tips replace the 17-step tour (D19) on Android. The web keeps its tour.
+- Print or share: Print opens Android's print screen (PrintManager), Share its share sheet (a FileProvider over a cache folder), Save its "Save to" picker, and Pictures go to the gallery (MediaStore, Android 10 and newer; a zip through "Save to" before that). No new permissions.
+- "From my photos" uses Android's photo picker directly. The prototype drew its own gallery, which would need access to all photos.
+- Printed marks and photos of folded zines are kept beside the zines (`meta` keys `printed` and `shelfPhotos`), because they belong to the phone's shelf. The zine format does not change.
+- Reordering pages keeps each page a photo or a text page wherever it lands (`domain/editing/page_order.dart`, Android only for now).
+- The page strip went: the page buttons and the Pages grid do its work. "Change layout" and "Custom layout", which only said "Coming soon", went too; layouts come with #230.
+**Left for later parts.** Layouts, photo looks, stickers and drawing (#230); flip video and hands-free folding (#231). Their controls are not shown until they work.
+
+## D24. Preview pages bend and follow the finger on Android (Milan, 2026-12-23, #234)
+**Context.** Milan's handoff (`page-flip/PAGE-FLIP.md` beside the Android prototype) asks for a page that turns under the finger and stays put when held.
+**Decision.**
+- One number says how many leaves are turned; drags, taps, keys and single slider steps all move it (`app/lib/ui/preview/widgets/page_flip.dart`). A finger resting on a turning page stops it.
+- Page pictures are drawn with `toImageSync`, not `renderPageToImage` as the handoff suggested: the picture is there in the same frame, so no blank paper shows while turning or jumping. At most six are kept.
+- The editor keeps its own page turn, because dragging there also moves photos.
+- In the editor a swipe turns the page. One finger moves a photo or a box only after a tap on it, or while Crop is open (#237). Undo of the last five zines is kept until the app closes.
+
+## D25. Dark panels at night in every look (#238)
+
+- At night every look uses the Dark look's panel colours. A chosen fill is up to one fifth of the look's main colour mixed into the panel, less where grey text on it would drop below 4.5:1. Links are a light tint of the look.
+- Zine pages, covers, print sheets and starter previews stay white. Day is unchanged.
+- The website's front page darkens a light mat by day. That is its own mode now (`data-mode=deep`), so its sheets of paper stay light.
+
+## D26. The fold guide on the mat, web and Android (#239)
+
+- The same scene on both, as before. The lilac desk, mug and pencil are gone: the sheet lies on the look's own mat, and the steps are on paper below it.
+- One button goes from step to step, and each step plays once. The timeline slider and the play-all button are gone; "Play again" repeats the current step, and the step bar jumps to any step.
+- After the last step the button leaves the guide. The messages to the app are unchanged.
+
+## D27. Cover titles on a label, and new samples (#240)
+
+- A fourth title style, `label`: dark words on a white box near the bottom of a full-page cover, about one and a half times the size of the other styles. New zines, drafts, starters and samples start with it. A zine without a stored style keeps the outline, so nobody's cover changes.
+- Older versions don't know the value: the website draws the title in solid white, the app in outline. The words stay on the page either way.
+- The label cases have print goldens but are not compared with the frozen demo, which has no label.
+- The samples are the same three names with new pages, one list per platform. A line of words under a photo is an added text box, because photo pages have no caption of their own.

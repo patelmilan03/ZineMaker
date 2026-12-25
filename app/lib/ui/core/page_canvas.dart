@@ -67,3 +67,29 @@ class PageCanvas extends StatelessWidget {
     );
   }
 }
+
+/// The soft shade where a page bends into the fold.
+class PageFold extends StatelessWidget {
+  const PageFold({super.key, required this.left});
+
+  /// The fold is on the page's left edge.
+  final bool left;
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: left ? Alignment.centerLeft : Alignment.centerRight,
+        child: SizedBox(
+          width: 13,
+          height: double.infinity,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: left ? Alignment.centerLeft : Alignment.centerRight,
+                end: left ? Alignment.centerRight : Alignment.centerLeft,
+                colors: const [Color(0x29000000), Color(0x00000000)],
+              ),
+            ),
+          ),
+        ),
+      );
+}

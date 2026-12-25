@@ -29,6 +29,8 @@ export default defineConfig({
   server: { fs: { allow: [repoRoot] } },
   preview: { headers: siteHeaders() },
   build: {
+    // Fonts must stay files: the production CSP allows font-src 'self' only, so an inlined data: font is blocked.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/i.test(file) ? false : undefined),
     chunkSizeWarningLimit: 800, // three.js (tutorial) and pdf-lib (export) load on demand
     rollupOptions: {
       input: { main: here('./index.html'), tutorial: here('./tutorial.html') },

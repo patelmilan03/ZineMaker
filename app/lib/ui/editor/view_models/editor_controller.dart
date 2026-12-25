@@ -15,9 +15,11 @@ import '../../../domain/core/layout.dart';
 import '../../../domain/core/model.dart';
 import '../../../domain/core/model.dart' as core show swapLayout, swapSpread, changeFormat, setPageKind;
 import '../../../domain/editing/history.dart';
+import '../../../domain/editing/page_order.dart';
 import '../../../domain/editing/text_rules.dart';
 import '../../../domain/core/rich_text.dart';
 import '../../../platform/render/render.dart' show pageTextLayout;
+import 'edit_memory.dart';
 
 enum TextField { title, caption, body, backText }
 
@@ -25,8 +27,40 @@ enum TextEditResult { accepted, full, charsRemoved }
 
 enum SaveStatus { saved, saving, error }
 
-/// What the panel is about (#122). A selected box takes over from the view.
-enum PanelView { page, photo, text, background, zine }
+/// The drawer's four tabs. Each shows its tools as tiles; a tool that needs
+/// settings opens its own tray in their place.
+enum EditorTab {
+  photo('Photo'),
+  text('Text'),
+  page('Page'),
+  zine('Zine');
+
+  const EditorTab(this.label);
+  final String label;
+}
+
+enum Tray {
+  // photo
+  crop('Crop'),
+  fit('Fill or fit'),
+  straighten('Straighten'),
+  // text
+  write('Write'),
+  font('Font'),
+  size('Size'),
+  align('Align'),
+  colour('Colour'),
+  titleStyle('Title style'),
+  // an added box
+  place('Place'),
+  // page and zine
+  layout('Layout'),
+  background('Background'),
+  paper('Paper size');
+
+  const Tray(this.label);
+  final String label;
+}
 
 typedef ImageSizeOf = ({double w, double h})? Function(String imageId);
 
@@ -37,18 +71,29 @@ class EditorController extends ChangeNotifier {
     required this.imageSize,
     Clock? clock,
     int initialPage = 1,
+    EditorTab? initialTab,
     this.onSaved,
+    this.memory,
   })  : _history = EditHistory<Zine>(zine, clock: clock),
         _selected = initialPage.clamp(1, zine.pageCount),
+        _tab = initialTab ?? EditorTab.photo,
         _clock = clock ?? DateTime.now {
+    final kept = memory?.take(zine);
+    if (kept != null) {
+      _history = kept.history..breakCoalescing();
+      _photosSeen.addAll(kept.photos);
+    }
     _photosSeen.addAll(imageIdsOf(zine));
   }
+
+  /// Where undo waits between visits; null forgets it on close.
+  final EditMemory? memory;
 
   final ZineRepository repo;
   final ImageSizeOf imageSize;
   final void Function(Zine zine)? onSaved;
   final Clock _clock;
-  final EditHistory<Zine> _history;
+  EditHistory<Zine> _history;
   final Set<String> _photosSeen = {};
 
   int _selected;
@@ -75,19 +120,38 @@ class EditorController extends ChangeNotifier {
 
   // ------------------------------------------------------------ selection
 
-  PanelView _view = PanelView.page;
-  String _tool = '';
+  EditorTab _tab;
+  Tray? _tray;
 
-  /// The panel's view, falling back to the page view when the page no longer
-  /// has what the view was about.
-  PanelView get view => switch (_view) {
-        PanelView.photo when !photoCapable(_selected) => PanelView.page,
-        PanelView.text when wordsField(_selected) == null => PanelView.page,
-        _ => _view,
+  EditorTab get tab => _tab;
+
+  // The page's own photo was tapped, so one finger moves it.
+  bool _photoPicked = false;
+
+  /// One finger moves the photo of page [p] only after a tap on it, or while
+  /// Crop is open. Otherwise a swipe turns the page.
+  bool photoMoves(int p) => p == _selected && item == null && photo != null && (_photoPicked || tray == Tray.crop);
+
+  /// The photo of the selected page was tapped.
+  void pickPhoto() {
+    _photoPicked = true;
+    notifyListeners();
+  }
+
+  /// The open tray, or null while the tab shows its tiles. A tray closes by
+  /// itself when what it was about is gone, for example after an undo.
+  Tray? get tray => switch (_tray) {
+        Tray.crop || Tray.fit || Tray.straighten when photo == null => null,
+        Tray.write || Tray.font || Tray.align when item?.kind != ItemKind.text && wordsField(_selected) == null => null,
+        Tray.size when item?.kind != ItemKind.text && wordsField(_selected) != TextField.body => null,
+        Tray.colour when item?.kind != ItemKind.text => null,
+        Tray.place when item == null => null,
+        Tray.titleStyle when _selected != 1 || !zine.pageFullBleed(1) => null,
+        final t => t,
       };
 
-  /// The open tool in the view's bottom row ('' is the first one).
-  String get tool => _tool;
+  /// The photo the photo tools change: the selected box's, else the page's.
+  Photo? get photo => item != null ? item!.photo : (photoCapable(_selected) ? page.photo : null);
 
   /// The words page [p] holds, if any.
   TextField? wordsField(int p) {
@@ -100,36 +164,45 @@ class EditorController extends ChangeNotifier {
     };
   }
 
-  void setView(PanelView view, {String tool = ''}) {
-    if (view == _view && tool == _tool && _itemId == null) return;
-    _view = view;
-    _tool = tool;
-    _itemId = null;
+  /// Opens a tab. A selected box stays selected only on its own tab. A page
+  /// without words or photo of its own offers its first box instead.
+  void setTab(EditorTab tab) {
+    final kind = item?.kind;
+    final keep = (tab == EditorTab.photo && kind == ItemKind.photo) || (tab == EditorTab.text && kind == ItemKind.text);
+    if (!keep) {
+      _itemId = switch (tab) {
+        EditorTab.text when wordsField(_selected) == null => _firstBox(ItemKind.text),
+        EditorTab.photo when !photoCapable(_selected) => _firstBox(ItemKind.photo),
+        _ => null,
+      };
+    }
+    _tab = tab;
+    _tray = null;
+    _photoPicked = false;
     _history.breakCoalescing();
     notifyListeners();
   }
 
-  void setTool(String tool) {
-    if (tool == _tool) return;
-    _tool = tool;
+  String? _firstBox(ItemKind kind) => page.items.where((it) => it.kind == kind).firstOrNull?.id;
+
+  void openTray(Tray? tray) {
+    _tray = tray;
+    _history.breakCoalescing();
     notifyListeners();
   }
 
-  /// The tour starts each editor step from the page view.
-  void showPage(int p) {
-    select(p);
-    setView(PanelView.page);
-  }
-
-  void _toPageView() {
-    _view = PanelView.page;
-    _tool = '';
+  /// Back closes one thing at a time. False when nothing was open.
+  bool closeOne() {
+    if (tray == null && _itemId == null) return false;
+    tray != null ? openTray(null) : selectItem(_selected, null);
+    return true;
   }
 
   void select(int p) {
     if (p == _selected) return;
     _itemId = null;
-    _toPageView();
+    _tray = null;
+    _photoPicked = false;
     _selected = p.clamp(1, zine.pageCount);
     _history.breakCoalescing();
     notifyListeners();
@@ -302,30 +375,44 @@ class EditorController extends ChangeNotifier {
   /// The photo's position on a 0 to 100 scale per axis (50 is centred), or
   /// null when there is no photo to place. An axis with no room to move reads 50.
   ({double x, double y})? photoPosition() {
-    final photo = page.photo;
-    final src = photo == null ? null : imageSize(photo.imageId);
-    if (photo == null || src == null) return null;
-    final size = zinePageSize(zine);
-    final slot = pageBoxes(pageRole(zine, _selected), size.widthMm, size.heightMm, fullBleed: zine.pageFullBleed(_selected)).photo;
-    if (slot == null) return null;
-    final lim = panLimitFractions(slot, photo, src.w, src.h);
+    final lim = _panLimits();
+    if (lim == null) return null;
     double scale(double pan, double l) => l > 1e-6 ? (50 + (pan / l) * 50).clamp(0.0, 100.0) : 50.0;
-    return (x: scale(photo.panX, lim.x), y: scale(photo.panY, lim.y));
+    return (x: scale(photo!.panX, lim.x), y: scale(photo!.panY, lim.y));
   }
 
   /// Moves the photo to [x] and/or [y] on the 0 to 100 scale (live, like the other sliders).
   void setPhotoPosition({double? x, double? y}) {
-    final photo = page.photo;
-    final src = photo == null ? null : imageSize(photo.imageId);
-    if (photo == null || src == null) return;
+    final lim = _panLimits();
+    if (lim == null) return;
+    editPhoto(
+      (p) => p.copyWith(
+        panX: x == null ? null : ((x - 50) / 50) * lim.x,
+        panY: y == null ? null : ((y - 50) / 50) * lim.y,
+      ),
+      live: true,
+    );
+  }
+
+  /// Where [photo] sits on the page, in mm.
+  Box? get photoSlot {
     final size = zinePageSize(zine);
-    final slot = pageBoxes(pageRole(zine, _selected), size.widthMm, size.heightMm, fullBleed: zine.pageFullBleed(_selected)).photo;
-    if (slot == null) return;
-    final lim = panLimitFractions(slot, photo, src.w, src.h);
-    livePhoto((p) => p.copyWith(
-          panX: x == null ? null : ((x - 50) / 50) * lim.x,
-          panY: y == null ? null : ((y - 50) / 50) * lim.y,
-        ));
+    final it = item;
+    if (it != null) return contentBox(it, size.widthMm, size.heightMm);
+    return pageBoxes(role, size.widthMm, size.heightMm, fullBleed: zine.pageFullBleed(_selected)).photo;
+  }
+
+  /// Dots per inch [photo] prints at.
+  double? get photoDpi {
+    final src = photo == null ? null : imageSize(photo!.imageId);
+    final slot = photoSlot;
+    return src == null || slot == null ? null : resolvePhoto(slot, photo!, src.w, src.h).dpi;
+  }
+
+  ({double x, double y})? _panLimits() {
+    final src = photo == null ? null : imageSize(photo!.imageId);
+    final slot = photoSlot;
+    return src == null || slot == null ? null : panLimitFractions(slot, photo!, src.w, src.h);
   }
 
   void _photoEdit(Photo Function(Photo) f, {bool live = false, int? pageNumber}) {
@@ -356,13 +443,17 @@ class EditorController extends ChangeNotifier {
   }
 
   void setPhotoMode(PhotoMode mode) {
-    if (page.photo == null || page.photo!.mode == mode) return;
-    _photoEdit((p) => p.copyWith(mode: mode, panX: 0, panY: 0));
+    if (photo == null || photo!.mode == mode) return;
+    editPhoto((p) => p.copyWith(mode: mode, panX: 0, panY: 0));
   }
 
-  void quarterTurn(int dir) => _photoEdit((p) => p.copyWith(quarter: ((p.quarter + dir) % 4 + 4) % 4));
+  void quarterTurn(int dir) => editPhoto((p) => p.copyWith(quarter: ((p.quarter + dir) % 4 + 4) % 4));
 
-  void resetPhoto() => _photoEdit((p) => p.copyWith(zoom: 1, quarter: 0, fine: 0, panX: 0, panY: 0));
+  void resetPhoto() => editPhoto((p) => p.copyWith(zoom: 1, quarter: 0, fine: 0, panX: 0, panY: 0));
+
+  /// Changes [photo], in the selected box or on the page.
+  void editPhoto(Photo Function(Photo) f, {bool live = false}) =>
+      item == null ? _photoEdit(f, live: live) : updateItem((it) => it.photo == null ? it : it.copyWith(photo: f(it.photo!)), live: live);
 
   double clampZoom(double z) => math.min(photoLimits.zoomMax, math.max(photoLimits.zoomMin, z));
 
@@ -376,20 +467,40 @@ class EditorController extends ChangeNotifier {
   void selectItem(int p, String? id) {
     if (p == _selected && id == _itemId) return;
     select(p);
-    if (id != _itemId) _tool = '';
-    if (id == null) _view = PanelView.page;
     _itemId = id;
+    _tray = null;
+    _photoPicked = false;
+    _followItem();
     _history.breakCoalescing();
     notifyListeners();
   }
 
-  String addItem(ItemKind kind) {
-    final f = freeFrac(kind);
-    final added = PageItem(id: uid('x'), kind: kind, x: f.x, y: f.y, w: f.w, h: f.h);
-    _itemId = added.id;
-    _tool = '';
+  /// The drawer shows the tools of the selected box.
+  void _followItem() {
+    final kind = item?.kind;
+    if (kind != null) _tab = kind == ItemKind.photo ? EditorTab.photo : EditorTab.text;
+  }
+
+  String addItem(ItemKind kind, {Frac? at}) {
+    final f = at ?? freeFrac(kind);
+    return _add(PageItem(id: uid('x'), kind: kind, x: f.x, y: f.y, w: f.w, h: f.h));
+  }
+
+  /// The same box again, a little lower and to the right.
+  void copyItem() {
+    final it = item;
+    if (it == null) return;
+    final json = it.toJson()..['id'] = uid('x');
+    _add(PageItem.fromJson(json).copyWith(frac: moveFrac(it.frac, 0.05, 0.04, inside: !it.unbound), clearSlot: true));
+  }
+
+  String _add(PageItem added) {
     _history.breakCoalescing();
     _commit(_withPage(zine, _selected, page.copyWith(items: [...page.items, added])));
+    _itemId = added.id;
+    _tray = null;
+    _followItem();
+    notifyListeners();
     return added.id;
   }
 
@@ -397,7 +508,7 @@ class EditorController extends ChangeNotifier {
     final id = _itemId;
     if (id == null) return;
     _itemId = null;
-    _toPageView();
+    _tray = null;
     _commit(_withPage(zine, _selected, page.copyWith(items: [for (final it in page.items) if (it.id != id) it])));
   }
 
@@ -449,6 +560,22 @@ class EditorController extends ChangeNotifier {
   void setPageBackground(PageBackground bg) {
     if (page.background == bg) return;
     _commit(_withPage(zine, _selected, page.copyWith(background: bg)));
+  }
+
+  void setPaper(Paper paper) {
+    if (zine.paper == paper) return;
+    _commit(withPaper(zine, paper));
+  }
+
+  /// Moves an inner page to another place; the selection goes with it.
+  void movePageTo(int from, int to) {
+    final next = movePage(zine, from, to);
+    if (identical(next, zine)) return;
+    _itemId = null;
+    _tray = null;
+    _selected = to;
+    _history.breakCoalescing();
+    _commit(next);
   }
 
   void setZineBackground(BackgroundSettings bg) =>
@@ -559,10 +686,12 @@ class EditorController extends ChangeNotifier {
     if (!_closed) notifyListeners();
   }
 
-  /// Saves, then deletes photo files no page uses any more (undo is gone).
+  /// Saves, then leaves undo to [memory]. Without one, deletes the photo files
+  /// no page uses any more.
   Future<void> close() async {
     await flush();
     _closed = true;
+    if (memory != null) return memory!.keep(_history, _photosSeen);
     final used = imageIdsOf(zine).toSet();
     for (final id in _photosSeen) {
       if (!used.contains(id)) await repo.images.deleteImage(id);

@@ -22,11 +22,14 @@ enum ZineLayout {
   String toJson() => key;
 }
 
-/// Cover title over a full-bleed photo: hollow white outline, solid white, or hidden.
+/// Cover title over a full-bleed photo: hollow white outline, solid white,
+/// hidden, or dark on a white label. New zines get the label; zines from before
+/// it have none stored and keep the outline.
 enum TitleStyle {
   outline('outline'),
   white('white'),
-  none('none');
+  none('none'),
+  label('label');
 
   const TitleStyle(this.key);
   final String key;
@@ -371,7 +374,8 @@ class Zine {
         updatedAt: updatedAt ?? this.updatedAt,
         sample: sample,
         fullBleed: clearFullBleed ? null : (fullBleed ?? this.fullBleed),
-        titleStyle: (clearFullBleed || clearTitleStyle) ? null : (titleStyle ?? this.titleStyle),
+        // A label is what new zines start with, so it is kept for the next full-page cover.
+        titleStyle: clearTitleStyle || (clearFullBleed && this.titleStyle != TitleStyle.label) ? null : (titleStyle ?? this.titleStyle),
         // An empty list clears it.
         swappedSpreads: swappedSpreads == null ? this.swappedSpreads : (swappedSpreads.isEmpty ? null : swappedSpreads),
       );
@@ -460,6 +464,7 @@ Zine createZine(CreateZineOptions options, [ModelDeps deps = const ModelDeps()])
     pageCount: options.pageCount,
     paper: options.paper,
     layout: ZineLayout.photoLeft,
+    titleStyle: TitleStyle.label,
     background: BackgroundOverrides.of(background.defaults.copyWith(pattern: options.background)),
     pages: pages,
     createdAt: now,
@@ -638,12 +643,13 @@ Zine duplicateZine(Zine zine, Map<String, String> imageIdMap, [ModelDeps deps = 
     createdAt: now,
     updatedAt: now,
     pages: [
-      for (final p in zine.pages) _renamePhotos(p, imageIdMap),
+      for (final p in zine.pages) renamePhotos(p, imageIdMap),
     ],
   );
 }
 
-Page _renamePhotos(Page p, Map<String, String> map) {
+/// The page with its photo references renamed by [map].
+Page renamePhotos(Page p, Map<String, String> map) {
   Photo? renamed(Photo? photo) {
     final to = photo == null ? null : map[photo.imageId];
     return to == null || to.isEmpty ? photo : photo!.copyWith(imageId: to);

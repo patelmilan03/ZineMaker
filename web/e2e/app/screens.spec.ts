@@ -35,7 +35,7 @@ const steps: Step[] = [
   {
     name: 'new',
     run: async (page) => {
-      await page.getByRole('button', { name: 'New', exact: true }).click();
+      await page.getByRole('button', { name: 'New zine', exact: true }).click();
       // Ours adds the template choice (#125); the demo has none.
       await page.addStyleTag({ content: '.template-block { display: none !important; }' });
       await settle(page);
@@ -98,7 +98,9 @@ const steps: Step[] = [
   },
 ];
 
-test('every screen matches the frozen demo', async ({ browser }, info) => {
+// Retired for the AmaaZine restyle (#204): the frozen demo is the old look, so a pixel match no longer applies.
+// The print goldens (print.spec.ts) still guard the PDFs. Re-point this at the Penpot boards if wanted.
+test.fixme('every screen matches the frozen demo', async ({ browser }, info) => {
   test.setTimeout(240_000);
   const ctxOpts = { viewport: info.project.use.viewport, deviceScaleFactor: 1, isMobile: info.project.use.isMobile, hasTouch: info.project.use.hasTouch };
   const demoCtx = await browser.newContext(ctxOpts);
@@ -116,7 +118,7 @@ test('every screen matches the frozen demo', async ({ browser }, info) => {
     [`/@fs/${repo}/zinemaker-handoff/app/js/config.js`, { ...TYPE.full }] as const,
   );
   await ours.addInitScript(() => localStorage.setItem('zm-no-tour', '1'));
-  await ours.goto('/');
+  await ours.goto('/library');
   const results: string[] = [];
   const failures: string[] = [];
   for (const step of steps) {

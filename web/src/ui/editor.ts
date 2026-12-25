@@ -17,6 +17,13 @@ import {
   type PageKind,
   partnerPage,
   withFullBleed,
+  imageIdsOf,
+  boxOptsOf,
+  setPhotoLayout,
+  setSpanSpread,
+  syncSpanPhotos,
+  isSpanSpread,
+  spreadLeft,
   pageFullBleed,
   setPageBleed,
   titleStyleOf,
@@ -38,6 +45,7 @@ import { TEXT_LIMITS, PRINT, PHOTO, AUTOSAVE_MS, IMAGES, FONTS, FONT_IDS, DEFAUL
 import { rebaseMarks, toggleMark, hasMark, withMarks, cleanTextStyle, fontOf, MARK_FLAGS, type MarkFlag } from '../core/richtext.ts';
 import { printableOnly } from '../core/charset.ts';
 import { storageMode } from '../app/storage.ts';
+import { currentToolbar } from '../app/toolbar.ts';
 import { UndoHistory } from '../app/history.ts';
 import { setEditorPage } from './tour.ts';
 import {
@@ -91,15 +99,19 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     return { destroy() {} };
   }
   let zine: Zine = JSON.parse(JSON.stringify(source)) as Zine;
-  let spreads = spreadsOf(zine);
+  /** The side panel's tabs hold every tool; otherwise the floating bar and one panel view at a time (D22). */
+  const tabbed = currentToolbar() === 'tabs';
+  let spreads = bookSpreads(zine);
   let selected = clamp(params.page || 1, 1, zine.pageCount);
-  let spreadIdx = spreads.findIndex((s) => s.includes(selected));
+  let spreadIdx = spreadFor(selected);
   let views: View[] = [];
   let selItem: string | null = null; // the added text/photo being edited
   /** What the panel is about (#122). A selected box (`selItem`) takes over from `view`. */
   let view: PanelView = 'page';
   let tool = ''; // the open tool in the view's bottom row
+  let bgScope: 'page' | 'zine' = 'page'; // tabs: whose background is being changed
   const thumbs = new Map<number, HTMLCanvasElement>();
+  const endThumbs = new Map<number, HTMLCanvasElement>(); // the cover sheet shown again at the end of the book
   let refs: { zoom?: Slider; dpi?: HTMLParagraphElement; pos?: () => void } = {};
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let thumbTimer: ReturnType<typeof setTimeout> | undefined;
@@ -107,6 +119,18 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   let destroyed = false;
   const dirtyThumbs = new Set<number>();
   const history = new UndoHistory<Zine>(zine);
+
+  /** Open-book spreads: the outer cover sheet [back, front] shows at the start and again at the end. */
+  function bookSpreads(z: Zine): number[][] {
+    const mid = spreadsOf(z).slice(1, -1);
+    const sheet = [z.pageCount, 1];
+    return [sheet, ...mid, [...sheet]];
+  }
+  /** Which spread shows a page. Covers live on the first sheet. */
+  function spreadFor(p: number): number {
+    return Math.max(0, spreads.findIndex((s) => s.includes(p)));
+  }
+  const isCoverSheet = (i: number): boolean => i === 0 || i === spreads.length - 1;
 
   const size = () => zinePageSize(zine);
   const pageAt = (p: number): Page => zine.pages[p - 1]!;
@@ -117,34 +141,64 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const fmtEl = h('button', { class: 'fmt fmt-btn', type: 'button', title: 'Change format', 'data-testid': 'format-label' });
   const pagesEl = h('span', { class: 'pages hide-xs' });
   const sub = h('p', { class: 'bar-sub' }, fmtEl, pagesEl, status);
+  const nameField = h('input', { class: 'name-field', type: 'text', 'aria-label': 'Zine name', maxlength: TEXT_LIMITS.name, autocomplete: 'off', spellcheck: 'false' });
+  nameField.addEventListener('input', () => {
+    const clean = printableOnly(nameField.value);
+    if (clean.removed) nameField.value = clean.text;
+    const name = clean.text.trim();
+    if (!name || name === zine.name) return;
+    zine.name = name;
+    zine.nameLinked = false;
+    commit('name');
+  });
+  nameField.addEventListener('blur', () => {
+    history.breakMerge();
+    syncHeader(); // an emptied name goes back to the last one
+  });
+  nameField.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') nameField.blur();
+  });
   nameBtn.addEventListener('click', rename);
   fmtEl.addEventListener('click', () => void changeFormatHere());
-  const previewBtn = fab('book', 'Preview in 3D', () => leave('preview'), 'icon-btn');
+  const previewBtn = tabbed
+    ? h('button', { class: 'btn secondary sm', type: 'button', onClick: () => void leave('preview') }, '3D', h('span', { class: 'bar-word', text: ' preview' }))
+    : fab('book', 'Preview in 3D', () => leave('preview'), 'icon-btn');
   previewBtn.dataset.tour = 'editor-preview';
   const undoBtn = fab('undo', 'Undo', () => undo(), 'icon-btn');
   const redoBtn = fab('redo', 'Redo', () => redo(), 'icon-btn');
   undoBtn.title = 'Undo (Ctrl+Z)';
   redoBtn.title = 'Redo (Ctrl+Shift+Z)';
+  const exportBtn = h(
+    'button',
+    { class: 'btn light sm', type: 'button', 'aria-label': 'Export', onClick: () => leave('export') },
+    ...(tabbed ? ['Export'] : [icon('share', 18), h('span', { class: 'hide-xs', text: 'Export' })]),
+  );
   const header = h(
     'header',
-    { class: 'bar' },
+    { class: tabbed ? 'bar tabbed' : 'bar' },
     fab('back', 'Back to library', () => leave('home'), 'icon-btn'),
-    h('div', { class: 'bar-titles' }, nameBtn, sub),
-    h(
-      'div',
-      { class: 'bar-actions' },
-      undoBtn,
-      redoBtn,
-      previewBtn,
-      h('button', { class: 'btn light sm', type: 'button', 'aria-label': 'Export', onClick: () => leave('export') }, icon('share', 18), h('span', { class: 'hide-xs', text: 'Export' })),
-    ),
+    ...(tabbed ? [nameField, status] : [h('div', { class: 'bar-titles' }, nameBtn, sub)]),
+    h('div', { class: 'bar-actions' }, undoBtn, redoBtn, previewBtn, exportBtn),
   );
 
   // ------------------------------------------------------------ layout
   const spreadEl = h('div', { class: 'spread', 'data-tour': 'spread' });
   const stageHint = h('p', { class: 'stage-hint' });
-  const stage = h('section', { class: 'stage', 'aria-label': 'Current spread' }, spreadEl, stageHint);
-  const panel = h('aside', { class: 'panel', 'aria-label': 'Page settings' });
+  const prevBtn = fab('back', 'Turn back one spread', () => turnTo(spreadIdx - 1), 'fab stage-arrow prev');
+  const nextBtn = fab('next', 'Turn to the next spread', () => turnTo(spreadIdx + 1), 'fab stage-arrow next');
+  const dots = h('div', { class: 'stage-dots', role: 'group', 'aria-label': 'Spreads' });
+  const grip = h('div', { class: 'tb-grip', title: 'Drag to move the toolbar. Double-click to put it back.', 'aria-label': 'Drag handle for the toolbar' }, h('span', { class: 'tb-dots' }));
+  const tbItems = h('div', { class: 'tb-items' });
+  const toolbar = h('div', { class: 'page-toolbar', role: 'toolbar', 'aria-label': 'Quick tools for the selected page', 'data-testid': 'page-toolbar' }, grip, tbItems);
+  const film = h('div', { class: 'film-strip', role: 'group', 'aria-label': 'Photos in this zine' });
+  // Phones: turn buttons and "Zoom in on page"; the page strip below moves through the book.
+  let zoomed = false;
+  const turnBack = h('button', { class: 'pill-btn', type: 'button', text: '‹ Turn back', onClick: () => turnTo(spreadIdx - 1) });
+  const turnFwd = h('button', { class: 'pill-btn', type: 'button', text: 'Turn page ›', onClick: () => turnTo(spreadIdx + 1) });
+  const zoomBtn = h('button', { class: 'pill-btn', type: 'button', 'aria-pressed': 'false', text: 'Zoom in on page' });
+  const phoneBar = h('div', { class: 'phone-bar' }, h('div', { class: 'phone-row' }, turnBack, zoomBtn, turnFwd));
+  const stage = h('section', { class: 'stage', 'aria-label': 'Current spread' }, tabbed ? null : toolbar, spreadEl, stageHint, dots, tabbed ? null : film, phoneBar, prevBtn, nextBtn);
+  const panel = h('aside', { class: tabbed ? 'panel tabbed' : 'panel', 'aria-label': 'Page settings' });
   const strip = h('nav', { class: 'strip', 'aria-label': 'Pages', 'data-tour': 'strip' });
   const fileInput = h('input', { type: 'file', accept: IMAGES.acceptedTypes, class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true', 'data-testid': 'photo-input' });
   const body = h('div', { class: 'editor-body' }, stage, panel, strip);
@@ -153,6 +207,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   function syncHeader(): void {
     nameBtn.textContent = zine.name;
+    if (nameField.value.trim() !== zine.name) nameField.value = zine.name;
     fmtEl.textContent = formatLabel(zine);
     pagesEl.textContent = `· ${zine.pageCount} pages`;
   }
@@ -171,6 +226,14 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ saving
   /** A committed edit: one undo step (merged with the last if `key` matches), then autosave. */
   function commit(key?: string): void {
+    // A photo that runs across two pages is kept the same on both.
+    const synced = syncSpanPhotos(zine, selected);
+    if (synced !== zine) {
+      zine = synced;
+      const left = spreadLeft(zine, selected);
+      redraw(left);
+      redraw(left + 1);
+    }
     history.record(zine, key);
     syncUndo();
     scheduleSave();
@@ -204,9 +267,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   /** Rebuild everything that depends on the page count. */
   function afterPageCountChange(oldCount: number): void {
-    spreads = spreadsOf(zine);
+    spreads = bookSpreads(zine);
     selected = mapPage(selected, oldCount, zine.pageCount);
-    spreadIdx = spreads.findIndex((s) => s.includes(selected));
+    spreadIdx = spreadFor(selected);
     buildStrip();
   }
 
@@ -241,7 +304,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   const onUndoKey = (e: KeyboardEvent) => {
     if (document.querySelector('.backdrop')) return; // a sheet is open
-    if (e.key === 'Escape' && view !== 'page' && !selItem) return setView('page');
+    if (e.key === 'Escape' && !tabbed && view !== 'page' && !selItem) return setView('page');
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'z' && !e.shiftKey) {
@@ -304,14 +367,22 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     if (photoCapable(p)) {
       return pageAt(p).photo ? 'Drag to move the photo · pinch or scroll to zoom' : 'Tap the empty slot to add a photo, or drop one on it';
     }
-    return 'Tap a page to edit it';
+    return isCoverSheet(spreadIdx) ? 'Outer cover: back cover on the left, front cover on the right. One flat sheet; folded you only see one at a time.' : 'Tap a page to edit it';
   }
 
   function makeView(p: number): View {
     const canvas = h('canvas', { 'aria-hidden': 'true' });
     const badge = h('span', { class: 'dpi-badge', hidden: true });
     const busy = h('div', { class: 'pg-busy', hidden: true }, h('span', { class: 'spinner' }), h('span', { text: 'Adding photo…' }));
-    const wrap = h('div', { class: 'pg', tabindex: '0', role: 'button', 'data-page': p }, canvas, badge, busy, h('span', { class: 'pg-num', 'aria-hidden': 'true', text: pageLabel(p) }));
+    const wrap = h(
+      'div',
+      { class: 'pg', tabindex: '0', role: 'button', 'data-page': p },
+      canvas,
+      badge,
+      busy,
+      h('span', { class: 'pg-num', 'aria-hidden': 'true', text: pageLabel(p) }),
+      h('span', { class: 'pg-tag', 'aria-hidden': 'true', text: `Editing ${pageLabel(p).toLowerCase()}` }),
+    );
     const v: View = { p, wrap, canvas, badge, busy, cssW: 0 };
     wireView(v);
     return v;
@@ -319,14 +390,17 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   function sizeSpread(): void {
     const r = stage.getBoundingClientRect();
-    const hintH = window.innerWidth >= 960 ? 54 : 30;
-    const pad = 12;
+    // The hint and the row of dots under the spread; phones have neither.
+    const hintH = window.innerWidth >= 960 ? 54 : phoneLayout() ? 0 : 30;
+    const tbH = (toolbar.offsetHeight ? toolbar.offsetHeight + 10 : 0) + (!tabbed && film.offsetHeight ? film.offsetHeight + 6 : 0) + (phoneBar.offsetHeight ? phoneBar.offsetHeight + 6 : 0);
+    const pad = phoneLayout() ? 6 : 12;
     const { widthMm: W, heightMm: H } = size();
     const aspect = W / H;
-    const availW = Math.max(80, r.width - pad * 2);
-    const availH = Math.max(80, r.height - pad * 2 - hintH);
+    const side = prevBtn.offsetWidth ? prevBtn.offsetWidth + 24 : pad; // clear of the arrows
+    const availW = Math.max(80, r.width - side * 2);
+    const availH = Math.max(80, r.height - pad * 2 - hintH - tbH);
     const single = views.length === 1;
-    const pw = Math.floor(single ? Math.min(availW * 0.72, availH * aspect) : Math.min(availW / 2, availH * aspect));
+    const pw = zoomed ? Math.floor(availW * 0.94) : Math.floor(single ? Math.min(availW * 0.72, availH * aspect) : Math.min(availW / 2, availH * aspect));
     const ph = Math.floor(pw / aspect);
     views.forEach((v) => {
       v.cssW = pw;
@@ -334,6 +408,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       v.wrap.style.height = `${ph}px`;
       draw(v);
     });
+    placeToolbar();
   }
 
   function draw(v: View): void {
@@ -394,7 +469,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ gestures
   function slotFor(p: number): Box {
     const { widthMm: W, heightMm: H } = size();
-    return pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p)).photo!;
+    return pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p), boxOptsOf(zine, p)).photo!;
   }
 
   function clampPhoto(p: number, photo: Photo): void {
@@ -619,23 +694,23 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     if (p !== selected) select(p);
     const hit = at ? regionAt(p, at.x, at.y) : 'page';
     const next: PanelView = hit === 'photo' && empty ? 'page' : hit;
-    if (at && next !== view) setView(next);
+    if (at && (next !== view || selItem)) setView(next);
     if (empty && (!at || hit === 'photo')) openPicker(p);
   }
 
   /** What sits at a point of the page (given as fractions of its size). */
   function regionAt(p: number, fx: number, fy: number): 'page' | 'photo' | 'text' {
     const { widthMm: W, heightMm: H } = size();
-    const boxes = pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p));
+    const boxes = pageBoxes(pageRole(zine, p), W, H, pageFullBleed(zine, p), boxOptsOf(zine, p));
     const inside = (b?: Box) => Boolean(b && fx * W >= b.x && fx * W <= b.x + b.w && fy * H >= b.y && fy * H <= b.y + b.h);
     const field = wordsField(p);
-    const words = field && { title: boxes.title, caption: boxes.caption, body: boxes.full, backText: boxes.back }[field];
+    const words = field && { title: pageTextLayout(zine, p)?.label ?? boxes.title, caption: boxes.caption, body: boxes.full, backText: boxes.back }[field];
     if (words && inside(words)) return 'text';
     return inside(boxes.photo) ? 'photo' : 'page';
   }
 
   function showPhotoView(): void {
-    if (view !== 'photo' || selItem) setView('photo', 'crop');
+    if (tabbed ? shownPart() !== 'photo' : view !== 'photo' || selItem) setView('photo', 'crop');
   }
 
   // ------------------------------------------------------------ photos
@@ -768,6 +843,13 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   }
 
   function addControls(page: Page): HTMLDivElement {
+    if (tabbed) {
+      // The page's own photo slot is filled before a second photo gets a box.
+      const slotEmpty = photoCapable(selected) && !page.photo;
+      const photo = h('button', { class: 'btn secondary sm', type: 'button', 'data-testid': 'add-item-photo', 'data-tour': slotEmpty ? 'photo' : null, onClick: () => (slotEmpty ? openPicker(selected) : addItem('photo')) }, 'Add photo');
+      const text = h('button', { class: 'btn secondary sm', type: 'button', 'data-testid': 'add-item-text', onClick: () => addItem('text') }, 'Add text');
+      return h('div', { class: 'row', 'data-tour': 'add-box' }, photo, text);
+    }
     const group = h(
       'div',
       { class: 'group', 'data-tour': 'add-box' },
@@ -780,6 +862,34 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     );
     if (page.items?.length) group.appendChild(h('p', { class: 'note', text: 'Tap an added item on the page to move or change it.' }));
     return group;
+  }
+
+  /** In the tabs layout a control has its name above it; the other layout names it in the tool row. */
+  function titled(title: string, el: HTMLElement): HTMLElement {
+    return tabbed ? h('div', { class: 'titled' }, h('p', { class: 'field-label', text: title }), el) : el;
+  }
+
+  /** A list of fonts, or in the tabs layout a button for each, set in its own font. `onPick` says whether it was kept. */
+  function fontPicker(value: FontId, testid: string, onPick: (id: FontId) => boolean): HTMLElement {
+    if (tabbed) {
+      const btns = FONT_IDS.map((id) => {
+        const b = h('button', { class: 'chip', type: 'button', 'data-font': id, 'aria-pressed': String(id === value), text: FONTS[id].label });
+        b.style.fontFamily = `'${FONTS[id].family}', sans-serif`;
+        b.addEventListener('click', () => {
+          if (onPick(id)) for (const o of btns) o.setAttribute('aria-pressed', String(o === b));
+        });
+        return b;
+      });
+      return h('div', { class: 'font-grid', role: 'group', 'aria-label': 'Font', 'data-testid': testid }, ...btns);
+    }
+    const sel = h('select', { class: 'field style-font', 'aria-label': 'Font', 'data-testid': testid }) as HTMLSelectElement;
+    for (const id of FONT_IDS) sel.appendChild(h('option', { value: id, text: FONTS[id].label }));
+    sel.value = value;
+    sel.addEventListener('change', () => {
+      if (onPick(sel.value as FontId)) value = sel.value as FontId;
+      else sel.value = value;
+    });
+    return sel;
   }
 
   /** The panel for one added box: its words or photo, and one tool row (#122). */
@@ -802,6 +912,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           { id: 'position', label: 'Position', icon: 'move' },
         ];
     const on = tools.some((t) => t.id === tool) ? tool : tools[0]!.id;
+    const shows = (id: string) => (tabbed ? tools.some((t) => t.id === id) : id === on);
     const body = h('div', { class: 'group' });
     panel.appendChild(body);
 
@@ -821,7 +932,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       body.appendChild(area);
     }
 
-    if (on === 'type') {
+    if (shows('type')) {
       const sizes = segmented({
         label: 'Text size',
         options: [
@@ -852,23 +963,19 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           commit();
         },
       });
-      body.append(sizes, align);
-    } else if (on === 'font') {
-      const fontSel = h('select', { class: 'field style-font', 'aria-label': 'Font', 'data-testid': 'item-font' }) as HTMLSelectElement;
-      for (const id of FONT_IDS) {
-        const f = FONTS[id];
-        fontSel.appendChild(h('option', { value: id, text: f.label }));
-      }
-      fontSel.value = item.font ?? DEFAULT_FONT;
-      fontSel.addEventListener('change', () => {
-        const id = fontSel.value as FontId;
+      body.append(titled('Size', sizes), titled('Align', align));
+    }
+    if (shows('font')) {
+      const fonts = fontPicker(item.font ?? DEFAULT_FONT, 'item-font', (id) => {
         if (id === DEFAULT_FONT) delete item.font;
         else item.font = id;
         changed();
         commit();
+        return true;
       });
-      body.appendChild(fontSel);
-    } else if (on === 'colour') {
+      body.appendChild(titled('Font', fonts));
+    }
+    if (shows('colour')) {
       const swatches = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Text colour' });
       const paint = () =>
         swatches.querySelectorAll<HTMLButtonElement>('.swatch').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === (item.color ?? 'ink'))));
@@ -885,8 +992,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         swatches.appendChild(b);
       }
       paint();
-      body.appendChild(swatches);
-    } else if (on === 'photo') {
+      body.appendChild(titled('Colour', swatches));
+    }
+    if (shows('photo')) {
       const has = Boolean(item.photo);
       body.appendChild(h('div', { class: 'row' }, h('button', { class: 'btn secondary sm', type: 'button', onClick: () => openPicker(selected, item.id) }, icon('imagePlus', 18), h('span', { text: has ? 'Replace photo' : 'Choose photo' }))));
       if (item.photo) {
@@ -924,7 +1032,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         });
         body.append(mode, zoom);
       }
-    } else {
+    }
+    if (shows('position')) {
       const { widthMm: W, heightMm: H } = size();
       const names: Record<ItemSlot, string> = { full: 'Full', top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' };
       const position = segmented({
@@ -978,8 +1087,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           commit();
         }, 'icon-btn ink'),
       );
-      body.append(position, bound, rotate, h('p', { class: 'note', text: 'Drag it on the page to place it freely, or drag its corner to resize.' }));
+      body.append(titled('Place the box', position), bound, rotate, h('p', { class: 'note', text: 'Drag it on the page to place it freely, or drag its corner to resize.' }));
     }
+    if (tabbed) body.appendChild(h('div', { class: 'row' }, h('button', { class: 'btn secondary sm', type: 'button', 'aria-label': 'Delete this item', onClick: removeItem }, 'Delete box')));
     toolRow(tools, on, { label: 'Delete', icon: 'trash', aria: 'Delete this item', onClick: removeItem });
   }
 
@@ -988,12 +1098,12 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const prev = selected;
     if (p !== prev) {
       selItem = null;
-      view = 'page';
+      if (!(tabbed && view === 'background')) view = 'page';
       tool = '';
     }
     selected = p;
     history.breakMerge();
-    const si = spreads.findIndex((s) => s.includes(p));
+    const si = spreads[spreadIdx]?.includes(p) ? spreadIdx : spreadFor(p);
     if (si !== spreadIdx) {
       spreadIdx = si;
       buildSpread();
@@ -1005,6 +1115,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     }
     stageHint.textContent = hintFor();
     if (rebuild) buildPanel();
+    if (zoomed) scrollToSelected();
   }
 
   // ------------------------------------------------------------ swipe to turn
@@ -1023,7 +1134,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   });
   const endSwipe = (e: PointerEvent, cancelled: boolean): void => {
     if (e.pointerId !== swipe.id) return;
-    const ok = !cancelled && !swipe.blocked && !swipe.multi;
+    const ok = !cancelled && !swipe.blocked && !swipe.multi && !zoomed;
     Object.assign(swipe, { id: -1, blocked: false, multi: false });
     if (!ok) return;
     const dx = e.clientX - swipe.x;
@@ -1034,43 +1145,57 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   stage.addEventListener('pointerup', (e) => endSwipe(e, false));
   stage.addEventListener('pointercancel', (e) => endSwipe(e, true));
 
+  /** A page copy for the turning leaf (canvases are drawn already; copy the pixels). */
+  function copyCanvas(src: HTMLCanvasElement): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = src.width;
+    c.height = src.height;
+    c.style.cssText = 'display:block;width:100%;height:100%';
+    c.getContext('2d')?.drawImage(src, 0, 0);
+    return c;
+  }
+
   function turnTo(i: number): void {
     if (i < 0 || i >= spreads.length || i === spreadIdx) return;
     const dir = i > spreadIdx ? 1 : -1;
-    if (!reducedMotion()) {
-      // Keep the old page views (their canvases are already drawn) in an
-      // overlay over the new spread and fold it away.
-      const r = spreadEl.getBoundingClientRect();
-      const sr = stage.getBoundingClientRect();
-      const old = h('div', { class: `spread turning${spreadEl.classList.contains('single') ? ' single' : ''}`, 'aria-hidden': 'true' });
-      old.append(...Array.from(spreadEl.children));
-      Object.assign(old.style, { left: `${r.left - sr.left}px`, top: `${r.top - sr.top}px`, width: `${r.width}px`, height: `${r.height}px`, transformOrigin: dir > 0 ? 'left center' : 'right center' });
-      stage.appendChild(old);
-      const a = old.animate(
-        [
-          { transform: 'perspective(1600px) rotateY(0deg)', filter: 'brightness(1)' },
-          { transform: `perspective(1600px) rotateY(${dir > 0 ? -90 : 90}deg)`, filter: 'brightness(0.7)' },
-        ],
-        { duration: 420, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' },
-      );
-      const done = () => old.remove();
-      a.addEventListener('finish', done);
-      a.addEventListener('cancel', done);
-    }
+    const old = reducedMotion() || views.length !== 2 ? null : views.map((v) => copyCanvas(v.canvas));
     goSpread(i);
+    if (old && views.length === 2) flipLeaf(old, dir);
+  }
+
+  /** The leaf turns about the spine in 0.8s (Penpot: page-turn animation). */
+  function flipLeaf(old: HTMLCanvasElement[], dir: number): void {
+    const [left, right] = views as [View, View];
+    const fwd = dir > 0;
+    const box = (pg: HTMLElement) => `left:${pg.offsetLeft}px;top:${pg.offsetTop}px;width:${pg.offsetWidth}px;height:${pg.offsetHeight}px;`;
+    const face = (c: HTMLCanvasElement, cls: string) => h('div', { class: `lf-face ${cls}` }, c);
+    const stay = h('div', { class: 'lf-stay', style: box(fwd ? left.wrap : right.wrap) }, face(old[fwd ? 0 : 1]!, 'st'));
+    const backCanvas = copyCanvas((fwd ? left : right).canvas);
+    const leaf = h('div', { class: 'lf-leaf', style: `${box(fwd ? right.wrap : left.wrap)}transform-origin:${fwd ? 'left' : 'right'} center;` }, face(old[fwd ? 1 : 0]!, 'front'), face(backCanvas, 'back'));
+    spreadEl.classList.add('flipping');
+    spreadEl.append(stay, leaf);
+    // Pixels of the new page may land a moment after the build; refresh the back face mid-turn.
+    setTimeout(() => backCanvas.getContext('2d')?.drawImage((fwd ? left : right).canvas, 0, 0), 300);
+    requestAnimationFrame(() => requestAnimationFrame(() => (leaf.style.transform = `rotateY(${fwd ? -180 : 180}deg)`)));
+    setTimeout(() => stay.remove(), 360);
+    setTimeout(() => {
+      leaf.remove();
+      spreadEl.classList.remove('flipping');
+    }, 820);
   }
 
   function goSpread(i: number): void {
     selItem = null;
-    view = 'page';
+    if (!(tabbed && view === 'background')) view = 'page';
     tool = '';
     spreadIdx = i;
     const pages = spreads[i]!;
-    selected = pages.find((p) => photoCapable(p)) || pages[0]!;
+    selected = pages.includes(1) ? 1 : pages.find((p) => photoCapable(p)) || pages[0]!;
     history.breakMerge();
     buildSpread();
     buildPanel();
     syncStrip();
+    if (zoomed) scrollToSelected();
   }
 
   // ------------------------------------------------------------ panel
@@ -1093,6 +1218,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const WORDS: Record<TextField, string> = { title: 'Cover title', caption: 'Caption', body: 'Page text', backText: 'Back cover line' };
 
   function setView(next: PanelView, nextTool = ''): void {
+    if (phoneLayout()) setPanelOpen(true);
     view = next;
     tool = nextTool;
     selItem = null;
@@ -1103,6 +1229,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   /** The heading of a view that sits below the page view, with the way back. */
   function viewHead(title: string, sub: string, onBack: () => void): void {
+    if (tabbed) return; // the tabs are the way back
     panel.appendChild(
       h(
         'div',
@@ -1120,6 +1247,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
    * optional action); on the page view each button opens another view.
    */
   function toolRow(tools: Tool[], current: string, action?: { label: string; icon: string; aria: string; onClick: () => void }): void {
+    if (tabbed) return; // everything is shown at once
     const row = h('div', { class: 'tool-row', role: 'toolbar', 'aria-label': 'Tools' });
     for (const t of tools) {
       const b = h('button', { class: 'tool', type: 'button', 'data-tool': t.id }, icon(t.icon, 20), h('span', { text: t.label }));
@@ -1146,15 +1274,27 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     return h('button', { class: 'nav-row', type: 'button', 'data-testid': testid, onClick }, h('span', { class: 'nav-label', text: label }), h('span', { class: 'nav-value', text: value }), icon('next', 16));
   }
 
+  const phoneLayout = (): boolean => window.matchMedia('(max-width: 759.98px)').matches;
+  const panelHandle = h('button', { class: 'panel-handle', type: 'button', 'aria-label': 'Show or hide page tools', 'aria-expanded': 'true' });
+  panelHandle.addEventListener('click', () => setPanelOpen(panel.classList.contains('collapsed')));
+  /** Phones: the tools sit in a bottom sheet that tucks away so the book gets the room (Penpot: phone, tools collapsed). */
+  function setPanelOpen(open: boolean): void {
+    panel.classList.toggle('collapsed', !open);
+    panelHandle.setAttribute('aria-expanded', String(open));
+    if (views.length) requestAnimationFrame(() => sizeSpread());
+  }
+
   function buildPanel(): void {
     panel.textContent = '';
+    panel.appendChild(tabbed ? tabRow() : panelHandle);
     refs = {};
     const p = selected;
     const role = pageRole(zine, p);
     const item = selectedItem(p);
     if (view === 'photo' && !photoCapable(p)) view = 'page';
     if (view === 'text' && !wordsField(p)) view = 'page';
-    if (item) itemView(item);
+    if (tabbed && !['background', 'zine'].includes(view)) tabbedPage(role, item);
+    else if (item) itemView(item);
     else if (view === 'photo') photoView(pageAt(p));
     else if (view === 'text') textView(pageAt(p));
     else if (view === 'background') backgroundView(pageAt(p));
@@ -1162,20 +1302,104 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     else pageView(role);
     const v = views.find((x) => x.p === p);
     if (v) draw(v);
+    syncToolbar();
+    syncFilm();
   }
 
-  function pageView(role: PageRole): void {
+  // ------------------------------------------------------------ the panel as tabs (D22)
+  /** Page, Background and Whole zine; on phones also the button that tucks the tools away. */
+  function tabRow(): HTMLDivElement {
+    const row = h('div', { class: 'panel-tabs', role: 'group', 'aria-label': 'Settings for' });
+    const tabs: Array<[PanelView, string]> = [
+      ['page', 'Page'],
+      ['background', 'Background'],
+      ['zine', 'Whole zine'],
+    ];
+    const current = view === 'background' || view === 'zine' ? view : 'page';
+    for (const [id, label] of tabs) {
+      const b = h('button', { class: 'panel-tab', type: 'button', 'aria-pressed': String(id === current), 'data-testid': `open-${id}`, text: label });
+      b.addEventListener('click', () => {
+        setView(id);
+        panel.querySelector<HTMLElement>(`[data-testid="open-${id}"]`)?.focus({ preventScroll: true });
+      });
+      row.appendChild(b);
+    }
+    if (!panelHandle.firstChild) panelHandle.appendChild(icon('next', 20));
+    row.appendChild(panelHandle);
+    return row;
+  }
+
+  /** The part of the page whose tools are open: what was tapped, or else the first thing on the page. */
+  function shownPart(): 'photo' | 'text' | 'item' | null {
+    if (view === 'background' || view === 'zine') return null;
+    if (selectedItem(selected)) return 'item';
+    const words = Boolean(wordsField(selected));
+    if (view === 'text' && words) return 'text';
+    return photoCapable(selected) ? 'photo' : words ? 'text' : null;
+  }
+
+  function tabbedPage(role: PageRole, item: PageItem | null): void {
+    const page = pageAt(selected);
+    const part = shownPart();
+    const [title, sub] = pageHeading(role);
+    const head = h('div', { class: 'panel-head' }, h('h2', { text: title }), h('span', { class: 'panel-sub', text: sub }));
+    if (hasSides(role)) head.appendChild(h('button', { class: 'btn secondary sm', type: 'button', onClick: () => swapSides(true) }, 'Swap sides'));
+    panel.appendChild(head);
+    if (role !== 'cover') panel.appendChild(titled('This page holds', kindControls(role)));
+    if (selected > 1 && selected < zine.pageCount) panel.appendChild(photoLayoutControls(role));
+    if (role === 'text') panel.appendChild(textControls(page));
+    else if (role === 'back') panel.appendChild(backControls(page));
+
+    const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'On this page' });
+    const chip = (id: string, label: string, on: boolean, pick: () => void) => {
+      const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(on), 'data-testid': id, text: label });
+      b.addEventListener('click', () => {
+        const scroll = panel.scrollTop;
+        pick();
+        panel.scrollTop = scroll;
+        panel.querySelector<HTMLElement>(`[data-testid="${id}"]`)?.focus({ preventScroll: true });
+      });
+      chips.appendChild(b);
+    };
+    const field = wordsField(selected);
+    if (photoCapable(selected)) chip('open-photo', 'Photo', part === 'photo', () => setView('photo'));
+    if (field) chip('open-text', field === 'title' ? 'Title' : 'Text', part === 'text', () => setView('text'));
+    const many = (kind: PageItem['kind']) => (page.items ?? []).filter((it) => it.kind === kind);
+    for (const it of page.items ?? []) {
+      const same = many(it.kind);
+      const name = it.kind === 'text' ? 'Text box' : 'Photo box';
+      chip(`item-${it.id}`, same.length > 1 ? `${name} ${same.indexOf(it) + 1}` : name, item === it, () => tapItem(selected, it.id, false));
+    }
+    const blank = chips.children.length ? null : h('p', { class: 'note', text: 'This page is blank.' });
+    panel.appendChild(h('div', { class: 'group' }, h('p', { class: 'field-label', text: 'On this page' }), blank ?? chips, addControls(page)));
+
+    if (item) itemView(item);
+    else if (part === 'photo') {
+      if (page.photo) photoView(page);
+      else panel.appendChild(h('p', { class: 'note', text: 'Tap the empty slot or drop a photo on the page.' }));
+      panel.appendChild(titled('Photo reaches', bleedControls(role === 'cover')));
+      if (imageIdsOf(zine).length) panel.appendChild(titled('Photos in this zine', film));
+    } else if (part === 'text') panel.appendChild(titled(WORDS[field!], wordsGroup(page, true)));
+  }
+
+  function pageHeading(role: PageRole): readonly [string, string] {
     const p = selected;
-    const page = pageAt(p);
     const titles = {
       cover: ['Front cover', 'Page 1 · photo and title'],
       photo: [`Page ${p}`, 'Photo page'],
       text: [`Page ${p}`, 'Text page'],
       back: ['Back cover', `Page ${p} · blank or a short line`],
     } as const;
-    const [headTitle, headSub] = p === zine.pageCount && role === 'photo' ? ['Back cover', `Page ${p} · photo page`] : titles[role];
+    return p === zine.pageCount && role === 'photo' ? ['Back cover', `Page ${p} · photo page`] : titles[role];
+  }
+
+  function pageView(role: PageRole): void {
+    const p = selected;
+    const page = pageAt(p);
+    const [headTitle, headSub] = pageHeading(role);
     panel.appendChild(h('div', { class: 'panel-head' }, h('h2', { text: headTitle }), h('span', { class: 'panel-sub', text: headSub })));
     if (role !== 'cover') panel.appendChild(kindControls(role));
+    if (p > 1 && p < zine.pageCount) panel.appendChild(photoLayoutControls(role));
     if (role === 'cover') panel.appendChild(wordsGroup(page, false));
     if (photoCapable(p)) panel.append(photoRow(page), bleedControls(role === 'cover'));
     else if (role === 'text') panel.appendChild(textControls(page));
@@ -1201,6 +1425,45 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   }
 
   /** Any inner page can be a photo page or a text page, whatever the layout. */
+  /** Two photos on a page, or one photo across the two facing pages (free today, planned Pro). */
+  function photoLayoutControls(role: PageRole): HTMLDivElement {
+    const spanning = isSpanSpread(zine, selected);
+    const page = pageAt(selected);
+    const after = (key?: string) => {
+      buildSpread();
+      buildPanel();
+      const left = spreadLeft(zine, selected);
+      markThumb(left);
+      markThumb(left + 1);
+      commit(key);
+    };
+    const kids: HTMLElement[] = [];
+    if (role === 'photo' && !spanning) {
+      kids.push(
+        segmented({
+          label: 'Photos on this page',
+          options: [
+            { value: 'one', label: 'One' },
+            { value: 'sideBySide', label: 'Side by side' },
+            { value: 'stacked', label: 'Stacked' },
+          ],
+          value: page.photoLayout ?? 'one',
+          onChange: (val) => {
+            zine = setPhotoLayout(zine, selected, val === 'one' ? null : (val as 'sideBySide' | 'stacked'));
+            after();
+          },
+        }),
+      );
+    }
+    const span = h('button', { class: 'btn secondary sm', type: 'button', 'aria-pressed': String(spanning), 'data-testid': 'span-spread' }, icon('image', 18), h('span', { text: spanning ? 'Photo spans both pages: turn off' : 'One photo across both pages' }));
+    span.addEventListener('click', () => {
+      zine = setSpanSpread(zine, selected, !spanning);
+      after();
+    });
+    kids.push(span);
+    return h('div', { class: 'group', 'data-testid': 'photo-layout' }, ...kids);
+  }
+
   function kindControls(role: PageRole): HTMLDivElement {
     const last = selected === zine.pageCount;
     const seg = segmented({
@@ -1234,7 +1497,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     ];
     const on = tools.some((t) => t.id === tool) ? tool : 'crop';
 
-    const add = h('button', { class: 'btn secondary sm', type: 'button', onClick: () => openPicker(selected) }, icon('imagePlus', 18), h('span', { text: has ? 'Replace photo' : 'Add photo' }));
+    const shows = (id: string) => tabbed || id === on;
+
+    const add = h('button', { class: 'btn secondary sm', type: 'button', 'data-tour': tabbed ? 'photo' : null, onClick: () => openPicker(selected) }, icon('imagePlus', 18), h('span', { text: has ? 'Replace photo' : 'Add photo' }));
     const topRow = h('div', { class: 'row' }, add);
     if (has) {
       const reset = h('button', { class: 'link-btn reset-photo', type: 'button' }, 'Reset');
@@ -1245,12 +1510,12 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         redraw(selected);
         commit();
       });
-      topRow.append(fab('trash', 'Remove photo', removePhoto, 'icon-btn ink'), reset);
+      topRow.append(tabbed ? h('button', { class: 'btn secondary sm', type: 'button', 'aria-label': 'Remove photo', onClick: removePhoto }, 'Remove') : fab('trash', 'Remove photo', removePhoto, 'icon-btn ink'), reset);
     }
 
     const ph = page.photo || newPhoto('');
     const fs = h('fieldset', { class: 'controls', disabled: !has }, h('legend', { class: 'sr-only', text: 'Photo adjustments' }));
-    if (on === 'crop') {
+    if (shows('crop')) {
       if (!pageFullBleed(zine, selected)) {
         const modeText = (m: string) => (m === 'fill' ? 'Covers the slot; drag to choose the crop.' : 'Shows the whole photo with a paper border.');
         const modeNote = h('p', { class: 'note', text: modeText(ph.mode) });
@@ -1292,7 +1557,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       });
       refs.zoom = zoom;
       fs.appendChild(zoom);
-    } else if (on === 'rotate') {
+    }
+    if (shows('rotate')) {
       const quarter = (dir: number) => {
         if (!page.photo) return;
         page.photo.quarter = (page.photo.quarter + dir + 4) % 4;
@@ -1303,7 +1569,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       fs.appendChild(
         h('div', { class: 'row rot-row' }, h('span', { class: 'slider-label', text: 'Rotate' }), fab('rotL', 'Rotate left 90°', () => quarter(-1), 'icon-btn ink'), fab('rotR', 'Rotate right 90°', () => quarter(1), 'icon-btn ink')),
       );
-    } else if (on === 'straighten') {
+    }
+    if (shows('straighten')) {
       fs.appendChild(
         slider({
           id: 'ctl-rot',
@@ -1322,7 +1589,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           onChange: () => commit(),
         }),
       );
-    } else {
+    }
+    if (shows('position')) {
       // Exact position on a 0 to 100 scale (50 is centred).
       const limits = () => {
         const src = page.photo ? peekPreview(page.photo.imageId) : null;
@@ -1359,7 +1627,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         posY.setValue(scaleOf(cur.panY, L.y));
       };
       refs.pos();
-      fs.append(posX, posY, h('p', { class: 'note', text: '50 is centred; 0 and 100 are the edges of how far the photo can move at this zoom.' }));
+      const exact = [posX, posY, h('p', { class: 'note', text: '50 is centred; 0 and 100 are the edges of how far the photo can move at this zoom.' })];
+      if (tabbed) fs.appendChild(h('details', { class: 'exact' }, h('summary', { text: 'Exact position' }), ...exact));
+      else fs.append(...exact);
     }
     const dpi = h('p', { class: 'dpi-line' });
     refs.dpi = dpi;
@@ -1394,13 +1664,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         class: 'link-btn',
         type: 'button',
         'data-testid': 'bleed-all',
-        onClick: () => {
-          zine = withFullBleed(zine, on);
-          buildSpread();
-          buildPanel();
-          zine.pages.forEach((_, i) => markThumb(i + 1));
-          commit();
-        },
+        onClick: () => reachEveryPage(on),
       },
       on ? 'Use full page on every page' : 'Use margins on every page',
     );
@@ -1426,6 +1690,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         const style = segmented({
           label: 'Title over the photo',
           options: [
+            { value: 'label', label: 'Label' },
             { value: 'outline', label: 'Outline' },
             { value: 'white', label: 'White' },
             { value: 'none', label: 'None' },
@@ -1440,10 +1705,19 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           },
         });
         wrap.appendChild(style);
-        wrap.appendChild(h('p', { class: 'note', text: 'Outline is white lettering you see the photo through. White is solid. None hides the title.' }));
+        wrap.appendChild(h('p', { class: 'note', text: 'Label is dark words on white, and the easiest to read. Outline is white lettering you see the photo through. White is solid. None hides the title.' }));
       }
     }
     return wrap;
+  }
+
+  /** One choice of margins or full page for every photo. */
+  function reachEveryPage(bleed: boolean): void {
+    zine = withFullBleed(zine, bleed);
+    buildSpread();
+    buildPanel();
+    zine.pages.forEach((_, i) => markThumb(i + 1));
+    commit();
   }
 
   function updateDpiLine(info: DrawInfo): void {
@@ -1611,19 +1885,10 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         if (setStyle({ ...page.textStyle, align: v === usual ? undefined : v })) align.setValue(v);
       },
     });
-    const fontSel = h('select', { class: 'field style-font', 'aria-label': 'Font' }) as HTMLSelectElement;
-    for (const id of FONT_IDS) {
-      const f = FONTS[id];
-      fontSel.appendChild(h('option', { value: id, text: f.label }));
-    }
-    fontSel.value = fontOf(page.textStyle);
-    fontSel.addEventListener('change', () => {
-      const id = fontSel.value as FontId;
-      if (!setStyle({ ...page.textStyle, font: id })) fontSel.value = fontOf(page.textStyle);
-    });
+    const fonts = fontPicker(fontOf(page.textStyle), 'page-font', (id) => setStyle({ ...page.textStyle, font: id }));
     const group = (title: string, ...kids: HTMLElement[]) =>
       h('div', { class: 'style-group' }, h('span', { class: 'style-title', text: title }), h('div', { class: 'row' }, ...kids));
-    return h('div', { class: 'style-bar' }, group('Style', ...markBtns), group('Font', fontSel), h('div', { class: 'style-group wide' }, h('span', { class: 'style-title', text: 'Alignment' }), align));
+    return h('div', { class: 'style-bar' }, group('Style', ...markBtns), group('Font', fonts), h('div', { class: 'style-group wide' }, h('span', { class: 'style-title', text: 'Alignment' }), align));
   }
 
   /** The page's words. [styled] adds bold/italic/underline, alignment and font. */
@@ -1655,7 +1920,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       },
     });
     const wrap = h('div', { class: 'group' }, h('label', { class: styled ? 'sr-only' : 'field-label', for: id, text: WORDS[field] }), g.el, g.meta);
-    if (field === 'title') wrap.dataset.tour = 'cover-title';
+    // In the tabs layout the styles follow, too much for the tour's spotlight: light the field alone.
+    if (field === 'title') (tabbed ? g.el : wrap).dataset.tour = 'cover-title';
     if (field === 'body') {
       if (styled) {
         const sizeSeg = segmented({
@@ -1708,7 +1974,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     });
     wrap.appendChild(seg);
     if (page.textMode === 'blank') wrap.appendChild(h('p', { class: 'note', text: 'This page prints empty. Good for breathing room.' }));
-    else wrap.appendChild(wordsGroup(page, false));
+    else if (!tabbed) wrap.appendChild(wordsGroup(page, false));
     return wrap;
   }
 
@@ -1730,7 +1996,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       },
     });
     wrap.appendChild(seg);
-    if (page.backMode === 'text') wrap.appendChild(wordsGroup(page, false));
+    if (page.backMode === 'text' && !tabbed) wrap.appendChild(wordsGroup(page, false));
     return wrap;
   }
 
@@ -1741,6 +2007,23 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   function backgroundView(page: Page): void {
     viewHead('Background', pageTitle(selected), () => setView('page'));
+    if (tabbed) {
+      const scope = segmented({
+        label: 'Change it for',
+        options: [
+          { value: 'page', label: 'This page' },
+          { value: 'zine', label: 'Every page' },
+        ],
+        value: bgScope,
+        onChange: (v) => {
+          bgScope = v as 'page' | 'zine';
+          buildPanel();
+          panel.querySelector<HTMLElement>(`.seg-opt[data-v="${v}"]`)?.focus();
+        },
+      });
+      panel.append(h('div', { class: 'panel-head' }, h('h2', { text: 'Background' }), h('span', { class: 'panel-sub', text: bgScope === 'page' ? pageTitle(selected) : 'Whole zine' })), titled('Change it for', scope));
+      if (bgScope === 'zine') return void panel.appendChild(zineBackgroundControls());
+    }
     const summary = backgroundSummary(zineBackground(zine));
     const seg = segmented({
       label: 'Background for this page',
@@ -1758,12 +2041,12 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     panel.append(
       seg,
       h('p', { class: 'note bg-note', text: `Same as zine follows the zine background (${summary}). Plain shows no pattern on this page.` }),
-      h('div', { class: 'nav-rows' }, navRow('Zine background', summary, 'open-zine', () => setView('zine'))),
+      tabbed ? '' : h('div', { class: 'nav-rows' }, navRow('Zine background', summary, 'open-zine', () => setView('zine'))),
     );
   }
 
-  function zineView(role: PageRole): void {
-    viewHead('Whole zine', `${zine.pageCount} pages`, () => setView('page'));
+  /** The pattern, spacing, ink and strength used on every page. */
+  function zineBackgroundControls(): HTMLDivElement {
     const controls = backgroundSettingsControls({
       app,
       zine,
@@ -1779,8 +2062,26 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         commit();
       },
     });
+    return h('div', { class: 'group bg-fine' }, ...controls);
+  }
+
+  function zineView(role: PageRole): void {
+    viewHead('Whole zine', `${zine.pageCount} pages`, () => setView('page'));
+    if (tabbed) {
+      const format = navRow('Format', formatLabel(zine), 'open-format', () => void changeFormatHere());
+      format.querySelector<HTMLElement>('.nav-value')!.dataset.testid = 'format-label';
+      const reach = (label: string, bleed: boolean) => 
+        h('button', { class: 'chip', type: 'button', 'aria-pressed': String(zine.pages.every((_, i) => pageFullBleed(zine, i + 1) === bleed)), text: label, onClick: () => reachEveryPage(bleed) });
+      panel.append(
+        h('div', { class: 'panel-head' }, h('h2', { text: 'Whole zine' }), h('span', { class: 'panel-sub', text: `${zine.pageCount} pages` })),
+        h('div', { class: 'nav-rows' }, format),
+        titled('Every photo reaches', h('div', { class: 'chips' }, reach('The page edge', true), reach('The margins', false))),
+      );
+      if (hasSides(role)) panel.appendChild(proControls());
+      return;
+    }
     if (hasSides(role)) panel.appendChild(proControls());
-    panel.appendChild(h('div', { class: 'group bg-fine' }, ...controls));
+    panel.appendChild(zineBackgroundControls());
   }
 
   function proControls(): HTMLDivElement {
@@ -1829,28 +2130,241 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function buildStrip(): void {
     strip.textContent = '';
     thumbs.clear();
+    endThumbs.clear();
     spreads.forEach((sp, i) => {
-      const label = sp.length === 1 ? (sp[0] === 1 ? 'Cover' : 'Back') : `${sp[0]}–${sp[1]}`;
+      const cover = isCoverSheet(i);
+      const label = cover ? 'Cover' : `${sp[0]}–${sp[1]}`;
       const pages = h('span', { class: 'thumb-pages' });
       sp.forEach((p) => {
         const c = h('canvas', { 'aria-hidden': 'true' });
-        thumbs.set(p, c);
+        if (i === spreads.length - 1) endThumbs.set(p, c);
+        else thumbs.set(p, c);
         pages.appendChild(c);
       });
       const b = h(
         'button',
-        { class: 'thumb', type: 'button', 'aria-label': sp.length === 1 ? (sp[0] === 1 ? 'Front cover' : 'Back cover') : `Pages ${label}` },
+        { class: 'thumb', type: 'button', 'aria-label': cover ? (i === 0 ? 'Cover sheet, back and front cover' : 'Cover sheet again, end of the book') : `Pages ${label}` },
         pages,
         h('span', { class: 'thumb-label', text: label }),
       );
       b.addEventListener('click', () => goSpread(i));
       strip.appendChild(b);
     });
-    paintThumbs([...thumbs.keys()]);
+    paintThumbs([...new Set([...thumbs.keys(), ...endThumbs.keys()])]);
     syncStrip();
   }
 
+  // ------------------------------------------------------------ floating toolbar
+  // Quick tools above the book, as wide as its buttons. It moves only by its grip
+  // (left edge), so dragging never fights the page gestures.
+  let tbPos: { x: number; y: number } | null = null;
+  let lastTbH = 0;
+  let lastFilmH = 0;
+
+  function tbButton(label: string, text: string | Node, onClick: () => void, pressed?: boolean): HTMLButtonElement {
+    const b = h('button', { class: 'tb-btn', type: 'button', 'aria-label': label, title: label, 'aria-pressed': pressed === undefined ? null : String(pressed) }, text);
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function syncToolbar(): void {
+    if (tabbed) return;
+    tbItems.textContent = '';
+    const page = pageAt(selected);
+    if (photoCapable(selected)) {
+      const ph = page.photo;
+      if (ph) {
+        const bleed = pageFullBleed(zine, selected);
+        const setMode = (m: Photo['mode']) => {
+          if (!page.photo) return;
+          page.photo.mode = m;
+          page.photo.panX = 0;
+          page.photo.panY = 0;
+          redraw(selected);
+          commit();
+          buildPanel();
+        };
+        if (!bleed) tbItems.append(tbButton('Fill the slot', 'Fill', () => setMode('fill'), ph.mode === 'fill'), tbButton('Fit the whole photo', 'Fit', () => setMode('fit'), ph.mode === 'fit'));
+        const zoomBy = (d: number) => {
+          if (!page.photo) return;
+          page.photo.zoom = clamp(page.photo.zoom + d, PHOTO.zoomMin, PHOTO.zoomMax);
+          clampPhoto(selected, page.photo);
+          redraw(selected);
+          refs.zoom?.setValue(page.photo.zoom);
+          commit();
+        };
+        const quarter = (dir: number) => {
+          if (!page.photo) return;
+          page.photo.quarter = (page.photo.quarter + dir + 4) % 4;
+          clampPhoto(selected, page.photo);
+          redraw(selected);
+          commit();
+        };
+        tbItems.append(
+          h('span', { class: 'tb-sep', 'aria-hidden': 'true' }),
+          tbButton('Zoom out', icon('minus', 16), () => zoomBy(-0.2)),
+          tbButton('Zoom in', icon('plus', 16), () => zoomBy(0.2)),
+          tbButton('Rotate left 90°', icon('rotL', 16), () => quarter(-1)),
+          tbButton('Rotate right 90°', icon('rotR', 16), () => quarter(1)),
+          tbButton('Quick: remove photo', icon('trash', 16), removePhoto),
+        );
+      }
+    }
+    const field = wordsField(selected);
+    if (field) {
+      const usual: BlockAlign = field === 'backText' ? 'center' : 'left';
+      const setStyle = (next: Page['textStyle']): boolean => {
+        const clean = cleanTextStyle(next);
+        const t = pageTextLayout(zine, selected, { textStyle: clean });
+        if (t && !t.fits) {
+          toast('That’s all that fits on this page.');
+          return false;
+        }
+        if (clean) page.textStyle = clean;
+        else delete page.textStyle;
+        redraw(selected);
+        commit();
+        buildPanel();
+        return true;
+      };
+      const fontSel = h('select', { class: 'tb-select', 'aria-label': 'Quick: font' }) as HTMLSelectElement;
+      for (const id of FONT_IDS) fontSel.appendChild(h('option', { value: id, text: FONTS[id].label }));
+      fontSel.value = fontOf(page.textStyle);
+      fontSel.addEventListener('change', () => {
+        if (!setStyle({ ...page.textStyle, font: fontSel.value as FontId })) fontSel.value = fontOf(page.textStyle);
+      });
+      const cur = page.textStyle?.align ?? usual;
+      const alignBtn = (v: BlockAlign, label: string, letter: string) =>
+        tbButton(`Quick: align ${label}`, letter, () => setStyle({ ...page.textStyle, align: v === usual ? undefined : v }), cur === v);
+      if (tbItems.children.length) tbItems.append(h('span', { class: 'tb-sep', 'aria-hidden': 'true' }));
+      tbItems.append(fontSel, alignBtn('left', 'left', 'L'), alignBtn('center', 'centre', 'C'), alignBtn('right', 'right', 'R'));
+    }
+    if (tbItems.children.length) tbItems.append(h('span', { class: 'tb-sep', 'aria-hidden': 'true' }));
+    tbItems.append(
+      tbButton('Edit the words', h('span', {}, icon('text', 16), ' Text'), () => setView('text')),
+      tbButton('Page background', icon('palette', 16), () => setView('background')),
+    );
+    placeToolbar();
+    if (views.length && toolbar.offsetHeight !== lastTbH) {
+      lastTbH = toolbar.offsetHeight;
+      sizeSpread(); // the book makes room for a toolbar that wrapped to two rows
+    }
+  }
+
+  function placeToolbar(): void {
+    if (tbPos) {
+      const sr = stage.getBoundingClientRect();
+      const w = toolbar.offsetWidth;
+      tbPos.x = clamp(tbPos.x, 4, Math.max(4, sr.width - w - 4));
+      tbPos.y = clamp(tbPos.y, 4, Math.max(4, sr.height - toolbar.offsetHeight - 4));
+      toolbar.classList.add('free');
+      toolbar.style.left = `${tbPos.x}px`;
+      toolbar.style.top = `${tbPos.y}px`;
+    } else {
+      toolbar.classList.remove('free');
+      toolbar.style.left = '';
+      toolbar.style.top = '';
+    }
+  }
+
+  {
+    let drag: { dx: number; dy: number } | null = null;
+    grip.addEventListener('pointerdown', (e) => {
+      const r = toolbar.getBoundingClientRect();
+      const sr = stage.getBoundingClientRect();
+      drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+      tbPos = { x: r.left - sr.left, y: r.top - sr.top };
+      grip.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      e.stopPropagation();
+      placeToolbar();
+    });
+    grip.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const sr = stage.getBoundingClientRect();
+      tbPos = { x: e.clientX - sr.left - drag.dx, y: e.clientY - sr.top - drag.dy };
+      placeToolbar();
+    });
+    const end = () => (drag = null);
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+    grip.addEventListener('dblclick', () => {
+      tbPos = null;
+      placeToolbar();
+    });
+  }
+
+  // ------------------------------------------------------------ photo film strip
+  // Every photo already in the zine; tap one to put it on the selected page.
+  function syncFilm(): void {
+    const ids = imageIdsOf(zine);
+    film.textContent = '';
+    for (const id of ids) {
+      const c = h('canvas', { width: 72, height: 54, 'aria-hidden': 'true' });
+      const src = peekPreview(id);
+      const g = c.getContext('2d');
+      if (src && g) {
+        const k = Math.max(72 / src.w, 54 / src.h);
+        g.drawImage(src.img, (72 - src.w * k) / 2, (54 - src.h * k) / 2, src.w * k, src.h * k);
+      }
+      const b = h('button', { class: 'film-ph', type: 'button', 'aria-label': 'Put this photo on the selected page', title: 'Put on the selected page' }, c);
+      b.addEventListener('click', () => placeExisting(id));
+      film.appendChild(b);
+    }
+    film.hidden = !ids.length;
+    if (!tabbed && views.length && film.offsetHeight !== lastFilmH) {
+      lastFilmH = film.offsetHeight;
+      sizeSpread();
+    }
+  }
+
+  function placeExisting(id: string): void {
+    if (!photoCapable(selected)) {
+      toast('Pick a photo page first.');
+      return;
+    }
+    const page = pageAt(selected);
+    const keep = page.photo ? { mode: page.photo.mode } : {};
+    page.photo = { ...newPhoto(id), ...keep };
+    redraw(selected);
+    buildPanel();
+    stageHint.textContent = hintFor();
+    commit();
+  }
+
+  function setZoomed(on: boolean): void {
+    zoomed = on;
+    stage.classList.toggle('zoomed', on);
+    zoomBtn.setAttribute('aria-pressed', String(on));
+    zoomBtn.textContent = on ? 'Show whole spread' : 'Zoom in on page';
+    if (on && phoneLayout()) setPanelOpen(false); // the sheet tucks away so the page gets the room
+    sizeSpread();
+    scrollToSelected();
+  }
+
+  /** In the zoomed view, bring the selected page into the window. */
+  function scrollToSelected(): void {
+    if (!zoomed) return void (stage.scrollLeft = 0);
+    const left = spreads[spreadIdx]?.[0] === selected;
+    stage.scrollTo({ left: left ? 0 : stage.scrollWidth, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  zoomBtn.addEventListener('click', () => setZoomed(!zoomed));
+
+  function syncDots(): void {
+    turnBack.disabled = spreadIdx === 0;
+    turnFwd.disabled = spreadIdx === spreads.length - 1;
+    if (dots.children.length !== spreads.length) {
+      dots.textContent = '';
+      spreads.forEach((_, i) => dots.appendChild(h('button', { class: 'stage-dot', type: 'button', 'aria-label': `Spread ${i + 1} of ${spreads.length}`, onClick: () => turnTo(i) })));
+    }
+    [...dots.children].forEach((d, i) => d.classList.toggle('on', i === spreadIdx));
+    prevBtn.disabled = spreadIdx === 0;
+    nextBtn.disabled = spreadIdx === spreads.length - 1;
+  }
+
   function syncStrip(): void {
+    syncDots();
     [...strip.children].forEach((b, i) => {
       if (i === spreadIdx) b.setAttribute('aria-current', 'true');
       else b.removeAttribute('aria-current');
@@ -1863,11 +2377,12 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     const thumbH = 54;
     const tw = Math.round(thumbH * (W / H));
     pages.forEach((p) => {
-      const c = thumbs.get(p);
-      if (!c) return;
-      c.style.width = `${tw}px`;
-      c.style.height = `${thumbH}px`;
-      renderPageToCanvas(zine, p, tw * dprNow(), { target: 'thumb', getImage: peekPreview }, c);
+      for (const c of [thumbs.get(p), endThumbs.get(p)]) {
+        if (!c) continue;
+        c.style.width = `${tw}px`;
+        c.style.height = `${thumbH}px`;
+        renderPageToCanvas(zine, p, tw * dprNow(), { target: 'thumb', getImage: peekPreview }, c);
+      }
     });
   }
 
@@ -1895,6 +2410,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const offPreview = onPreviewLoaded(() => {
     views.forEach((v) => redraw(v.p));
     paintThumbs([...thumbs.keys()]);
+    syncFilm();
   });
   const onHide = () => {
     if (document.visibilityState === 'hidden') void flush();
@@ -1906,11 +2422,12 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   };
   panel.addEventListener('beforeinput', onBeforeInput);
 
-  setEditorPage((p) => {
+  setEditorPage((p, target) => {
     selItem = null;
-    view = 'page';
+    view = tabbed && target === 'cover-title' ? 'text' : 'page';
     tool = '';
-    select(p);
+    if (p === selected) buildPanel();
+    else select(p);
   });
 
   return {

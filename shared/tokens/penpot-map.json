@@ -1,0 +1,44 @@
+{
+  "$description": "Which Penpot colour token each slot in tokens.json takes its value from. Slots not listed are decided in code.",
+  "slots": {
+    "paper": "bg.paper",
+    "surface": "bg.surface",
+    "surface-raised": "bg.surface-raised",
+    "sunken": "bg.surface-sunken",
+    "subtle": "border.subtle",
+    "text": "text.primary",
+    "text-2": "text.secondary",
+    "border": "border.ink",
+    "disabled": "text.disabled",
+    "border-disabled": "border.disabled",
+    "disabled-bg": "state.disabled-bg",
+    "action": "action.primary",
+    "action-hover": "action.primary-hover",
+    "on-action": "on-action",
+    "action-2": "action.secondary",
+    "on-action-2": "on-action-secondary",
+    "accent": "accent.tangerine",
+    "accent-soft": "accent.tangerine-soft",
+    "link": "text.accent",
+    "danger": "text.error",
+    "danger-bg": "state.error-bg",
+    "shadow-color": "shadow.hard"
+  },
+  "themeSlots": {
+    "cotton": {
+      "accent-soft": "accent.pink-soft"
+    }
+  },
+  "themeSets": {
+    "dark": "theme-dark",
+    "minimal": "theme-minimal",
+    "pastel": "theme-pastel",
+    "cotton": "theme-cotton-candy-skies"
+  },
+  "unused": [
+    "bg.inverse",
+    "text.on-inverse",
+    "accent.tape",
+    "accent.pink-soft"
+  ]
+}

@@ -1,10 +1,12 @@
-// 3D Preview: the folded zine as a book you can page through.
+// 3D Preview: the folded zine as a book you can page through, or, for an
+// accordion, as the strip it really is (strip3d.ts).
 // Ported from the demo's ui/preview.js (CSS 3D, D4a).
 import { h, icon, fab, reducedMotion, closestOf } from './dom.ts';
 import { leaves } from '../core/imposition.ts';
 import { zinePageSize, pageImageIds } from '../core/model.ts';
 import { renderPageToCanvas } from '../render/render.ts';
 import { peekPreview, preloadPreviews } from '../images/images.ts';
+import { createStrip } from './strip3d.ts';
 import type { App, Params, ScreenApi } from '../app/app.ts';
 
 const TURN_MS = 760;
@@ -23,12 +25,14 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     void app.go('home', {}, { replace: true });
     return { destroy() {} };
   }
-  const L = leaves(zine.pageCount);
-  const N = L.length;
+  const strip = zine.format === 'accordion' ? createStrip(zine) : null;
+  const L = strip ? [] : leaves(zine.pageCount);
+  const N = strip ? strip.stages - 1 : L.length; // how many steps from closed to the end
   // Start where the editor was, if it was on an inner spread.
   let turned = 0;
-  if (params.page && params.page > 1) turned = Math.min(N, Math.floor(params.page / 2));
-  if (params.page === zine.pageCount) turned = N;
+  if (strip) turned = params.page && params.page > 1 ? N : 0;
+  else if (params.page === zine.pageCount) turned = N;
+  else if (params.page && params.page > 1) turned = Math.min(N, Math.floor(params.page / 2));
 
   const back = fab('back', params.from === 'editor' ? 'Back to editor' : 'Back to library', goBack, 'icon-btn');
   const label = h('p', { class: 'bar-sub', 'aria-live': 'polite' });
@@ -49,14 +53,14 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       tabindex: '0',
       role: 'group',
       'aria-roledescription': 'book',
-      'aria-label': `${zine.name}. Use left and right arrow keys to turn pages.`,
+      'aria-label': strip ? `${zine.name}. Use left and right arrow keys to fold it and open it out.` : `${zine.name}. Use left and right arrow keys to turn pages.`,
       'data-tour': 'book',
     },
-    tilt,
+    strip ? strip.el : tilt,
   );
 
-  const prevBtn = fab('back', 'Previous page', () => turn(-1));
-  const nextBtn = fab('next', 'Next page', () => turn(1));
+  const prevBtn = fab('back', strip ? 'Fold it up' : 'Previous page', () => turn(-1));
+  const nextBtn = fab('next', strip ? 'Open it out' : 'Next page', () => turn(1));
   const dots = h('div', { class: 'turn-dots', 'aria-hidden': 'true' });
   for (let i = 0; i <= N; i++) dots.appendChild(h('span'));
   const nav = h('div', { class: 'preview-nav', 'data-tour': 'book' }, prevBtn, dots, nextBtn);
@@ -64,7 +68,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const foldBtn = h('button', { class: 'pill', type: 'button', 'data-tour': 'fold', onClick: () => app.openFoldHelp(zine.format, zine) }, icon('fold', 18), h('span', { text: 'How to fold' }));
   const exportBtn = h(
     'button',
-    { class: 'pill primary', type: 'button', 'data-tour': 'to-export', onClick: () => app.go('export', { id: zine.id, from: 'preview' }) },
+    { class: 'btn primary sm', type: 'button', 'data-tour': 'to-export', onClick: () => app.go('export', { id: zine.id, from: 'preview' }) },
     icon('download', 18),
     h('span', { text: 'Export PDF' }),
   );
@@ -78,7 +82,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   }
 
   function pageForTurn(): number {
-    if (turned === 0) return 1;
+    if (strip || turned === 0) return 1;
     if (turned >= N) return zine!.pageCount;
     return turned * 2;
   }
@@ -99,6 +103,11 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   let closedScale = 1;
   function layout(): void {
     const r = stage.getBoundingClientRect();
+    if (strip) {
+      strip.layout(r.width, r.height);
+      apply(false);
+      return;
+    }
     const { widthMm: W, heightMm: H } = zinePageSize(zine!);
     const aspect = W / H;
     const maxW = (r.width * 0.9) / 2;
@@ -127,6 +136,22 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   // ------------------------------------------------------------ turning
   function apply(animate: boolean): void {
+    if (strip) strip.show(turned, animate);
+    else applyBook(animate);
+    const total = zine!.pageCount;
+    label.textContent = strip
+      ? `${strip.label(turned)} · ${total} panels`
+      : turned === 0
+        ? `Front cover · ${total} pages`
+        : turned === N
+          ? 'Back cover'
+          : `Pages ${turned * 2}–${turned * 2 + 1} of ${total}`;
+    [...dots.children].forEach((d, i) => d.classList.toggle('on', i === turned));
+    prevBtn.disabled = turned === 0;
+    nextBtn.disabled = turned === N;
+  }
+
+  function applyBook(animate: boolean): void {
     const motion = animate && !reducedMotion();
     leafEls.forEach(({ el }, i) => {
       const isTurned = i < turned;
@@ -146,11 +171,6 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       leafEls.forEach(({ el }) => (el.style.transition = ''));
       book.style.transition = '';
     }
-    const total = zine!.pageCount;
-    label.textContent = turned === 0 ? `Front cover · ${total} pages` : turned === N ? 'Back cover' : `Pages ${turned * 2}–${turned * 2 + 1} of ${total}`;
-    [...dots.children].forEach((d, i) => d.classList.toggle('on', i === turned));
-    prevBtn.disabled = turned === 0;
-    nextBtn.disabled = turned === N;
   }
 
   let busyUntil = 0;
@@ -182,13 +202,21 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   stage.addEventListener('pointerdown', (e) => {
     start = { x: e.clientX, y: e.clientY, t: performance.now() };
   });
+  let dragX: number | null = null; // an accordion turns with the pointer
+  if (strip)
+    stage.addEventListener('pointermove', (e) => {
+      if (!start || Math.abs(e.clientX - start.x) < 8) return;
+      strip.turnBy(dragX === null ? 0 : e.clientX - dragX);
+      dragX = e.clientX;
+    });
   stage.addEventListener('pointerup', (e) => {
     if (!start) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
     const s = start;
     start = null;
-    if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
+    dragX = null;
+    if (!strip && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
       turn(dx < 0 ? 1 : -1);
       return;
     }
@@ -197,7 +225,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       turn(e.clientX > r.left + r.width / 2 ? 1 : -1);
     }
   });
-  stage.addEventListener('pointercancel', () => (start = null));
+  stage.addEventListener('pointercancel', () => (start = dragX = null));
   const onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || document.querySelector('.backdrop')) return;
     if (closestOf(e.target, 'input, textarea')) return;
@@ -226,6 +254,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   return {
     destroy() {
       ro.disconnect();
+      strip?.destroy();
       document.removeEventListener('keydown', onKey);
     },
   };

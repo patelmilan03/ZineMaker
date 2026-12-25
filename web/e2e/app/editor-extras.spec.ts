@@ -10,9 +10,9 @@ test('back cover has no swap, boxes snap to the centre, JPEG is one printable sh
   const shot = async (name: string) => {
     if (shots) await page.screenshot({ path: path.join(shots, `${info.project.name}-${name}.png`) });
   };
-  await page.goto('/');
+  await page.goto('/library');
   await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 30_000 });
-  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('button', { name: 'New zine', exact: true }).click();
   await page.getByRole('button', { name: 'Create mini-zine' }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved');
 
@@ -21,7 +21,8 @@ test('back cover has no swap, boxes snap to the centre, JPEG is one printable sh
   await page.getByRole('button', { name: 'Pages 2–3', exact: true }).click();
   await page.getByTestId('open-zine').click();
   await expect(swap).toHaveCount(2);
-  await page.getByRole('button', { name: 'Back cover', exact: true }).click();
+  await page.getByRole('button', { name: 'Cover sheet, back and front cover', exact: true }).click();
+  await page.locator('.pg[data-page="8"]').click();
   await page.locator('.panel').getByRole('radio', { name: 'Photo', exact: true }).click();
   await expect(page.locator('.panel-sub')).toHaveText('Page 8 · photo page');
   await page.getByTestId('open-zine').click();
@@ -68,10 +69,51 @@ test('back cover has no swap, boxes snap to the centre, JPEG is one printable sh
   expect(bytes.subarray(0, 2).toString('hex')).toBe('ffd8');
 });
 
-test('tap to edit: the panel shows what was tapped on the page (#122)', async ({ page }) => {
-  await page.goto('/');
+test('every tool sits under the panel tabs, and the name is typed in the bar (#236)', async ({ page }) => {
+  await page.goto('/library');
   await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 30_000 });
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await expect(page.getByTestId('page-toolbar')).toHaveCount(0);
+  await expect(page.locator('.editor .bar').getByRole('button', { name: 'Export' })).toBeInViewport({ ratio: 1 });
+  const tap = async (fx: number, fy: number) => {
+    const box = (await page.locator('.pg[data-page="1"]').boundingBox())!;
+    await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
+  };
+  // The photo's tools come first, all together; a tap on the title swaps them for the title's.
+  for (const id of ['#ctl-zoom', '#ctl-rot']) await expect(page.locator(id)).toBeVisible();
+  await tap(0.5, 0.88);
+  await expect(page.getByTestId('open-text')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('page-font').getByRole('button', { name: 'Serif' }).click();
+  await expect(page.locator('[data-font="serif"]')).toHaveAttribute('aria-pressed', 'true');
+  // A box gets its own chip and tools, and a tap elsewhere leaves it.
+  await page.getByTestId('add-item-text').click();
+  await expect(page.getByRole('button', { name: 'Text box', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('radiogroup', { name: 'Text colour' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete this item' }).click();
+  await expect(page.getByTestId('open-photo')).toHaveAttribute('aria-pressed', 'true');
+  // Background stays open while moving through the book.
+  await page.getByTestId('open-background').click();
+  await page.getByRole('button', { name: 'Pages 2–3', exact: true }).click();
+  await expect(page.locator('.panel h2')).toHaveText('Background');
+  // The name: typed, undone, and never left empty.
+  const name = page.getByLabel('Zine name');
+  await name.fill('Round Shapes');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(name).toHaveValue('Soft Geometry');
+  await name.fill('');
+  await name.press('Enter');
+  await expect(name).toHaveValue('Soft Geometry');
+});
+
+test('floating toolbar, picked in the Menu: the panel shows what was tapped on the page (#122)', async ({ page }) => {
+  await page.goto('/library');
+  await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('radio', { name: 'Floating toolbar' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByTestId('page-toolbar')).toHaveCount(1);
   await expect(page.locator('.save-status')).toHaveText('Saved');
   const head = page.locator('.panel h2');
   await expect(head).toHaveText('Front cover');

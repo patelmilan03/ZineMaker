@@ -7,7 +7,7 @@ import 'package:zinemaker/platform/images/images.dart';
 import 'package:zinemaker/platform/images/photo_import.dart';
 import 'package:zinemaker/platform/images/preview_cache.dart';
 import 'package:zinemaker/platform/jpeg/jpeg_encoder.dart';
-import 'package:zinemaker/platform/samples/sample_art.dart';
+import '../support/sample_art.dart';
 
 void main() {
   final importer = PhotoImporter(encoder: const DartJpegEncoder(), now: () => 7);
