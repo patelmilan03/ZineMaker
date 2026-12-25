@@ -42,12 +42,11 @@ Every push then builds automatically, and each branch gets its own preview URL.
 - Check the headers: `curl -I https://<site>.pages.dev/` shows `content-security-policy`.
 - A custom domain waits for the name check (milestones M11).
 
-## Anonymous counts (PostHog)
+## Anonymous counts on the website (PostHog)
 
 Off until a project key is set. Change the privacy page first, because it says what is counted.
 
-- **PostHog project:** 844136, US hosting. In Settings → Project → General, "IP data capture configuration" must be off. Don't run PostHog's setup wizard on this repo: it adds their script, which records clicks and keeps an id in a cookie.
-- **Web:** Cloudflare Pages → Settings → Environment variables → Production: `VITE_POSTHOG_KEY`. Leave Preview empty, so previews aren't counted. It is read at build time, so redeploy after setting it.
-- **Android:** GitHub secret `POSTHOG_KEY`. The next release build picks it up.
+- **PostHog project:** 844136, US hosting, shared with the Android app. In Settings → Project → General, "IP data capture configuration" must be off.
+- **Key:** Cloudflare Pages → Settings → Environment variables → Production: `VITE_POSTHOG_KEY`. Leave Preview empty, so previews aren't counted. It is read at build time, so redeploy after setting it.
 
-What is sent is decided in `web/src/app/analytics.ts` and `app/lib/platform/analytics/analytics.dart`: `visit`, `zine started`, and `zine exported` with the format and file type. Copies, test sheets, and the tour's own export are not counted. Every event gets a new random id, so PostHog shows totals and can't show unique or returning visitors.
+What is sent is decided in `web/src/app/analytics.ts`: `visit`, `zine started`, and `zine exported` with the format and file type. Copies, test sheets, and the tour's own export are not counted. Every event gets a new random id, so PostHog shows totals and can't show unique or returning visitors on the website.

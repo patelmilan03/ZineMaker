@@ -117,9 +117,6 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
 
   PdfSaver get _device => ref.read(appServicesProvider).saver;
 
-  void _count(Zine zine, _FileType type) =>
-      ref.read(appServicesProvider).analytics.zineExported(format: zine.format, file: type.name);
-
   void _say(SaveResult r, String done) {
     if (!mounted) return;
     if (r.ok) toast(context, done);
@@ -129,16 +126,14 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   Future<void> _save(Zine zine, {bool test = false}) async {
     final file = await _make(zine, test ? _FileType.pdf : _type, test: test);
     if (file == null) return;
-    final r = await _device.save(file.bytes, file.name);
-    if (r.ok && !test) _count(zine, _type);
-    _say(r, test ? 'Test sheet saved' : '${file.name} is saved, ${fmtSize(file.bytes.length)}.');
+    _say(await _device.save(file.bytes, file.name), test ? 'Test sheet saved' : '${file.name} is saved, ${fmtSize(file.bytes.length)}.');
   }
 
   Future<void> _share(Zine zine) async {
     final file = await _make(zine, _type);
     if (file == null) return;
     final r = await _device.share([file]);
-    r.ok ? _count(zine, _type) : _say(r, '');
+    if (!r.ok) _say(r, '');
   }
 
   Future<void> _print(Zine zine) async {
@@ -146,7 +141,6 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     if (file == null) return;
     final r = await _device.printPdf(file.bytes, file.name, paper: zine.paper.key, twoSided: zine.format == ZineFormat.booklet);
     if (!r.ok) return _say(r, '');
-    _count(zine, _FileType.pdf);
     if (mounted) await _printed(zine);
   }
 

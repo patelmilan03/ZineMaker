@@ -8,7 +8,6 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../../platform/analytics/analytics.dart';
 import '../../platform/auth/supabase_gateway.dart';
 import '../../platform/images/images.dart';
 import '../../platform/images/photo_import.dart';
@@ -33,7 +32,6 @@ class AppServices {
     required this.encoder,
     ProService? pro,
     AccountService? account,
-    this.analytics = const Analytics(),
   })  : pro = pro ?? ProService(repo),
         account = account ?? AccountService(repo, pro ?? ProService(repo), gateway: openSupabaseGateway),
         previews = PreviewCache((id) async {
@@ -55,7 +53,6 @@ class AppServices {
   final PreviewCache previews;
   final ProService pro;
   final AccountService account;
-  final Analytics analytics;
 
   FileImageStore get images => repo.images;
 

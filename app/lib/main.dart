@@ -16,7 +16,6 @@ Future<void> main() async {
     overrides: [appServicesProvider.overrideWithValue(services)],
     child: const ZineMakerApp(),
   ));
-  services.analytics.appOpened();
 }
 
 class ZineMakerApp extends StatefulWidget {

@@ -8,8 +8,8 @@
 // A plain request instead of PostHog's own script, which would also record
 // clicks, page addresses and the screen, and keep an id in a cookie.
 //
-// The rules here and in app/lib/platform/analytics/analytics.dart are the same,
-// and the privacy page describes them: change all three together.
+// The privacy page describes this: change both together. The Android app has its
+// own setup, which sends more.
 import type { FormatKey } from '../core/config.ts';
 
 /** PostHog's US servers. Also allowed in public/_headers. */
