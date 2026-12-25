@@ -15,16 +15,29 @@
       <p>AmaaZine is a web app and Android app for making printable zines. It is run by Milan Patel (“we”). Questions or requests: miiiicasso.dev@gmail.com.</p>
 
       <h2>Your photos and zines stay on your device</h2>
-      <p>Your photos, text and zines are saved in your browser’s storage (web) or in the app’s storage (Android). PDFs are made on your device. We do not receive or store your photos or zines.</p>
+      <p>Your photos, text and zines are saved in your browser’s storage (web) or in the app’s storage (Android). PDFs are made on your device. We do not receive or store your photos or zines. The one exception is an error report from the Android app to PostHog, sent only if you allow usage statistics, which can quote a few words from a zine (see “Usage statistics”).</p>
       <p>On Android, your phone’s own backup feature may copy app data, including zines, to your Google account. You control this in your phone’s settings.</p>
       <p>Because we hold no copy, we cannot recover a zine. Clearing your browser’s site data, clearing the app’s data or uninstalling the app deletes your zines. Some browsers may also delete site data if you do not visit for a while.</p>
 
       <h2>Using AmaaZine</h2>
-      <p>AmaaZine is free and you need no account. The website is hosted on Cloudflare, which processes technical data such as your IP address to deliver pages and protect the service. The Android app is downloaded from GitHub, which handles that download under its own policy. We use no advertising or analytics trackers.</p>
+      <p>AmaaZine is free and you need no account. The website is hosted on Cloudflare, which processes technical data such as your IP address to deliver pages and protect the service. The Android app is downloaded from GitHub, which handles that download under its own policy. We use no advertising trackers.</p>
 
       <h2>Crash reports</h2>
       <p>If the website or the app fails, it may send us an error report through Sentry so we can fix the fault. A report holds the type of error and a cleaned error message, where in our code it happened, the time, the app version, and your browser and system version or your phone’s make, model and Android version. On the website it also holds which screen you were on, but not which zine.</p>
       <p>Sentry sees your IP address when it receives the report, and we tell it not to store it. We do not put your photos, your words, your zines’ names, file names or your email address in these reports. No report is sent when you just use the app.</p>
+
+      <h2>Usage statistics</h2>
+      <p>We use PostHog to see how AmaaZine is used, so we know what to improve. PostHog keeps this data in the United States, together with the IP address it came from.</p>
+      <p>On the website, we count visits, zines started and zines exported, with the zine’s format and the file type. This uses no cookies and stores nothing in your browser. Each count gets a new random ID, and we do not try to link counts to you.</p>
+      <p>The Android app sends nothing to PostHog unless you turn on “Allow usage statistics” (open the menu, then “Privacy”). It is off until you do, and you can turn it off again at any time. The switch is in versions after 0.10.0. While it is on, the app sends:</p>
+      <ul>
+        <li>When you install, update, open or leave the app, and which screens you open.</li>
+        <li>When you make, copy, delete, print or export a zine, with its format, paper size, number of pages and file type, but not its name.</li>
+        <li>When you sign in or out, delete your account or enter a Pro key, in versions that offer this. If you sign in, it also sends your account ID and email address.</li>
+        <li>Your phone’s make, model, Android version, language, time zone, screen size and mobile network, and the app version.</li>
+        <li>A random ID kept on your phone, so we can tell that records come from the same phone. Turning the switch off, clearing the app’s data or uninstalling the app removes it.</li>
+      </ul>
+      <p>While the switch is on, the Android app also sends PostHog an error report when something fails. Unlike the crash reports above, these are not cleaned first. They never hold your photos, but an error message can quote words from your zine or the name and location of a photo file.</p>
 
       <h2>If you used a Pro key</h2>
       <p>Everything is free now, so the current app no longer asks for a Pro key. If you entered one in an earlier version, the app sent the key and a random ID for your device to our server on Cloudflare. We store a hash of the key, that device ID, the date it was used, and a note of who the key was given to. To stop guessing, we count attempts per hour against a hash of your IP address. Old counts are not removed on a schedule: they are cleared as later attempts come in, so one can stay for weeks.</p>
@@ -39,6 +52,7 @@
       <ul>
         <li><a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>: website hosting and Pro keys.</li>
         <li><a href="https://sentry.io/privacy/">Sentry</a>: crash reports.</li>
+        <li><a href="https://posthog.com/privacy">PostHog</a>: usage statistics and Android error reports.</li>
         <li><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a>: the Android download.</li>
         <li><a href="https://supabase.com/privacy">Supabase</a>: accounts.</li>
         <li><a href="https://policies.google.com/privacy">Google</a>: sign-in.</li>
@@ -46,12 +60,12 @@
       <p>We do not sell your data.</p>
 
       <h2>Why we use data, and where</h2>
-      <p>We use technical data and crash reports to keep AmaaZine working and secure, which is our legitimate interest. We use account and Pro key data to provide what you asked for. Our providers may process data outside your country, including in Japan and the United States.</p>
+      <p>We use technical data and crash reports to keep AmaaZine working and secure, which is our legitimate interest. We use website statistics to improve it, which is also our legitimate interest. On Android we collect statistics only with your consent. We use account and Pro key data to provide what you asked for. Our providers may process data outside your country, including in Japan and the United States.</p>
 
       <h2>Keeping and deleting data</h2>
       <p>Account data is kept until you delete the account. To delete it, email us. If you are still signed in on Android, you can also open the menu, choose “Account”, then “Delete account”. To remove a Pro key record or ask what we hold about you, email miiiicasso.dev@gmail.com.</p>
 
-      <p>Crash reports are deleted after up to 90 days. Pro key records are kept until you ask us to delete them. If you email us, we keep your message only as long as we need it to help you.</p>
+      <p>Crash reports are deleted after up to 90 days. Usage statistics and Android error reports in PostHog are kept for about a year. If you signed in, PostHog keeps your account ID and email address until you ask us to delete them. Pro key records are kept until you ask us to delete them. If you email us, we keep your message only as long as we need it to help you.</p>
 
       <h2>Your rights</h2>
       <p>You can ask to see, correct or delete the data we hold about you, or object to how we use it. Email us and we will reply within 30 days. You can also complain to the data protection authority where you live.</p>
