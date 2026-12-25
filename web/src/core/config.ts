@@ -1,10 +1,10 @@
-// ZineMaker — app-wide configuration.
+// AmaaZine — app-wide configuration.
 // Ported from zinemaker-handoff/app/js/config.js (M1). Everything a product
 // decision might change lives here: the name, tier rules, text limits, print
 // settings. Pure: no DOM, so it ports 1:1 to a Dart `const` config (M2).
 
 export const APP = {
-  name: 'ZineMaker', // working title, rename here only
+  name: 'AmaaZine',
   version: '0.5.0', // SemVer, kept in sync with app/pubspec.yaml (D12)
 } as const;
 
@@ -30,6 +30,13 @@ export const TIERS: Readonly<Record<string, Tier>> = {
   'layout.change': 'pro',
   'layout.swap': 'free', // moved from Pro (free-vs-pro.md)
   'layout.custom': 'pro',
+  // Free today, planned Pro (Milan, 2026-12-21). isAllowed() returns true for every key, so none of
+  // these is locked; the list is the record of what will move to Pro one day (docs/free-vs-pro.md).
+  'format.folio': 'pro',
+  'format.accordion': 'pro',
+  'format.poster': 'pro',
+  'layout.twoPhotos': 'pro',
+  'layout.photoSpread': 'pro',
   // Page backgrounds
   'background.squares': 'free',
   'background.dots': 'pro',
@@ -85,24 +92,32 @@ export const SUPABASE = {
  */
 export const EMAIL_SIGN_IN: boolean = false;
 
-export function isAllowed(featureKey: string, proUnlocked: boolean): boolean {
-  const tier = TIERS[featureKey];
-  if (tier === undefined) return false; // unknown features stay locked
-  return tier === 'free' || Boolean(proUnlocked);
+// ZineMaker is fully free (Milan, 2026-12-16): nothing is locked. The tier map
+// above stays only so the Pro pass and account code keep compiling; every
+// feature is allowed and none is shown as Pro.
+export function isAllowed(_featureKey: string, _proUnlocked: boolean): boolean {
+  return true;
 }
 
-export function isProFeature(featureKey: string): boolean {
-  return TIERS[featureKey] === 'pro';
+export function isProFeature(_featureKey: string): boolean {
+  return false;
 }
 
 // Formats offered on the New Zine screen.
-export type FormatKey = 'mini' | 'booklet';
+/** 'posterSheet' is internal: the poster side of a poster zine is page 1 drawn at the size of the whole sheet. */
+export type FormatKey = 'mini' | 'booklet' | 'accordion' | 'poster' | 'posterSheet';
 export type PaperKey = 'a4' | 'letter' | 'a3' | 'a5';
 
-export const FORMATS: Readonly<Record<FormatKey, { key: FormatKey; label: string; pageCounts: readonly number[] }>> = {
+// Accordion is web-only for now (Android follows), so it is not in this shared table; see ACCORDION.
+export const FORMATS: Readonly<Record<'mini' | 'booklet', { key: FormatKey; label: string; pageCounts: readonly number[] }>> = {
   mini: { key: 'mini', label: 'Mini-zine', pageCounts: [8] },
-  booklet: { key: 'booklet', label: 'Stapled booklet', pageCounts: [8, 12, 16, 20] },
+  booklet: { key: 'booklet', label: 'Stapled booklet', pageCounts: [4, 8, 12, 16, 20] }, // 4 pages is the Single folio
 };
+
+/** Accordion: 8 panels in one long strip, two sheets joined end to end (free today, planned Pro). */
+export const ACCORDION = { key: 'accordion', label: 'Accordion', pageCounts: [8] } as const;
+/** Poster zine: a mini-zine sheet with one big poster on the other side (free today, planned Pro). */
+export const POSTER = { key: 'poster', label: 'Poster zine', pageCounts: [8] } as const;
 
 export const PAPERS: Readonly<Record<PaperKey, { key: PaperKey; label: string; detail: string }>> = {
   a4: { key: 'a4', label: 'A4', detail: '297 × 210 mm' },
@@ -137,6 +152,8 @@ export const TYPE = {
   caption: { divisor: 8, min: 8, max: 14 },
   full: { maxDivisor: 10, maxMin: 8, maxMax: 14, minDivisor: 10, minMin: 7, minMax: 11 },
   title: { maxDivisor: 4, maxMax: 36, minPt: 9, maxLines: 3 },
+  // The title on a label over a full-page photo is larger.
+  label: { maxDivisor: 2.7, maxMax: 54, minPt: 9, maxLines: 3 },
   back: { divisor: 10, min: 7, max: 11 },
 } as const;
 

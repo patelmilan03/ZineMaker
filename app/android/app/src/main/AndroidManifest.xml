@@ -2,7 +2,7 @@
     <!-- Redeeming a friend Pro key talks to the website (docs/friend-keys.md). -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="ZineMaker"
+        android:label="AmaaZine"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -27,6 +27,16 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Exported files for the share sheet (res/xml/share_paths.xml). -->
+        <provider
+            android:name=".ShareProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths"/>
+        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

@@ -92,15 +92,19 @@ jobs:
       # arm64 only + split-per-abi keeps the APK small; obfuscation strips Dart
       # symbols (kept in build/symbols for `flutter symbolize`). versionCode is
       # the run number so every build installs over the previous one.
+      # Without SENTRY_DSN_APP the APK is built with crash reports off.
       - name: Build release APK
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN_APP }}
+          TAG: ${{ github.ref_name }}
         run: |
           flutter build apk --release \
             --target-platform android-arm64 \
             --split-per-abi \
             --obfuscate --split-debug-info=build/symbols \
             --build-number=${{ github.run_number }} \
-            --dart-define=APP_VERSION=${{ github.ref_name }} \
-            --dart-define=SENTRY_DSN=${{ secrets.SENTRY_DSN_APP }}
+            --dart-define=APP_VERSION="$TAG" \
+            --dart-define=SENTRY_DSN="$SENTRY_DSN"
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/zinemaker-${{ github.ref_name }}.apk"
           ls -lh dist/
@@ -134,7 +138,7 @@ jobs:
             gh release upload "$TAG" "dist/zinemaker-$TAG.apk" --clobber
           else
             gh release create "$TAG" "dist/zinemaker-$TAG.apk" $PRERELEASE \
-              --title "ZineMaker $TAG" \
+              --title "AmaaZine $TAG" \
               --notes "Android build #${{ github.run_number }} (${GITHUB_SHA:0:7}). Install the APK on an arm64 phone (allow installs from unknown sources)." \
               --verify-tag
           fi
@@ -157,9 +161,9 @@ jobs:
           if [ -z "$DISCORD_WEBHOOK_URL" ]; then exit 0; fi
           if [ "$JOB_STATUS" = "success" ]; then COLOR=3066993; EMOJI="🚀"; else COLOR=15158332; EMOJI="❌"; fi
           jq -n \
-            --arg title "${EMOJI} ZineMaker ${REF} (#${BUILD_NUMBER}) — ${JOB_STATUS}" \
+            --arg title "${EMOJI} AmaaZine ${REF} (#${BUILD_NUMBER}) — ${JOB_STATUS}" \
             --argjson color "$COLOR" \
             --arg url "$RUN_URL" \
-            '{embeds: [{title: $title, color: $color, url: $url, footer: {text: "ZineMaker CI"}}]}' \
+            '{embeds: [{title: $title, color: $color, url: $url, footer: {text: "AmaaZine CI"}}]}' \
             | curl -sf -H "Content-Type: application/json" -X POST "$DISCORD_WEBHOOK_URL" -d @-
         working-directory: .

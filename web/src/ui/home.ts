@@ -1,99 +1,120 @@
-// Home / Library: 3D carousel of the user's zines. Ported from the demo's ui/home.js.
+// Your zines: one set of covers on the mat, laid out as a carousel or a grid.
+// The covers move between the two layouts on springs, so nothing jumps.
 import { h, icon, fab, reducedMotion, closestOf } from './dom.ts';
-import { buildZineObject, paintCover, spineColor, type ZineObject } from './zine3d.ts';
+import { brandLink } from './brand.ts';
+import { spring, springTo, type Spring } from './spring.ts';
 import { formatLabel, zinePageSize, pageImageIds, type Zine } from '../core/model.ts';
-import { preloadPreviews, onPreviewLoaded } from '../images/images.ts';
-import { APP } from '../core/config.ts';
+import { sheetCount } from '../core/imposition.ts';
+import { renderPageToCanvas } from '../render/render.ts';
+import { peekPreview, preloadPreviews, onPreviewLoaded } from '../images/images.ts';
 import { tourFocusId, tourHiddenId } from './tour.ts';
 import type { App, Params, ScreenApi } from '../app/app.ts';
 
-interface View extends ZineObject {
-  zine: Zine;
-  w?: number;
-  painted?: boolean;
-  visible?: boolean;
+type Layout = 'row' | 'grid';
+
+/** One cover on the shelf. The last one is the blank "new zine" sheet. */
+interface Card {
+  zine: Zine | null;
+  id: string;
+  el: HTMLElement;
+  book: HTMLButtonElement;
+  canvas: HTMLCanvasElement | null;
+  caption: HTMLElement;
+  ratio: number;
+  paintedAt: number; // CSS width the cover was painted for; 0 = repaint
+  wait: number;
+  mix: Spring; // 0 grid, 1 carousel
+  gx: Spring;
+  gy: Spring;
+  index: Spring;
+  drop: Spring; // 0 above the mat, 1 landed
+  hoverX: Spring;
+  hoverY: Spring;
+  open: Spring; // the cover lifts under the mouse
+}
+
+const LAYOUT_KEY = 'zm-shelf';
+const NEW_ID = 'new';
+const A_RATIO = 1.414;
+
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+const savedLayout = (): Layout => {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === 'grid' ? 'grid' : 'row';
+  } catch {
+    return 'row';
+  }
+};
+
+/** "Mini-zine · A4" is in formatLabel; this is the size of the finished page. */
+function sizeText(z: Zine): string {
+  const { widthMm, heightMm } = zinePageSize(z);
+  return `${Math.round(widthMm)} × ${Math.round(heightMm)} mm`;
+}
+
+function sheetsText(z: Zine): string {
+  const n = sheetCount(z.format, z.pageCount);
+  return `${n} ${n === 1 ? 'sheet' : 'sheets'}`;
 }
 
 export async function mount(host: HTMLElement, params: Params, app: App): Promise<ScreenApi> {
-  let items: Zine[] = [];
-  let views: View[] = [];
-  let pos = 0;
-  let centerIdx = -1;
-  let slotW = 200;
-  let cardH = 360;
-  let raf = 0;
+  let cards: Card[] = [];
+  let layout = savedLayout();
+  let center = -1;
+  let target = 0; // the cover the carousel is heading for
+  const still = reducedMotion();
 
-  // ------------------------------------------------------------ top bar
-  const searchInput = h('input', {
-    class: 'search-input',
-    type: 'search',
-    placeholder: 'Search your zines',
-    'aria-label': 'Search your zines',
-    autocomplete: 'off',
-    id: 'home-search',
+  // ------------------------------------------------------------ head
+  const topbar = h('header', { class: 'topbar' }, brandLink(app), h('div', { class: 'top-actions' }, fab('menu', 'Menu', () => app.openMenu(), 'icon-btn')));
+  const searchInput = h('input', { class: 'field', type: 'search', placeholder: 'Find a zine', 'aria-label': 'Find a zine', autocomplete: 'off', id: 'home-search' });
+  const layBtn = (id: Layout, name: string, ic: string): HTMLButtonElement =>
+    h('button', { type: 'button', 'aria-pressed': 'false', 'data-lay': id, 'aria-label': name, onClick: () => setLayout(id) }, icon(ic, 20), h('span', { class: 'lay-name', text: name }));
+  const lays = h('div', { class: 'lays', role: 'group', 'aria-label': 'Layout' }, layBtn('row', 'Carousel', 'carousel'), layBtn('grid', 'Grid', 'covers'));
+  const newBtn = h('button', { class: 'btn primary', type: 'button', 'data-tour': 'new', onClick: () => app.openNew() }, icon('plus', 20), 'New zine');
+  const head = h('div', { class: 'shelf-head' }, h('h1', { class: 'screen-title', text: 'Your zines' }), searchInput, lays, newBtn);
+
+  // ------------------------------------------------------------ shelf
+  const shelf = h('div', {
+    class: 'shelf',
+    tabindex: '0',
+    role: 'group',
+    'aria-label': 'Zine covers. Use left and right arrow keys to browse, Enter to open.',
+    'data-tour': 'library',
   });
-  const brand = h('div', { class: 'brand' }, h('span', { class: 'logo', 'aria-hidden': 'true' }, icon('logo', 22)), h('span', { class: 'brand-name', text: APP.name }));
-  const searchBtn = fab('search', 'Search', () => toggleSearch(true), 'icon-btn');
-  const closeSearchBtn = fab('close', 'Close search', () => toggleSearch(false), 'icon-btn');
-  const searchBox = h('div', { class: 'search-box', hidden: true }, icon('search', 18), searchInput, closeSearchBtn);
-  const menuBtn = fab('menu', 'Menu', () => app.openMenu(), 'icon-btn');
-  const topbar = h('header', { class: 'topbar' }, brand, searchBox, h('div', { class: 'top-actions' }, searchBtn, menuBtn));
+  const nothing = h('p', { class: 'shelf-none', hidden: true });
 
-  // ------------------------------------------------------------ title
-  const titleEl = h('h1', { class: 'home-title', id: 'home-title' });
-  const metaText = h('span');
-  const sampleChip = h('span', { class: 'chip-sample', text: 'Sample' });
-  const metaEl = h('p', { class: 'home-meta' }, icon('pages', 16), metaText, sampleChip);
-  const titleWrap = h('div', { class: 'home-head', 'aria-live': 'polite' }, titleEl, metaEl);
-
-  // ------------------------------------------------------------ carousel
-  const stage = h('div', { class: 'c-stage' });
-  const track = h('div', { class: 'c-track' });
-  const scroller = h(
+  // ------------------------------------------------------------ the zine in the middle
+  const titleEl = h('h2', { id: 'home-title' });
+  const metaEl = h('p', { class: 'home-meta' });
+  const act = (label: string, fn: (z: Zine) => void, attrs: Record<string, unknown> = {}): HTMLButtonElement =>
+    h('button', { class: 'pill', type: 'button', ...attrs, onClick: () => current() && fn(current()!) }, label);
+  const zineActions = h(
     'div',
-    {
-      class: 'c-scroller',
-      tabindex: '0',
-      role: 'group',
-      'aria-roledescription': 'carousel',
-      'aria-label': 'Your zines. Use left and right arrow keys to browse, Enter to open.',
-    },
-    track,
+    { class: 'home-actions' },
+    act('Flip through', (z) => void app.go('preview', { id: z.id, from: 'home' })),
+    act('Edit', (z) => void app.go('editor', { id: z.id })),
+    act('Export', (z) => void app.go('export', { id: z.id })),
+    act('How to fold', (z) => void app.openFoldHelp(z.format, z), { class: 'pill wide-only' }),
+    h('button', { class: 'pill square', type: 'button', 'aria-label': 'More', title: 'More', onClick: () => current() && app.openMore(current()!) }, icon('more', 22)),
   );
-  const empty = h('div', { class: 'c-empty', hidden: true });
-  const carousel = h('section', { class: 'carousel', 'data-tour': 'library' }, stage, scroller, empty);
+  const newActions = h('div', { class: 'home-actions', hidden: true }, h('button', { class: 'pill', type: 'button', onClick: () => app.openNew() }, 'Choose a format'));
+  const now = h('section', { class: 'now', 'aria-live': 'polite' }, titleEl, metaEl, zineActions, newActions);
 
-  // ------------------------------------------------------------ actions
-  const current = (): Zine | null => items[centerIdx] || null;
-  const moreBtn = actionBtn('more', 'More', () => {
-    const z = current();
-    if (z) app.openMore(z);
-  });
-  const editBtn = actionBtn('edit', 'Edit', () => {
-    const z = current();
-    if (z) void app.go('editor', { id: z.id });
-  });
-  const deleteBtn = actionBtn('trash', 'Delete', () => {
-    const z = current();
-    if (z) void app.deleteZineFlow(z);
-  });
-  const newBtn = actionBtn('plus', 'New', () => app.openNew());
-  newBtn.querySelector('button')!.dataset.tour = 'new';
-  const actions = h('div', { class: 'home-actions' }, moreBtn, editBtn, deleteBtn, newBtn);
+  // ------------------------------------------------------------ ruler
+  const prevBtn = fab('back', 'Previous zine', () => goTo(target - 1), 'icon-btn');
+  const nextBtn = fab('next', 'Next zine', () => goTo(target + 1), 'icon-btn');
+  const ticks = h('div', { class: 'ticks' });
+  const mark = h('div', { class: 'tick-mark', 'aria-hidden': 'true' }, h('b'));
+  const ruler = h('nav', { class: 'shelf-ruler', 'aria-label': 'Move through your zines' }, prevBtn, h('div', { class: 'tick-wrap' }, ticks, mark), nextBtn);
+  const privacy = h('p', { class: 'privacy shelf-privacy' }, icon('shield', 18), h('span', { text: 'Your zines and photos stay on this device. Nothing is uploaded.' }));
 
-  const privacy = h('p', { class: 'privacy' }, icon('shield', 16), h('span', { text: 'Your photos stay on your device. Nothing is uploaded.' }));
-
-  const screen = h('main', { class: 'screen home' }, topbar, titleWrap, carousel, actions, privacy);
+  const scroll = h('div', { class: 'scroll-area' }, h('div', { class: 'wrap shelf-wrap' }, head, shelf, nothing, now, ruler, privacy));
+  const screen = h('main', { class: 'screen home' }, topbar, scroll);
   host.appendChild(screen);
 
-  function actionBtn(name: string, label: string, onClick: () => void): HTMLDivElement {
-    return h(
-      'div',
-      { class: 'action' },
-      h('button', { class: 'fab', type: 'button', 'aria-label': label, onClick }, icon(name)),
-      h('span', { class: 'action-label', 'aria-hidden': 'true', text: label }),
-    );
-  }
+  const current = (): Zine | null => cards[center]?.zine ?? null;
 
   // ------------------------------------------------------------ build
   function filtered(): Zine[] {
@@ -102,303 +123,427 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     return q ? all.filter((z) => z.name.toLowerCase().includes(q)) : all;
   }
 
-  function build(focusId?: string): void {
-    items = filtered();
-    stage.textContent = '';
-    track.textContent = '';
-    views = [];
-    const hasAny = app.state.zines.length > 0;
-    empty.hidden = items.length > 0;
-    scroller.hidden = items.length === 0;
-    [moreBtn, editBtn, deleteBtn].forEach((a) => (a.querySelector('button')!.disabled = items.length === 0));
-    titleWrap.hidden = !hasAny;
-    if (!items.length) {
-      renderEmpty(hasAny);
-      titleEl.textContent = hasAny ? 'No matches' : 'Your zines';
-      metaText.textContent = hasAny ? 'Try another word' : 'Nothing here yet';
-      sampleChip.hidden = true;
-      centerIdx = -1;
-      return;
-    }
-    items.forEach((zine, i) => {
-      const v: View = { ...buildZineObject(zine), zine };
-      v.el.style.setProperty('--spine', spineColor(zine));
-      stage.appendChild(v.el);
-      views.push(v);
-      track.appendChild(h('div', { class: 'c-slot', 'data-i': i, 'aria-hidden': 'true' }));
-    });
-    layout();
-    let start = items.length - 1;
-    const want = tourFocusId() || focusId || params.focusId;
-    const wanted = want ? items.findIndex((z) => z.id === want) : -1;
-    if (wanted >= 0) start = wanted;
-    else if (items.every((z) => z.sample)) {
-      start = Math.floor(items.length / 2); // first visit: sit in the middle of the samples
-    } else {
-      // most recently edited
-      let best = 0;
-      items.forEach((z, i) => {
-        if (z.updatedAt > items[best]!.updatedAt) best = i;
-      });
-      start = best;
-    }
-    scroller.scrollLeft = start * slotW;
-    pos = start;
-    update(true);
-    void preloadPreviews(items.flatMap((z) => pageImageIds(z.pages[0]))).then(() => repaintAll());
-  }
-
-  function renderEmpty(hasAny: boolean): void {
-    empty.textContent = '';
-    if (hasAny) {
-      empty.append(h('p', { class: 'empty-text', text: 'No zines match that search.' }));
-      return;
-    }
-    empty.append(
-      h('div', { class: 'empty-zine', 'aria-hidden': 'true' }, icon('plus', 28)),
-      h('p', { class: 'empty-title', text: 'No zines yet' }),
-      h('p', { class: 'empty-text', text: 'Pick a format, add photos and a few words, then print and fold.' }),
-      h('button', { class: 'btn light', type: 'button', onClick: () => app.openNew() }, icon('plus', 18), 'Make a zine'),
+  function makeCard(zine: Zine | null, i: number): Card {
+    const page = zine ? zinePageSize(zine) : { widthMm: 1, heightMm: A_RATIO };
+    const canvas = zine ? h('canvas', { 'aria-hidden': 'true' }) : null;
+    const book = h(
+      'button',
+      { class: zine ? 'cover zine3d' : 'cover blank', type: 'button', tabindex: '-1', 'aria-label': zine ? `Open ${zine.name}` : 'Start a new zine' },
+      zine ? h('span', { class: 'cover-pages', 'data-thick': zine.pageCount > 12 ? 'more' : null }) : null,
+      zine ? h('span', { class: 'cover-front' }, canvas, h('i')) : h('span', { class: 'cover-add' }, icon('plus', 54)),
     );
-  }
-
-  function layout(): void {
-    const rect = carousel.getBoundingClientRect();
-    cardH = Math.min(Math.max(180, Math.min(rect.height * 0.8, 460, rect.width * 1.05)), rect.height * 0.88);
-    const baseW = cardH * 0.707;
-    slotW = Math.round(baseW * 1.06);
-    const pad = Math.max(0, (rect.width - slotW) / 2);
-    track.style.paddingLeft = `${pad}px`;
-    track.style.paddingRight = `${pad}px`;
-    track.querySelectorAll<HTMLElement>('.c-slot').forEach((s) => (s.style.width = `${slotW}px`));
-    views.forEach((v) => {
-      const { widthMm, heightMm } = zinePageSize(v.zine);
-      const w = Math.round(cardH * (widthMm / heightMm));
-      v.el.style.width = `${w}px`;
-      v.el.style.height = `${Math.round(cardH)}px`;
-      v.el.style.marginLeft = `${-w / 2}px`;
-      if (v.w !== w) {
-        v.w = w;
-        v.painted = false;
-      }
+    const caption = zine
+      ? h(
+          'div',
+          { class: 'cover-cap' },
+          h('div', { class: 'cap-row' }, h('h2', { text: zine.name }), h('button', { class: 'icon-btn', type: 'button', 'aria-label': `More for ${zine.name}`, onClick: () => app.openMore(zine) }, icon('more', 22))),
+          h('p', {}, formatLabel(zine), h('br'), sizeText(zine)),
+        )
+      : h('div', { class: 'cover-cap' }, h('h2', { text: 'A new one' }), h('p', { text: 'Start with a folded sheet.' }));
+    const el = h('div', { class: 'shelf-item' }, book, caption);
+    const from = still ? 1 : 0;
+    const card: Card = {
+      zine,
+      id: zine?.id ?? NEW_ID,
+      el,
+      book,
+      canvas,
+      caption,
+      ratio: page.widthMm / page.heightMm,
+      paintedAt: 0,
+      wait: still ? 0 : 0.08 + (layout === 'row' ? Math.abs(i - target) : i) * 0.07,
+      mix: spring(layout === 'row' ? 1 : 0),
+      gx: spring(0, 200),
+      gy: spring(0, 200),
+      index: spring(i),
+      drop: spring(from),
+      hoverX: spring(0),
+      hoverY: spring(0),
+      open: spring(0),
+    };
+    book.addEventListener('click', () => {
+      const k = cards.indexOf(card);
+      if (layout === 'row' && k !== center) return goTo(k);
+      if (card.zine) void app.go('preview', { id: card.zine.id, from: 'home' });
+      else app.openNew();
     });
+    return card;
   }
 
-  function repaintAll(): void {
-    views.forEach((v) => {
-      v.painted = false;
-      v.el.style.setProperty('--spine', spineColor(v.zine));
+  function build(focusId?: string): void {
+    const zines = filtered();
+    const searching = Boolean((app.state.search || '').trim());
+    const before = new Map(cards.map((c) => [c.id, c]));
+    const want = tourFocusId() || focusId;
+    let start = want ? zines.findIndex((z) => z.id === want) : -1;
+    if (start < 0 && zines.length) {
+      // First visit: the middle sample. After that: the last one worked on.
+      if (zines.every((z) => z.sample)) start = Math.floor(zines.length / 2);
+      else start = zines.reduce((best, z, i) => (z.updatedAt > zines[best]!.updatedAt ? i : best), 0);
+    }
+    target = Math.max(0, start);
+    if (!cards.length) pos = target;
+    const list: (Zine | null)[] = searching ? zines : [...zines, null];
+    cards = list.map((z, i) => {
+      const old = before.get(z?.id ?? NEW_ID);
+      // Same zine, untouched: keep the card so it glides to its new place.
+      if (old && old.zine === z) return old;
+      const card = makeCard(z, i);
+      if (old) {
+        card.wait = 0;
+        Object.assign(card, { mix: old.mix, gx: old.gx, gy: old.gy, index: old.index, drop: old.drop });
+      } else if (before.size) card.wait = 0;
+      return card;
     });
-    update(true);
+    shelf.replaceChildren(...cards.map((c) => c.el));
+    nothing.hidden = zines.length > 0;
+    nothing.textContent = searching ? 'No zine has that name.' : 'Nothing on the mat yet. Suspiciously tidy.';
+    shelf.hidden = !cards.length;
+    ticks.replaceChildren(
+      ...cards.map((c, i) => h('button', { type: 'button', 'aria-label': c.zine ? `Go to ${c.zine.name}` : 'Go to a new zine', onClick: () => goTo(i) }, h('i'))),
+    );
+    ticks.style.width = `${Math.max(0, cards.length - 1) * 34}px`;
+    mark.style.width = ticks.style.width;
+    center = -1;
+    setCenter(target);
+    syncLayout();
+    void preloadPreviews(zines.flatMap((z) => pageImageIds(z.pages[0]))).then(repaint);
+    wake();
   }
 
-  // x offset for an item d slots from the centre
-  function offsetX(d: number): number {
-    const a = Math.abs(d);
-    const s = Math.sign(d);
-    const near = slotW;
-    const far = slotW * 0.86;
-    return s * (a <= 1 ? a * near : near + (a - 1) * far);
+  function repaint(): void {
+    cards.forEach((c) => (c.paintedAt = 0));
+    wake();
   }
 
-  function update(force = false): void {
+  function setCenter(i: number): void {
+    if (i === center) return;
+    center = i;
+    const c = cards[i];
+    now.hidden = layout !== 'row' || !c;
+    [...ticks.children].forEach((t, k) => t.classList.toggle('on', k === i));
+    prevBtn.disabled = i <= 0;
+    nextBtn.disabled = i >= cards.length - 1;
+    cards.forEach((x, k) => x.book.classList.toggle('is-center', k === i));
+    if (!c) return;
+    const name = c.zine ? c.zine.name : 'A new one';
+    titleEl.replaceChildren(
+      ...name.split(/\s+/).flatMap((w, k) => {
+        const s = h('span', { class: 'word', text: w });
+        s.style.setProperty('--i', String(k));
+        return k ? [' ', s] : [s];
+      }),
+    );
+    metaEl.replaceChildren();
+    if (c.zine) {
+      metaEl.append(`${c.zine.pageCount} pages · ${formatLabel(c.zine)}`, h('span', { class: 'home-size', text: `${sizeText(c.zine)}, ${sheetsText(c.zine)}` }));
+      if (c.zine.sample) metaEl.append(h('span', { class: 'home-size', text: 'Sample' }));
+    } else metaEl.append('Pick a format, add photos and a few words, then print and fold.');
+    zineActions.hidden = !c.zine;
+    newActions.hidden = Boolean(c.zine);
+  }
+
+  // ------------------------------------------------------------ layout
+  function syncLayout(): void {
+    shelf.dataset.lay = layout;
+    lays.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lay === layout)));
+    now.hidden = layout !== 'row' || !cards.length;
+    ruler.hidden = layout !== 'row' || cards.length < 2;
+    // In the carousel the arrow keys move; in the grid every cover is a stop.
+    cards.forEach((c) => (c.book.tabIndex = layout === 'grid' ? 0 : -1));
+    shelf.tabIndex = layout === 'row' ? 0 : -1;
+  }
+
+  let morphAt = 0;
+  function setLayout(next: Layout): void {
+    if (next === layout) return;
+    layout = next;
+    try {
+      localStorage.setItem(LAYOUT_KEY, next);
+    } catch {
+      // the choice lasts until the page closes
+    }
+    if (next === 'row') scroll.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+    morphAt = performance.now();
+    syncLayout();
+    wake();
+  }
+
+  function goTo(i: number): void {
+    if (!cards.length) return;
+    target = clamp(i, 0, cards.length - 1);
+    setCenter(target);
+    wake();
+  }
+
+  // ------------------------------------------------------------ motion
+  let pos = 0;
+  let posV = 0;
+  let step = 200; // px between the middle cover and its neighbour
+  const lean = spring(0);
+  const height = spring(0, 100);
+  let raf = 0;
+  let last = 0;
+  let destroyed = false;
+
+  function wake(): void {
+    if (raf || destroyed) return;
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+
+  function frame(t: number): void {
     raf = 0;
-    if (!items.length || !views.length) return;
-    const motion = !reducedMotion();
-    views.forEach((v, i) => {
-      const d = i - pos;
-      const a = Math.abs(d);
-      if (a > 3.6) {
-        if (v.visible !== false) {
-          v.el.style.visibility = 'hidden';
-          v.visible = false;
+    const dt = clamp((t - last) / 1000, 0.001, 0.05);
+    last = t;
+    if (move(dt) && !destroyed) raf = requestAnimationFrame(frame);
+  }
+
+  /** Places everything for this moment. True while something still moves. */
+  function move(dt: number): boolean {
+    const W = shelf.clientWidth;
+    if (!W || !cards.length) return false;
+    const n = cards.length;
+    const row = layout === 'row';
+    const small = W < 640;
+    const at = performance.now();
+    let moving = false;
+    const go = (s: Spring, to: number, stiff: number, damp = 1): void => {
+      if (springTo(s, to, stiff, dt, damp, still)) moving = true;
+    };
+
+    // Sizes: the carousel fills the height that is left, the grid fills the width.
+    const top = shelf.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop;
+    const room = scroll.clientHeight - top - (small ? 210 : 236);
+    const coverH = clamp(room - 34, small ? 220 : 240, Math.min(560, W * (small ? 0.62 : 0.5) * A_RATIO));
+    const coverW = coverH / A_RATIO;
+    const cols = small ? 2 : Math.max(2, Math.floor((W + 44) / 250));
+    const gap = small ? 20 : 44;
+    const gridW = Math.min(small ? 210 : 250, (W - gap * (cols - 1)) / cols);
+    const pitch = Math.min((W - gridW) / (cols - 1), gridW + (small ? 40 : 96));
+    const gridH = gridW * A_RATIO;
+    const rowH = gridH + (small ? 128 : 122);
+    const near = coverW * (small ? 0.86 : 1.02);
+    const far = coverW * (small ? 0.4 : 0.56);
+    step = near;
+    const wantH = row ? coverH + 34 : Math.ceil(n / cols) * rowH;
+    if (!height.v && !height.x) height.x = wantH;
+    go(height, wantH, 11);
+    shelf.style.height = `${Math.round(height.x)}px`;
+
+    // Where the carousel stands
+    const before = pos;
+    if (!drag && !wheeling) {
+      if (still || (Math.abs(pos - target) < 0.0008 && Math.abs(posV) < 0.01)) {
+        pos = target;
+        posV = 0;
+      } else {
+        const s: Spring = { x: pos, v: posV, unit: 1 };
+        springTo(s, target, 9.5, dt, 0.86, false);
+        pos = s.x;
+        posV = s.v;
+        moving = true;
+      }
+    } else setCenter(clamp(Math.round(pos), 0, n - 1));
+    go(lean, still ? 0 : clamp((pos - before) / dt, -5, 5), 10);
+    mark.style.transform = `translateX(${n > 1 ? (clamp(pos, 0, n - 1) / (n - 1)) * 100 : 0}%)`;
+
+    const inset = small ? (W - (pitch * (cols - 1) + gridW)) / 2 : 0;
+    cards.forEach((c, i) => {
+      const lateFor = 40 + Math.min(12, row ? Math.abs(i - pos) : i) * 34;
+      if (at - morphAt < lateFor && c.mix.x !== (row ? 1 : 0)) moving = true;
+      else go(c.mix, row ? 1 : 0, 9, 0.84);
+      const gx = (i % cols) * pitch;
+      const gy = Math.floor(i / cols) * rowH;
+      if (c.paintedAt === 0 && c.gx.x === 0 && c.gy.x === 0 && c.drop.x === (still ? 1 : 0)) {
+        c.gx.x = gx; // a new card starts in place instead of sliding in from the corner
+        c.gy.x = gy;
+      }
+      go(c.gx, gx, 11);
+      go(c.gy, gy, 11);
+      go(c.index, i, 11);
+      if (c.wait > 0) {
+        c.wait -= dt;
+        moving = true;
+      } else go(c.drop, 1, 9, 0.72);
+
+      const u = c.index.x - pos;
+      const a = Math.abs(u);
+      const side = Math.sign(u);
+      const a1 = Math.min(1, a);
+      const hover = hovered?.card === c && !drag ? hovered : null;
+      go(c.hoverX, hover ? hover.x : 0, 12);
+      go(c.hoverY, hover ? hover.y : 0, 12);
+      go(c.open, hover && c.zine && (!row || a < 0.4) ? 1 : 0, 8.5, 0.8);
+
+      const m = clamp(c.mix.x, -0.1, 1.1);
+      const mm = clamp(m, 0, 1);
+      const rowX = W / 2 + side * (a1 * near + Math.max(0, a - 1) * far);
+      const rowY = coverH / 2 + 8 + a1 * coverH * 0.035;
+      const arc = Math.sin(Math.PI * mm);
+      const above = 1 - c.drop.x;
+      const x = lerp(inset + c.gx.x + gridW / 2, rowX, m);
+      const y = lerp(c.gy.x + gridH / 2, rowY, m) - arc * 26 - above * 120;
+      const size = lerp(gridW / coverW, 1 - 0.27 * a1 - 0.06 * clamp(a - 1, 0, 3), m) * (1 + 0.05 * arc) * (1 + 0.28 * clamp(above, -0.05, 1)) * (1 + 0.02 * c.open.x);
+      const turnY = lerp(0, -clamp(u, -1.4, 1.4) * 33, mm) + c.hoverX.x * 9 - lean.x * 2.6 * mm;
+      const turnZ = lerp(0, clamp(u, -3, 3) * 1.5, mm) + arc * (i % 2 ? 5 : -5) + above * (i % 2 ? 15 : -13);
+      const shown = clamp(c.drop.x * 2.4, 0, 1) * lerp(1, clamp(4.2 - a, 0, 1), mm);
+
+      c.el.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
+      c.el.style.zIndex = String(Math.round(50 - Math.min(40, a * 8) * mm));
+      const b = c.book.style;
+      const w = coverH * c.ratio;
+      b.width = `${w.toFixed(1)}px`;
+      b.height = `${coverH.toFixed(1)}px`;
+      b.opacity = String(shown);
+      b.visibility = shown < 0.01 ? 'hidden' : '';
+      b.transform = `translate(-50%,-50%) scale(${size.toFixed(4)}) perspective(1500px) rotateX(${(-c.hoverY.x * 8).toFixed(2)}deg) rotateY(${turnY.toFixed(2)}deg) rotateZ(${turnZ.toFixed(2)}deg)`;
+      b.setProperty('--open', Math.max(0, c.open.x).toFixed(3));
+      b.setProperty('--dim', (0.36 * a1 * mm).toFixed(3));
+      b.setProperty('--high', (0.35 + 0.65 * (1 - a1) * mm + 0.5 * arc + 0.8 * clamp(above, 0, 1)).toFixed(3));
+      if (c.zine && c.canvas && shown > 0 && Math.abs(c.paintedAt - w) > 1) {
+        c.paintedAt = w;
+        renderPageToCanvas(c.zine, 1, w * Math.min(window.devicePixelRatio || 1, 2), { target: 'thumb', getImage: peekPreview }, c.canvas);
+      }
+
+      const cap = clamp(1 - mm * 2.6, 0, 1) * clamp(c.drop.x * 2 - 1, 0, 1);
+      const cs = c.caption.style;
+      cs.width = `${Math.max((gridW * c.ratio * A_RATIO), Math.min(gridW, 150)).toFixed(1)}px`;
+      cs.transform = `translate(-50%,${(gridH / 2 + 16 + (1 - cap) * 14).toFixed(1)}px)`;
+      cs.opacity = String(cap);
+      cs.visibility = cap < 0.02 ? 'hidden' : 'visible';
+    });
+    return moving;
+  }
+
+  // ------------------------------------------------------------ mouse, touch, wheel, keys
+  let drag: { x: number; pos: number; lastX: number; at: number; v: number; id: number; on: boolean } | null = null;
+  let hovered: { card: Card; x: number; y: number } | null = null;
+  let dragged = false;
+  let wheeling = false;
+  let wheelAt = 0;
+  let wheelEnd: ReturnType<typeof setTimeout> | undefined;
+
+  shelf.addEventListener('pointerdown', (e) => {
+    if (e.button || layout !== 'row') return;
+    dragged = false;
+    drag = { x: e.clientX, pos, lastX: e.clientX, at: performance.now(), v: 0, id: e.pointerId, on: false };
+  });
+  shelf.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') {
+      const b = drag ? null : closestOf(e.target, '.cover');
+      const card = b ? cards.find((c) => c.book === b) : undefined;
+      if (b && card) {
+        const r = b.getBoundingClientRect();
+        hovered = { card, x: clamp((e.clientX - r.left) / r.width, 0, 1) - 0.5, y: clamp((e.clientY - r.top) / r.height, 0, 1) - 0.5 };
+      } else hovered = null;
+      wake();
+    }
+    const d = drag;
+    if (!d || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.x;
+    if (!d.on) {
+      if (Math.abs(dx) < 7) return;
+      d.on = dragged = true;
+      shelf.classList.add('dragging');
+      try {
+        shelf.setPointerCapture(e.pointerId);
+      } catch {
+        // the pointer is already gone
+      }
+    }
+    const t = performance.now();
+    d.v = 0.65 * d.v + (0.35 * (e.clientX - d.lastX)) / Math.max(1, t - d.at);
+    d.at = t;
+    d.lastX = e.clientX;
+    const end = cards.length - 1;
+    let p = d.pos - dx / step;
+    if (p < 0) p *= 0.32;
+    if (p > end) p = end + (p - end) * 0.32;
+    pos = p;
+    posV = 0;
+    wake();
+  });
+  const drop = (): void => {
+    const d = drag;
+    drag = null;
+    shelf.classList.remove('dragging');
+    if (!d?.on) return;
+    const v = performance.now() - d.at > 90 ? 0 : d.v;
+    posV = (-v * 1000) / step;
+    goTo(Math.round(pos - (v * 110) / step));
+    setTimeout(() => (dragged = false), 40);
+  };
+  shelf.addEventListener('pointerup', drop);
+  shelf.addEventListener('pointercancel', drop);
+  shelf.addEventListener('pointerleave', () => {
+    hovered = null;
+    wake();
+  });
+  // The click that ends a drag opens nothing.
+  shelf.addEventListener(
+    'click',
+    (e) => {
+      if (!dragged) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragged = false;
+    },
+    true,
+  );
+  shelf.addEventListener(
+    'wheel',
+    (e) => {
+      if (layout !== 'row' || e.ctrlKey) return;
+      const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      if (!sideways && scroll.scrollHeight - scroll.clientHeight > 40) return; // the page itself scrolls
+      const d = (sideways ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 33 : 1);
+      if (!d) return;
+      e.preventDefault();
+      const t = performance.now();
+      if (Math.abs(d) >= 60 && !sideways) {
+        // A mouse wheel: one notch, one zine.
+        if (t - wheelAt > 130) {
+          wheelAt = t;
+          goTo(target + Math.sign(d));
         }
         return;
       }
-      if (v.visible === false) {
-        v.el.style.visibility = '';
-        v.visible = true;
-      }
-      if (!v.painted) {
-        paintCover(v.zine, v.canvas, v.w ?? 0);
-        v.painted = true;
-      }
-      const scale = 1 - 0.14 * Math.min(a, 2.5);
-      const ry = motion ? Math.max(-2, Math.min(2, -d)) * 9 : 0;
-      v.el.style.transform = `translateX(${offsetX(d).toFixed(2)}px) rotateY(${ry.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
-      v.el.style.zIndex = String(100 - Math.round(a * 10));
-      v.el.style.setProperty('--dim', String(Math.min(a, 2) * 0.14));
-      v.el.style.opacity = a > 2.6 ? String(Math.max(0, 1 - (a - 2.6))) : '1';
-    });
-    const ci = Math.max(0, Math.min(items.length - 1, Math.round(pos)));
-    if (ci !== centerIdx || force) {
-      centerIdx = ci;
-      views.forEach((v, i) => {
-        v.el.classList.toggle('is-center', i === ci);
-        if (v.edit) v.edit.tabIndex = i === ci ? 0 : -1;
-      });
-      const z = items[ci]!;
-      titleEl.textContent = z.name;
-      metaText.textContent = `${z.pageCount} pages · ${formatLabel(z)}`;
-      sampleChip.hidden = !z.sample;
-      titleWrap.classList.remove('swap');
-      void titleWrap.offsetWidth;
-      titleWrap.classList.add('swap');
-    }
-  }
-
-  const schedule = () => {
-    if (!raf) raf = requestAnimationFrame(() => update());
-  };
-
-  function goTo(i: number, smooth = true): void {
-    if (!items.length) return;
-    const t = Math.max(0, Math.min(items.length - 1, i));
-    scroller.scrollTo({ left: t * slotW, behavior: smooth && !reducedMotion() ? 'smooth' : 'auto' });
-  }
-
-  scroller.addEventListener('scroll', () => {
-    pos = scroller.scrollLeft / slotW;
-    schedule();
-  });
-
-  // Tap: centre opens the 3D preview, a side zine scrolls to it.
-  let suppressClick = false;
-  scroller.addEventListener('click', (e) => {
-    if (suppressClick) {
-      suppressClick = false;
-      return;
-    }
-    const v = views[centerIdx];
-    if (!v) return;
-    const r = v.el.getBoundingClientRect();
-    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
-      void app.go('preview', { id: v.zine.id, from: 'home' });
-      return;
-    }
-    const cx = r.left + r.width / 2;
-    goTo(centerIdx + (e.clientX < cx ? -1 : 1));
-  });
-
-  scroller.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      goTo(centerIdx + 1);
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      goTo(centerIdx - 1);
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      goTo(0);
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      goTo(items.length - 1);
-    } else if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      const z = current();
-      if (z) void app.go('preview', { id: z.id, from: 'home' });
-    }
-  });
-
-  // Mouse drag (touch and trackpads scroll natively).
-  let drag: { x: number; left: number; moved: number; lastX: number; lastT: number; v: number } | null = null;
-  scroller.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'mouse' || e.button !== 0) return;
-    drag = { x: e.clientX, left: scroller.scrollLeft, moved: 0, lastX: e.clientX, lastT: performance.now(), v: 0 };
-  });
-  window.addEventListener('pointermove', onDragMove);
-  window.addEventListener('pointerup', onDragEnd);
-  function onDragMove(e: PointerEvent): void {
-    if (!drag) return;
-    const dx = e.clientX - drag.x;
-    drag.moved = Math.max(drag.moved, Math.abs(dx));
-    if (drag.moved > 4) {
-      scroller.classList.add('dragging');
-      scroller.scrollLeft = drag.left - dx;
-      const now = performance.now();
-      drag.v = (e.clientX - drag.lastX) / Math.max(1, now - drag.lastT);
-      drag.lastX = e.clientX;
-      drag.lastT = now;
-    }
-  }
-  function onDragEnd(): void {
-    if (!drag) return;
-    const d = drag;
-    drag = null;
-    if (d.moved > 4) {
-      suppressClick = true;
-      setTimeout(() => (suppressClick = false), 50);
-      const fling = -d.v * 6; // px/ms -> slots
-      const target = Math.round(scroller.scrollLeft / slotW + fling / 10);
-      scroller.classList.remove('dragging');
-      goTo(target);
-    }
-  }
-
-  // Mouse wheel: one notch, one zine.
-  let wheelLock = 0;
-  scroller.addEventListener(
-    'wheel',
-    (e) => {
-      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // trackpad sideways: native
-      e.preventDefault();
-      const now = performance.now();
-      if (now < wheelLock || Math.abs(e.deltaY) < 4) return;
-      wheelLock = now + 260;
-      goTo(centerIdx + (e.deltaY > 0 ? 1 : -1));
+      wheeling = true;
+      pos = clamp(pos + d / step, -0.3, cards.length - 0.7);
+      posV = 0;
+      clearTimeout(wheelEnd);
+      wheelEnd = setTimeout(() => {
+        wheeling = false;
+        goTo(Math.round(pos));
+      }, 110);
+      wake();
     },
     { passive: false },
   );
-
-  // ------------------------------------------------------------ search
-  function toggleSearch(open: boolean): void {
-    searchBox.hidden = !open;
-    brand.hidden = open;
-    searchBtn.hidden = open;
-    if (open) setTimeout(() => searchInput.focus(), 20);
-    else {
-      searchInput.value = '';
-      if (app.state.search) {
-        app.state.search = '';
-        build(current()?.id);
-      }
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.defaultPrevented || layout !== 'row' || document.querySelector('.backdrop')) return;
+    if (closestOf(e.target, 'input, textarea, select')) return;
+    const to: Record<string, number> = { ArrowRight: target + 1, ArrowLeft: target - 1, Home: 0, End: cards.length - 1 };
+    if (e.key in to) {
+      e.preventDefault();
+      goTo(to[e.key]!);
+    } else if ((e.key === 'Enter' || e.key === ' ') && e.target === shelf) {
+      e.preventDefault();
+      cards[center]?.book.click();
     }
-  }
+  };
+  document.addEventListener('keydown', onKey);
+
+  searchInput.value = app.state.search || '';
   searchInput.addEventListener('input', () => {
     app.state.search = searchInput.value;
     build();
   });
-  searchInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') toggleSearch(false);
-  });
-  if (app.state.search) {
-    searchInput.value = app.state.search;
-    toggleSearch(true);
-  }
 
-  // Arrow keys browse from anywhere on this screen (not while typing or in a sheet).
-  const onDocKey = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || document.querySelector('.backdrop')) return;
-    if (e.target === scroller || closestOf(e.target, 'input, textarea, [contenteditable]')) return;
-    if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      goTo(centerIdx + 1);
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      goTo(centerIdx - 1);
-    }
-  };
-  document.addEventListener('keydown', onDocKey);
-
-  const ro = new ResizeObserver(() => {
-    const keep = pos;
-    layout();
-    scroller.scrollLeft = Math.round(keep) * slotW;
-    pos = Math.round(keep);
-    update(true);
-  });
-  ro.observe(carousel);
-  const offPreview = onPreviewLoaded(() => repaintAll());
+  const ro = new ResizeObserver(() => wake());
+  ro.observe(scroll);
+  const offPreview = onPreviewLoaded(repaint);
 
   build(params.focusId);
 
@@ -407,11 +552,11 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       build(focusId || current()?.id);
     },
     destroy() {
+      destroyed = true;
       ro.disconnect();
       offPreview();
-      document.removeEventListener('keydown', onDocKey);
-      window.removeEventListener('pointermove', onDragMove);
-      window.removeEventListener('pointerup', onDragEnd);
+      clearTimeout(wheelEnd);
+      document.removeEventListener('keydown', onKey);
       cancelAnimationFrame(raf);
     },
   };

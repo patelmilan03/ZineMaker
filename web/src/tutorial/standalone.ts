@@ -5,10 +5,10 @@
 //        Pages are plain renders of pages 1..8 in page order; the cut line is drawn here.
 //   out: JSON strings to window.ZmTutorial.postMessage (if that channel exists):
 //        {type:'ready'} {type:'step',index} {type:'fallback',reason} {type:'close'} {type:'pictures'}
-import '@fontsource-variable/nunito/wght.css';
+import '@fontsource-variable/anek-latin/wdth.css';
 import '../styles/app.css';
-import { h, fab } from '../ui/dom.ts';
-import { mountFoldTutorial, type FoldTutorial, type TutorialMode } from './scene.ts';
+import { h } from '../ui/dom.ts';
+import { foldHeader, mountFoldTutorial, type FoldTutorial, type TutorialMode } from './scene.ts';
 
 export interface StartOptions {
   pageWidthMm: number;
@@ -63,19 +63,17 @@ async function start(o: StartOptions): Promise<void> {
     send({ type: 'fallback', reason: (e as Error).message });
     return;
   }
-  const head = h(
-    'div',
-    { class: 'sheet-head' },
-    h('h2', { text: 'How to fold a mini-zine' }),
-    fab('close', 'Close', () => send({ type: 'close' }), 'icon-btn ink'),
-  );
+  const close = () => send({ type: 'close' });
+  const head = foldHeader(close);
   const body = h('div', { class: 'f3-body' });
-  root.append(head, body);
+  root.append(head.el, body);
   current = mountFoldTutorial(body, {
     pageWidthMm: o.pageWidthMm,
     pageHeightMm: o.pageHeightMm,
     pages,
     initialMode: o.filledPages >= 3 ? 'yours' : 'numbers',
+    again: head.again,
+    onDone: close,
     onStep: (index) => send({ type: 'step', index }),
     onFallback: (reason) => send({ type: 'fallback', reason }),
     onPictures: () => send({ type: 'pictures' }),

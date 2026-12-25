@@ -35,7 +35,7 @@ const steps: Step[] = [
   {
     name: 'new',
     run: async (page) => {
-      await page.getByRole('button', { name: 'New', exact: true }).click();
+      await page.getByRole('button', { name: 'New zine', exact: true }).click();
       // Ours adds the template choice (#125); the demo has none.
       await page.addStyleTag({ content: '.template-block { display: none !important; }' });
       await settle(page);
@@ -81,10 +81,6 @@ const steps: Step[] = [
   {
     name: 'fold-tutorial',
     run: async (page) => {
-      // Ours shows free users an "exports left" box (2026-12-02) that the demo
-      // doesn't have; it makes the page taller, so scrolling to the link lands
-      // 40 px apart. Take it out of the flow so the screen behind the sheet lines up.
-      await page.locator('.quota-box').evaluateAll((els) => els.forEach((e) => ((e as HTMLElement).hidden = true)));
       // Same for the file type choice (PDF / JPEG / PNG) the demo doesn't have.
       await page.addStyleTag({ content: '[aria-label="File type"], [data-testid="format-note"] { display: none !important; }' });
       await page.getByRole('button', { name: 'How to fold' }).click();
@@ -101,7 +97,9 @@ const steps: Step[] = [
   },
 ];
 
-test('every screen matches the frozen demo', async ({ browser }, info) => {
+// Retired for the AmaaZine restyle (#204): the frozen demo is the old look, so a pixel match no longer applies.
+// The print goldens (print.spec.ts) still guard the PDFs. Re-point this at the Penpot boards if wanted.
+test.fixme('every screen matches the frozen demo', async ({ browser }, info) => {
   test.setTimeout(240_000);
   const ctxOpts = { viewport: info.project.use.viewport, deviceScaleFactor: 1, isMobile: info.project.use.isMobile, hasTouch: info.project.use.hasTouch };
   const demoCtx = await browser.newContext(ctxOpts);
@@ -119,7 +117,7 @@ test('every screen matches the frozen demo', async ({ browser }, info) => {
     [`/@fs/${repo}/zinemaker-handoff/app/js/config.js`, { ...TYPE.full }] as const,
   );
   await ours.addInitScript(() => localStorage.setItem('zm-no-tour', '1'));
-  await ours.goto('/');
+  await ours.goto('/library');
   const results: string[] = [];
   const failures: string[] = [];
   for (const step of steps) {

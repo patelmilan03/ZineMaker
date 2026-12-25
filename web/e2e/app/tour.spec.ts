@@ -9,7 +9,7 @@ const settled = (page: Page) => expect(page.locator('.screen-host')).toHaveCount
 test('a first visit runs all 17 steps without using an export or the zine slot', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('/');
+  await page.goto('/library');
   await expect(page.getByTestId('tour-card')).toBeVisible({ timeout: 60_000 });
   await count(page, 1);
   await expect(page.locator('.zine3d')).toHaveCount(2);
@@ -24,7 +24,7 @@ test('a first visit runs all 17 steps without using an export or the zine slot',
   await expect(page.getByTestId('tour-card')).not.toContainText('3D');
   await next(page);
   await count(page, 3);
-  await page.getByRole('button', { name: 'New', exact: true }).click(); // the spotlit button itself
+  await page.getByRole('button', { name: 'New zine', exact: true }).click(); // the spotlit button itself
   await count(page, 4);
   await next(page);
   await count(page, 5);
@@ -79,17 +79,17 @@ test('a first visit runs all 17 steps without using an export or the zine slot',
   await expect(page.locator('#home-title')).toBeVisible();
   await expect(page.getByTestId('tour-card')).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
-  await expect(page.locator('.quota-box')).toHaveText('5 exports left this month');
-  await page.goto('/');
+  await page.locator('.screen.editor').getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(page.locator('.quota-box')).toHaveCount(0);
+  await page.goto('/library');
   await expect(page.locator('#home-title')).toBeVisible();
-  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('button', { name: 'New zine', exact: true }).click();
   await expect(page).toHaveURL(/\/new$/);
   expect(errors).toEqual([]);
 });
 
-test('skip, replay from the menu, and one zine of your own', async ({ page }) => {
-  await page.goto('/');
+test('skip, replay from the menu, and make as many zines as you like', async ({ page }) => {
+  await page.goto('/library');
   await page.getByRole('button', { name: 'Skip' }).click({ timeout: 60_000 });
   await settled(page);
   await expect(page.locator('.zine3d')).toHaveCount(3);
@@ -99,15 +99,16 @@ test('skip, replay from the menu, and one zine of your own', async ({ page }) =>
   await page.getByRole('button', { name: 'Skip' }).click();
   await settled(page);
 
-  // The one free creation, then no more, even after deleting it.
+  // No limit: duplicate, delete, then make a new one.
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: /Duplicate/ }).click();
   await expect(page.locator('.zine3d')).toHaveCount(4);
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByText('Deleting doesn’t free your slot')).toBeVisible();
-  await page.locator('.sheet').getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: /^Delete/ }).click();
+  await expect(page.getByText('Deleting doesn’t free your slot')).toHaveCount(0);
+  await page.locator('.sheet').getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.locator('.zine3d')).toHaveCount(3);
   await settled(page);
-  await page.getByRole('button', { name: 'New', exact: true }).click();
-  await expect(page.getByText('ZineMaker Pro')).toBeVisible();
+  await page.getByRole('button', { name: 'New zine', exact: true }).click();
+  await expect(page).toHaveURL(/\/new$/);
 });

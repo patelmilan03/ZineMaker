@@ -1,4 +1,4 @@
-// ZineMaker — app-wide configuration. Dart port of web/src/core/config.ts (M2).
+// AmaaZine — app-wide configuration. Dart port of web/src/core/config.ts (M2).
 // Pure Dart: no Flutter imports. The shared fixture config.json checks every
 // value here against the web core.
 
@@ -12,7 +12,7 @@ class AppInfo {
   Map<String, Object?> toJson() => {'name': name, 'version': version};
 }
 
-const app = AppInfo(name: 'ZineMaker', version: '0.5.0');
+const app = AppInfo(name: 'AmaaZine', version: '0.5.0');
 
 // ---------------------------------------------------------------------------
 // Tiers. One map: feature key -> free | pro.
@@ -41,6 +41,12 @@ const Map<String, Tier> tiers = {
   'layout.change': Tier.pro,
   'layout.swap': Tier.free,
   'layout.custom': Tier.pro,
+  // Free today, planned Pro (see web/src/core/config.ts and docs/free-vs-pro.md).
+  'format.folio': Tier.pro,
+  'format.accordion': Tier.pro,
+  'format.poster': Tier.pro,
+  'layout.twoPhotos': Tier.pro,
+  'layout.photoSpread': Tier.pro,
   // Page backgrounds
   'background.squares': Tier.free,
   'background.dots': Tier.pro,
@@ -94,13 +100,12 @@ const supabaseUrl = 'https://aajchmdnyeemjgdmjdjf.supabase.co';
 const supabasePublishableKey = 'sb_publishable_X677EXiOp1vO0EW8HdHbbg_yuuPQxZT';
 const googleWebClientId = '320113706930-ki0jsk8k4p535bfd30s42ogdacjvof5l.apps.googleusercontent.com';
 
-bool isAllowed(String featureKey, bool proUnlocked) {
-  final tier = tiers[featureKey];
-  if (tier == null) return false; // unknown features stay locked
-  return tier == Tier.free || proUnlocked;
-}
+// ZineMaker is fully free (Milan, 2026-12-16): nothing is locked and no
+// feature is shown as Pro. The tier map above is kept only for the Pro pass
+// and account code.
+bool isAllowed(String featureKey, bool proUnlocked) => true;
 
-bool isProFeature(String featureKey) => tiers[featureKey] == Tier.pro;
+bool isProFeature(String featureKey) => false;
 
 // ---------------------------------------------------------------------------
 // Formats and papers. Enums carry their JSON names (D13b).
@@ -145,7 +150,7 @@ class FormatInfo {
 
 const formats = {
   ZineFormat.mini: FormatInfo(key: ZineFormat.mini, label: 'Mini-zine', pageCounts: [8]),
-  ZineFormat.booklet: FormatInfo(key: ZineFormat.booklet, label: 'Stapled booklet', pageCounts: [8, 12, 16, 20]),
+  ZineFormat.booklet: FormatInfo(key: ZineFormat.booklet, label: 'Stapled booklet', pageCounts: [4, 8, 12, 16, 20]),
 };
 
 class PaperInfo {
@@ -245,6 +250,7 @@ class TypeSettings {
     required this.caption,
     required this.full,
     required this.title,
+    required this.label,
     required this.back,
   });
 
@@ -258,6 +264,7 @@ class TypeSettings {
   final ClampRule caption;
   final FullTextRule full;
   final TitleRule title;
+  final TitleRule label; // the title on a label over a full-page photo
   final ClampRule back;
 
   Map<String, Object?> toJson() => {
@@ -268,6 +275,7 @@ class TypeSettings {
         'caption': caption.toJson(),
         'full': full.toJson(),
         'title': title.toJson(),
+        'label': label.toJson(),
         'back': back.toJson(),
       };
 }
@@ -280,6 +288,7 @@ const typeSettings = TypeSettings(
   caption: ClampRule(divisor: 8, min: 8, max: 14),
   full: FullTextRule(maxDivisor: 10, maxMin: 8, maxMax: 14, minDivisor: 10, minMin: 7, minMax: 11),
   title: TitleRule(maxDivisor: 4, maxMax: 36, minPt: 9, maxLines: 3),
+  label: TitleRule(maxDivisor: 2.7, maxMax: 54, minPt: 9, maxLines: 3),
   back: ClampRule(divisor: 10, min: 7, max: 11),
 );
 

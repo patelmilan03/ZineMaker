@@ -12,7 +12,7 @@ const _p = <String, String>{
   'share': '<path d="M12 15V4m0 0 4 4m-4-4L8 8"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
   'trash': '<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5.5M14 11v5.5"/>',
   'plus': '<path d="M12 5v14M5 12h14"/>',
-  'back': '<path d="m14.5 5-7 7 7 7"/>',
+  'back': '<path d="M20 12H4M11 5l-7 7 7 7"/>',
   'next': '<path d="m9.5 5 7 7-7 7"/>',
   'close': '<path d="M6 6l12 12M18 6 6 18"/>',
   'lock': '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
@@ -53,13 +53,24 @@ const _p = <String, String>{
   'dots':
       '<rect x="4" y="4" width="16" height="16" rx="2"/><g fill="currentColor" stroke="none"><circle cx="9" cy="9" r="1.1"/><circle cx="15" cy="9" r="1.1"/><circle cx="9" cy="15" r="1.1"/><circle cx="15" cy="15" r="1.1"/></g>',
   'paper': '<path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14.5 3.5V8H19"/><path d="M9 12h7M9 15.5h7"/>',
+  // Cutting mat (Penpot page 16).
+  'print': '<path d="M7 9V3.5h10V9M7 17H4V9h16v8h-3"/><path d="M7 14h10v6.500H7z"/>',
+  'drop': '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
+  'format': '<path d="M4 4h10v10H4zM14 9h6v11H10v-6"/>',
+  'covers': '<path d="M7 4h10v16H7zM3 7v10M21 7v10"/>',
+  'tiles': '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
+  'place': '<path d="M4 4h16v16H4zM4 12h16"/>',
+  'edge': '<path d="M4 4h16v16H4zM8 8h8v8H8z"/>',
+  'align': '<path d="M4 6h16M4 12h10M4 18h13"/>',
+  'size': '<path d="M4 7V5h16v2M12 5v14M9 19h6"/>',
+  'camera': '<path d="M4 8h4l1.500-3h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.500"/>',
   // New in M6 (undo/redo, B5): same stroke style.
   'undo': '<path d="M8.5 5 4 9.5 8.5 14"/><path d="M4 9.5h10.5a5 5 0 0 1 0 10H11"/>',
   'redo': '<path d="M15.5 5 20 9.5 15.5 14"/><path d="M20 9.5H9.5a5 5 0 0 0 0 10H13"/>',
 };
 
 String zmIconSvg(String name) =>
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${_p[name] ?? ''}</svg>';
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${_p[name] ?? ''}</svg>';
 
 class ZmIcon extends StatelessWidget {
   const ZmIcon(this.name, {super.key, this.size = 22, this.color});

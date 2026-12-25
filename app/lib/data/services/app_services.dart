@@ -17,9 +17,11 @@ import '../../platform/pdf/pdf_builder.dart';
 import '../db/app_database.dart';
 import '../repositories/image_files.dart';
 import '../repositories/zine_repository.dart';
+import '../../ui/editor/view_models/edit_memory.dart';
 import 'account_service.dart';
 import 'pdf_saver.dart';
 import 'pro_service.dart';
+import 'starters.dart';
 
 class AppServices {
   AppServices({
@@ -33,6 +35,7 @@ class AppServices {
   })  : pro = pro ?? ProService(repo),
         account = account ?? AccountService(repo, pro ?? ProService(repo), gateway: openSupabaseGateway),
         previews = PreviewCache((id) async {
+          if (id.startsWith(artPrefix)) return PreviewData(await artBytes(id), w: artWidth, h: artHeight, pw: artWidth, ph: artHeight);
           final info = await repo.images.infoOf(id);
           final bytes = info == null ? null : await repo.images.previewBytes(id);
           if (info == null || bytes == null) return null;
@@ -40,6 +43,9 @@ class AppServices {
         });
 
   final AppDatabase db;
+
+  /// Undo of the zines edited since the app opened.
+  late final editMemory = EditMemory(images);
   final ZineRepository repo;
   final PhotoImporter importer;
   final PdfSaver saver;

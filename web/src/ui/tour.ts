@@ -1,10 +1,9 @@
 // The first-run tour (D19): a spotlight over the real screens, 17 steps from
 // the library to the exported PDF. Tapping the highlighted spot or "Next" does
-// the same thing. The Android twin is app/lib/ui/tour/tour.dart: keep the
-// steps the same. Targets are elements marked data-tour="<id>".
+// the same thing. Android has short tips instead (D23).
+// Targets are elements marked data-tour="<id>".
 import { h, icon, openSheet } from './dom.ts';
 import * as store from '../app/storage.ts';
-import { FREE_ZINE_LIMIT, FREE_EXPORTS_PER_MONTH } from '../core/config.ts';
 import type { App, Params, ScreenName } from '../app/app.ts';
 
 type Screen = 'home' | 'soft' | 'new' | 'editor' | 'preview' | 'export';
@@ -21,21 +20,21 @@ interface Step {
 export const TOUR_STEPS: readonly Step[] = [
   { screen: 'home', target: 'library', title: 'Your library', text: 'Every zine you make lives here. Here are two samples. Open the one in front.' },
   { screen: 'soft', target: 'book', title: 'Flip through it', text: 'This is a flip-through preview of Soft Geometry. Use both arrows, swipe or the arrow keys to turn pages, then Next.', cardTop: true },
-  { screen: 'home', target: 'new', title: 'Start a zine', text: 'Press New. We’ll make a third one together.' },
+  { screen: 'home', target: 'new', title: 'Start a zine', text: 'Press New zine. We’ll make a third one together.' },
   { screen: 'new', target: 'format', title: 'Format and paper', text: 'A mini-zine is one sheet, 8 pages and one cut. The form is filled in for you.' },
   { screen: 'new', target: 'create', title: 'Create it', text: 'Press Create. It opens Field Notes, already filled in.' },
   { screen: 'editor', target: 'photo', title: 'The cover photo', text: 'Replace the photo here. This is optional.' },
   { screen: 'editor', target: 'cover-title', title: 'The cover title', text: 'Type here to change the words on the cover.' },
-  { screen: 'editor', target: 'spread', title: 'Tap to edit', text: 'Tap the photo, the title or a box on the page and its tools show up in the settings. Done brings you back.' },
+  { screen: 'editor', target: 'spread', title: 'Tap to edit', text: 'Tap the photo, the title or a box on the page and its tools show up in the settings.' },
   { screen: 'editor', target: 'strip', title: 'Other pages', text: 'Pick a page in this strip to add photos and words to it.', page: 5 },
   { screen: 'editor', target: 'page-kind', title: 'Photo or text', text: 'Any inside page can hold a photo or words. The back cover can take a photo too.', page: 5 },
   { screen: 'editor', target: 'full-bleed', title: 'Margins or full page', text: 'Choose for each page, or use one choice on every page.', page: 4 },
   { screen: 'editor', target: 'add-box', title: 'Add your own boxes', text: 'Put extra text or photo boxes on any page, and give text its own font and colour. While you drag a box, guide lines show the page centre.', page: 4 },
-  { screen: 'editor', target: 'editor-preview', title: 'Preview it', text: 'Press the book to flip through your zine.', page: 4 },
+  { screen: 'editor', target: 'editor-preview', title: 'Preview it', text: 'Open the 3D preview to flip through your zine.', page: 4 },
   { screen: 'preview', target: 'fold', title: 'How to fold', text: 'Press How to fold to watch it. Close it to come back to the tour.' },
   { screen: 'preview', target: 'to-export', title: 'Export', text: 'Happy with it? Press Export PDF.' },
   { screen: 'export', target: 'file-type', title: 'Pick a file type', text: 'PDF is best for printing. JPEG or PNG saves the same printable sheet as a picture.' },
-  { screen: 'export', target: 'export-pdf', title: 'Save it', text: 'Press Export to save it. The tour’s export doesn’t use a free one. Next finishes without one.' },
+  { screen: 'export', target: 'export-pdf', title: 'Save it', text: 'Press Export to save it, or Next to finish without a file.' },
 ];
 
 const stepOf = (target: string): number => TOUR_STEPS.findIndex((s) => s.target === target);
@@ -55,8 +54,8 @@ let layer: HTMLElement | null = null;
 let shown = -1;
 
 /** Set by the open editor so the tour can show a given page. */
-let editorPage: ((page: number) => void) | null = null;
-export const setEditorPage = (show: ((page: number) => void) | null): void => {
+let editorPage: ((page: number, target: string) => void) | null = null;
+export const setEditorPage = (show: ((page: number, target: string) => void) | null): void => {
   editorPage = show;
 };
 
@@ -104,7 +103,7 @@ async function goTo(i: number, reopen = false): Promise<void> {
   const from = TOUR_STEPS[step]!;
   step = i;
   if (!reopen && from.screen === to.screen) {
-    if (to.screen === 'editor') editorPage?.(to.page ?? 1);
+    if (to.screen === 'editor') editorPage?.(to.page ?? 1, to.target);
     return draw();
   }
   const params: Params =
@@ -330,45 +329,16 @@ function scrollArea(el: HTMLElement): HTMLElement | null {
 let foldSeen = false;
 
 // ---------------------------------------------------------------- end card
-// Add to these lists as features arrive; `soon` marks what isn't built yet.
-const FREE: Array<[string, boolean?]> = [
-  ['Edit the 3 sample zines (their layout stays)'],
-  [`${FREE_ZINE_LIMIT} zine of your own`],
-  [`${FREE_EXPORTS_PER_MONTH} PDF exports a month`],
-  ['3 built-in layouts plus 1 custom layout', true],
-];
-const PRO: Array<[string, boolean?]> = [
-  ['Unlimited zines and exports'],
-  ['12, 16 and 20 page booklets'],
-  ['A3 and A5 paper'],
-  ['Pro fonts'],
-  ['Dot grid and paper controls'],
-  ['More layouts and free-form layout', true],
-  ['Saved templates, synced across devices', true],
-  ['No ads', true],
-];
-
 function showEndCard(): void {
-  const list = (title: string, lines: Array<[string, boolean?]>) =>
-    h(
-      'section',
-      { class: 'tour-list' },
-      h('p', { class: 'li-title', text: title }),
-      h('ul', {}, lines.map(([text, soon]) => h('li', {}, h('span', { text }), soon ? h('span', { class: 'tour-soon', text: 'Soon' }) : null))),
-    );
   const done = h('button', { class: 'btn primary wide', type: 'button', text: 'Start making', onClick: () => sheet.close() });
-  const pro = h('button', { class: 'btn secondary wide', type: 'button', text: 'See Pro', onClick: () => app.openUpgrade() });
   // Opened after the move home, which closes any open sheets.
   let sheet: ReturnType<typeof openSheet>;
   setTimeout(() => {
     sheet = openSheet({
       title: 'That’s a zine',
       body: [
-        list('Free', FREE),
-        list('Pro', PRO),
-        h('p', { class: 'note', text: 'Your own zine uses your one free slot, and deleting it doesn’t give the slot back.' }),
-        h('p', { class: 'note', text: 'Get Pro any time: Menu, then What’s in Pro. Buying is coming soon.' }),
-        h('div', { class: 'stack' }, done, pro),
+        h('p', { class: 'sheet-lede', text: 'AmaaZine is free: make as many zines as you like and export as often as you want.' }),
+        h('div', { class: 'stack' }, done),
       ],
     });
   }, 300);

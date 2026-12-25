@@ -1,6 +1,6 @@
 # zinemaker
 
-ZineMaker (working title): make, preview and print zines.
+AmaaZine: make, preview and print zines.
 
 ## Getting Started
 

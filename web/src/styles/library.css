@@ -1,0 +1,84 @@
+/* Your zines: covers lying on the mat, as a carousel or a grid (ui/home.ts places them). */
+.shelf-wrap { padding-top: 4px; padding-bottom: 32px; isolation: isolate; }
+.shelf-head { position: relative; z-index: 3; display: flex; flex-wrap: wrap; gap: 14px 16px; align-items: center; margin-bottom: 26px; }
+.shelf-head .screen-title { flex: 1 1 260px; font-size: clamp(38px, 4.4vw, 60px); }
+.shelf-head .field { flex: 0 1 240px; min-width: 130px; border-color: transparent; }
+.lays { display: flex; border: 1.5px solid color-mix(in srgb, var(--mat-pale) 75%, transparent); }
+.lays button { display: flex; align-items: center; gap: 8px; min-height: 45px; padding: 0 14px 0 11px; border: 0; background: none; color: inherit; font-weight: 600; font-size: 16px; line-height: 1.1; }
+.lays button:hover:not([aria-pressed=true]) { background: color-mix(in srgb, currentColor 14%, transparent); }
+.lays [aria-pressed=true] { background: var(--surface); color: var(--text); }
+
+.shelf { position: relative; isolation: isolate; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.shelf[data-lay=row] { cursor: grab; }
+.shelf.dragging, .shelf.dragging .cover { cursor: grabbing; }
+.shelf:focus-visible { outline: none; }
+.shelf:focus-visible .cover.is-center { outline: 3px solid var(--action-2); outline-offset: 8px; }
+.shelf-none { margin: 0 0 20px; font-size: 21px; text-align: center; }
+.shelf-item { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.cover { position: absolute; display: block; padding: 0; border: 0; background: none; transform-style: preserve-3d; will-change: transform; }
+.cover:focus-visible { outline-offset: 8px; }
+/* A tight contact shadow and a long soft one; both grow as the cover lifts */
+.cover::before {
+  content: ''; position: absolute; inset: 0; transform: translateZ(-2px);
+  box-shadow:
+    calc(8px * var(--high, 1)) calc(12px * var(--high, 1)) calc(12px + 8px * var(--high, 1)) color-mix(in srgb, var(--shadow-color) 38%, transparent),
+    calc(24px * var(--high, 1)) calc(34px * var(--high, 1)) calc(26px + 30px * var(--high, 1)) color-mix(in srgb, var(--shadow-color) 42%, transparent);
+}
+.cover-pages { position: absolute; inset: 0; background: var(--zine-stack); box-shadow: 1px 1px 0 var(--zine-stack), 2px 2px 0 var(--zine-stack-line), 3px 3px 0 var(--zine-stack); }
+.cover-pages[data-thick=more] { box-shadow: 1px 1px 0 var(--zine-stack), 2px 2px 0 var(--zine-stack-line), 3px 3px 0 var(--zine-stack), 4px 4px 0 var(--zine-stack-line), 5px 5px 0 var(--zine-stack); }
+.cover-pages::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--shade) 55%, transparent), color-mix(in srgb, var(--shade) 10%, transparent) 45%, transparent 80%); opacity: var(--open, 0); }
+.cover-front { position: absolute; inset: 0; transform-origin: 0 50%; transform: translateZ(0.6px) rotateY(calc(var(--open, 0) * -25deg)); }
+.cover-front canvas { display: block; width: 100%; height: 100%; background: var(--zine-paper); }
+.cover-front::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--shade) 28%, transparent), transparent 3.5%, color-mix(in srgb, var(--shade) 10%, transparent) 5%, transparent 9%); }
+.cover-front i { position: absolute; inset: 0; background: var(--shadow-color); opacity: var(--dim, 0); }
+.cover.blank::before { box-shadow: none; }
+.cover-add { position: absolute; inset: 0; display: grid; place-items: center; border: 2.5px dashed color-mix(in srgb, var(--mat-pale) 75%, transparent); color: var(--on-mat); background: color-mix(in srgb, var(--mat-pale) 6%, transparent); transition: background 0.25s; }
+.cover.blank:hover .cover-add { background: color-mix(in srgb, var(--mat-pale) 16%, transparent); }
+.cover-add svg { transition: transform 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.cover.blank:hover svg { transform: rotate(90deg); }
+
+/* Under each cover in the grid */
+.cover-cap { position: absolute; left: 0; top: 0; }
+.cap-row { display: flex; align-items: flex-start; }
+.cover-cap h2 { flex: 1; margin: 0; font-size: 20px; line-height: 1.15; font-weight: 700; letter-spacing: 0; overflow-wrap: anywhere; }
+.cover-cap .icon-btn { margin: -11px -11px -6px 0; }
+.cover-cap p { margin: 3px 0 0; font-size: 16px; line-height: 1.3; color: var(--mat-pale); }
+
+/* The zine in the middle of the carousel */
+.now { position: relative; z-index: 2; margin-top: 8px; text-align: center; }
+.now h2 { margin: 0; padding: 4px 0 2px; font-size: clamp(30px, 3.4vw, 46px); line-height: 1; letter-spacing: -0.02em; overflow: hidden; overflow-wrap: anywhere; }
+.now .word { display: inline-block; animation: word-in 0.55s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; animation-delay: calc(var(--i) * 50ms); }
+@keyframes word-in { from { opacity: 0; transform: translateY(0.9em) rotate(5deg); } }
+.home-meta { margin: 0; font-weight: 600; color: var(--mat-pale); }
+.home-size { margin-left: 14px; padding-left: 14px; border-left: 1.5px solid color-mix(in srgb, currentColor 50%, transparent); }
+.home-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+.pill.square { width: 46px; padding: 0; }
+
+/* A ruler to move along the carousel */
+.shelf-ruler { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }
+.tick-wrap { position: relative; height: 44px; max-width: calc(100vw - 170px); }
+.tick-wrap::before { content: ''; position: absolute; left: 0; right: 0; top: 21px; height: 2px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--mat-pale) 45%, transparent) 0 2px, transparent 2px 9.2px); }
+.ticks { position: relative; display: flex; justify-content: space-between; height: 44px; max-width: 100%; }
+.ticks button { width: 30px; height: 44px; margin: 0 -15px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; z-index: 2; }
+.ticks i { width: 2px; height: 14px; background: var(--mat-pale); opacity: 0.65; transition: height 0.3s, opacity 0.3s; }
+.ticks button:hover i { height: 22px; opacity: 1; }
+.ticks .on i { height: 26px; opacity: 1; }
+.tick-mark { position: absolute; left: 0; top: 0; max-width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+.tick-mark b { position: absolute; left: -7px; top: 0; border: 7px solid transparent; border-top: 10px solid var(--pick); border-bottom: 0; }
+.shelf-privacy { justify-content: center; margin-top: 14px; }
+
+@media (max-width: 759.98px) {
+  .shelf-head { gap: 10px; margin-bottom: 16px; }
+  .shelf-head .screen-title { flex: 1 1 auto; font-size: 34px; }
+  .shelf-head .field { flex: 1 1 130px; order: 2; }
+  .lays { order: 3; }
+  .lays button { padding: 0 11px; }
+  .lay-name { display: none; }
+  .home-actions { gap: 6px; }
+  .home-actions .pill { padding: 0 12px; }
+  .home-actions .pill.square { padding: 0; }
+  .wide-only { display: none; }
+  .home-size + .home-size { display: none; }
+  .cover-cap h2 { font-size: 18px; }
+  .cover-cap p { font-size: 15.5px; }
+}

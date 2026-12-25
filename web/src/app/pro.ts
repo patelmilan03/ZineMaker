@@ -108,7 +108,7 @@ export async function redeemKey(key: string): Promise<RedeemOutcome> {
       body: JSON.stringify({ key, deviceId: await deviceId() }),
     });
   } catch {
-    return { ok: false, message: 'Couldn’t reach ZineMaker. Check your connection and try again.' };
+    return { ok: false, message: 'Couldn’t reach AmaaZine. Check your connection and try again.' };
   }
   const data = (await res.json().catch(() => ({}))) as { pass?: string; error?: string; devicesUsed?: number; maxDevices?: number };
   if (!res.ok || !data.pass) return { ok: false, message: MESSAGES[data.error ?? ''] ?? 'Something went wrong. Please try again.' };

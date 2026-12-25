@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -18,6 +19,9 @@ import '../../../platform/render/render.dart';
 import '../../core/app_providers.dart';
 import '../../core/app_sheets.dart';
 import '../../core/theme.dart';
+
+/// The bundle's last step (web/src/tutorial), counted from 0.
+const _lastStep = 6;
 
 const tutorialAsset = 'assets/tutorial/index.html';
 
@@ -80,7 +84,7 @@ class TutorialHost {
     if (_web != null || !available) return;
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Zm.surface)
+      ..setBackgroundColor(Zm.mat)
       ..addJavaScriptChannel('ZmTutorial', onMessageReceived: (m) {
         try {
           listener?.call((jsonDecode(m.message) as Map).cast<String, dynamic>());
@@ -125,6 +129,7 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
   final _host = TutorialHost.instance;
   bool _left = false;
   Timer? _closing;
+  bool _finished = false;
 
   @override
   void initState() {
@@ -146,8 +151,10 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
       case 'fallback':
         _closing?.cancel();
         _fallback(msg['reason'] as String?);
+      case 'step':
+        if (((msg['index'] as num?) ?? 0) >= _lastStep) _finished = true;
       default:
-        break; // 'ready', 'step': nothing to do in the app
+        break; // 'ready': nothing to do in the app
     }
   }
 
@@ -164,19 +171,23 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
       _host.reset();
       return _fallback('The 3D view couldn’t load here.');
     }
+    // The same look as the app; the bundle carries every mat's colours.
+    final look = jsonEncode({'theme': Zm.palette.id, 'mode': Zm.night ? 'night' : 'day'});
+    await web.setBackgroundColor(Zm.mat);
+    await web.runJavaScript('Object.assign(document.documentElement.dataset, $look);');
     await web.runJavaScript('window.zmTutorial.start(${jsonEncode(msg)});');
   }
 
   void _fallback(String? reason) =>
       _leave(pictures: true, note: '${reason ?? 'This device can’t show 3D right now.'} Here are the steps as pictures.');
 
-  void _leave({bool pictures = false, String? note}) {
+  /// The picture steps open over this screen, so whoever opened the guide
+  /// hears about its end once.
+  Future<void> _leave({bool pictures = false, String? note}) async {
     if (_left || !mounted) return;
     _left = true;
-    final nav = Navigator.of(context);
-    final ctx = nav.context;
-    nav.pop();
-    if (pictures) openFoldSteps(ctx, mini: true, note: note);
+    final done = pictures ? await openFoldSteps(context, mini: true, note: note) : _finished;
+    if (mounted) Navigator.of(context).pop(done);
   }
 
   @override
@@ -189,8 +200,22 @@ class _FoldTutorialScreenState extends ConsumerState<FoldTutorialScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Zm.surface,
-        body: SafeArea(child: WebViewWidget(controller: _host.controller)),
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: zmBars(Zm.onMat),
+        // The page draws the mat, its header and the paper with the folds; the
+        // strips behind the system bars carry on in the same colours.
+        child: Scaffold(
+          backgroundColor: Zm.surface,
+          body: ColoredBox(
+            color: Zm.mat,
+            child: SafeArea(
+              bottom: false,
+              child: Column(children: [
+                Expanded(child: WebViewWidget(controller: _host.controller)),
+                Container(height: MediaQuery.viewPaddingOf(context).bottom, color: Zm.surface),
+              ]),
+            ),
+          ),
+        ),
       );
 }

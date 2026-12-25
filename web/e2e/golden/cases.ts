@@ -1,7 +1,7 @@
 // The golden zines for M3 (D14e). The same definitions feed the frozen demo
 // and our pipeline, so any difference in the PDFs comes from the code.
 import { createZine, newPhoto, swapLayout, type Page, type Photo, type Zine } from '../../src/core/model.ts';
-import type { FormatKey, PaperKey, PatternKey, BackgroundSettings } from '../../src/core/config.ts';
+import type { FontId, FormatKey, PaperKey, PatternKey, BackgroundSettings } from '../../src/core/config.ts';
 
 export const TEST_IMAGES = ['portrait.png', 'landscape.png', 'square.png', 'small.png'] as const;
 export type TestImage = (typeof TEST_IMAGES)[number];
@@ -10,6 +10,8 @@ export interface GoldenCase {
   name: string;
   zine: Zine;
   test: boolean; // fold test sheet instead of content
+  /** Not in the frozen demo: checked against the app only (shared/goldens). */
+  newer?: boolean;
 }
 
 const NOW = 1764201600000;
@@ -106,6 +108,19 @@ export function goldenCases(): GoldenCase[] {
   cases.push({ name: 'full-text-text-left-booklet-12-letter', zine: text, test: false });
   cases.push({ name: 'test-sheet-mini-a4', zine: filled('Night Walks', 'mini', 8, 'a4'), test: true });
   cases.push({ name: 'test-sheet-booklet-16-letter', zine: filled('Field Notes 16', 'booklet', 16, 'letter'), test: true });
+  // Cover titles on a label: one line, and a long one in another font and size.
+  const label = (z: Zine, font?: FontId): Zine => {
+    z.pages[0]!.bleed = true;
+    if (font) z.pages[0]!.textStyle = { font };
+    return z;
+  };
+  cases.push({ name: 'label-title-mini-a4', zine: label(filled('Night Walks', 'mini', 8, 'a4')), test: false, newer: true });
+  cases.push({
+    name: 'label-title-booklet-8-letter',
+    zine: label(filled('A Very Long Road Trip Through Three Countries', 'booklet', 8, 'letter'), 'condensed'),
+    test: false,
+    newer: true,
+  });
   return cases;
 }
 

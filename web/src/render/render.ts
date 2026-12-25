@@ -33,7 +33,7 @@ import {
 import { contentBox, itemBox, itemColorHex, type PageItem } from '../core/items.ts';
 import { fitRichText, layoutRichAt, lineRuns, type RichTextLayout } from '../core/textfit.ts';
 import { normalizeMarks, styledCharEm, fontOf, type Mark, type TextField } from '../core/richtext.ts';
-import { pageRole, zinePageSize, pageBackground, pageFullBleed, titleStyleOf, type Page, type Photo, type Zine } from '../core/model.ts';
+import { pageRole, zinePageSize, pageBackground, pageFullBleed, boxOptsOf, titleStyleOf, type Page, type Photo, type Zine } from '../core/model.ts';
 import { FONT_STACK } from './fonts.ts';
 
 export type RenderTarget = 'screen' | 'thumb' | 'print';
@@ -55,6 +55,8 @@ export interface PageTextLayout extends RichTextLayout {
   marks: Mark[];
   /** Courier Prime, no marks, usual alignment: drawn line by line as before. */
   plain: boolean;
+  /** The white label behind a cover title. */
+  label?: Box;
 }
 
 export interface DrawOptions {
@@ -88,6 +90,18 @@ function measureFor(spec: BlockSpec, page: Page) {
   return styledCharEm(fontOf(page.textStyle), spec.bold, marks);
 }
 
+/** A cover title on a white label near the bottom of a full-page photo. */
+function labelTitle(page: Page, W: number, H: number): PageTextLayout {
+  const m = W * 0.07;
+  const spec: BlockSpec = { text: page.title, field: 'title', box: { x: m, y: 0, w: W * 0.78, h: H * 0.34 }, bold: true, align: 'left', valign: 'middle' };
+  const r = titleRangePt(W, true);
+  const t = finish(spec, page, fitRichText(spec.text, spec.box, r.min, r.max, 1.12, measureFor(spec, page), TYPE.label.maxLines));
+  const pad = t.sizeMm * 0.32;
+  const h = Math.min(t.heightMm, spec.box.h);
+  const y = H - m - pad - h;
+  return { ...t, box: { x: m + pad, y, w: spec.box.w, h }, label: { x: m, y: y - pad, w: spec.box.w + 2 * pad, h: h + 2 * pad } };
+}
+
 /**
  * Text layout for a page, in mm. Used both to draw and by the editor to
  * decide whether more typing still fits.
@@ -96,10 +110,11 @@ export function pageTextLayout(zine: Zine, pageNumber: number, overrides: Partia
   const page: Page = { ...zine.pages[pageNumber - 1]!, ...overrides };
   const role = pageRole(zine, pageNumber);
   const { widthMm: W, heightMm: H } = zinePageSize(zine);
-  const boxes = pageBoxes(role, W, H, pageFullBleed(zine, pageNumber));
+  const boxes = pageBoxes(role, W, H, pageFullBleed(zine, pageNumber), boxOptsOf(zine, pageNumber));
   const lh = TYPE.lineHeight;
   if (role === 'cover') {
     if (!page.title) return null;
+    if (pageFullBleed(zine, pageNumber) && titleStyleOf(zine) === 'label') return labelTitle(page, W, H);
     const spec: BlockSpec = { text: page.title, field: 'title', box: boxes.title!, bold: true, align: 'left', valign: 'middle' };
     const r = titleRangePt(W);
     return finish(spec, page, fitRichText(spec.text, spec.box, r.min, r.max, 1.12, measureFor(spec, page), TYPE.title.maxLines));
@@ -428,7 +443,7 @@ export function drawPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: 
   const { widthMm: W, heightMm: H } = zinePageSize(zine);
   const page = zine.pages[pageNumber - 1]!;
   const role = pageRole(zine, pageNumber);
-  const boxes = pageBoxes(role, W, H, pageFullBleed(zine, pageNumber));
+  const boxes = pageBoxes(role, W, H, pageFullBleed(zine, pageNumber), boxOptsOf(zine, pageNumber));
   const info: DrawInfo = { role, photo: null, text: null, missingImage: false };
 
   ctx.save();
@@ -465,7 +480,12 @@ export function drawPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: 
   info.text = t;
   const bleedTitle = role === 'cover' && pageFullBleed(zine, pageNumber);
   const titleStyle = titleStyleOf(zine);
-  if (bleedTitle && t) {
+  if (t?.label) {
+    const { x, y, w, h } = t.label;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x * k, y * k, w * k, h * k);
+    drawTextLayout(ctx, t, k, INK_COLOR);
+  } else if (bleedTitle && t) {
     if (titleStyle !== 'none') drawTextLayout(ctx, t, k, '#ffffff', titleStyle === 'outline');
   } else if (t) drawTextLayout(ctx, t, k, INK_COLOR);
   else if (target === 'screen') {
