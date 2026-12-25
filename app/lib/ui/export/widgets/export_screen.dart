@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/services/pdf_saver.dart';
+import '../../../data/services/posthog_setup.dart';
 import '../../../domain/core/config.dart';
 import '../../../domain/core/imposition.dart' show Imposition, impose, printInstructions, suppliesFor;
 import '../../../domain/core/model.dart';
@@ -120,19 +121,35 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   void _say(SaveResult r, String done) {
     if (!mounted) return;
     if (r.ok) toast(context, done);
-    if (r.outcome == SaveOutcome.failed) toast(context, r.message ?? 'That didn’t work.', error: true);
+    if (r.outcome == SaveOutcome.failed) {
+      appLog('zine export failed', level: PostHogLogSeverity.error);
+      toast(context, r.message ?? 'That didn’t work.', error: true);
+    }
   }
 
+  void _exported(Zine zine, String method, _FileType type, {bool test = false}) => captureEvent('zine_exported', {
+        'method': method,
+        'file_type': type.name,
+        'test_sheet': test,
+        'format': zine.format.key,
+        'page_count': zine.pageCount,
+        'paper': zine.paper.key,
+      });
+
   Future<void> _save(Zine zine, {bool test = false}) async {
-    final file = await _make(zine, test ? _FileType.pdf : _type, test: test);
+    final type = test ? _FileType.pdf : _type;
+    final file = await _make(zine, type, test: test);
     if (file == null) return;
-    _say(await _device.save(file.bytes, file.name), test ? 'Test sheet saved' : '${file.name} is saved, ${fmtSize(file.bytes.length)}.');
+    final r = await _device.save(file.bytes, file.name);
+    if (r.ok) _exported(zine, 'save', type, test: test);
+    _say(r, test ? 'Test sheet saved' : '${file.name} is saved, ${fmtSize(file.bytes.length)}.');
   }
 
   Future<void> _share(Zine zine) async {
     final file = await _make(zine, _type);
     if (file == null) return;
     final r = await _device.share([file]);
+    if (r.ok) _exported(zine, 'share', _type);
     if (!r.ok) _say(r, '');
   }
 
@@ -141,6 +158,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     if (file == null) return;
     final r = await _device.printPdf(file.bytes, file.name, paper: zine.paper.key, twoSided: zine.format == ZineFormat.booklet);
     if (!r.ok) return _say(r, '');
+    _exported(zine, 'print', _FileType.pdf);
     if (mounted) await _printed(zine);
   }
 

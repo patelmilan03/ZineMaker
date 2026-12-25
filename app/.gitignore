@@ -1,3 +1,6 @@
+# Local environment (PostHog keys, see .env.example)
+.env
+
 # Miscellaneous
 *.class
 *.log

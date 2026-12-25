@@ -9,6 +9,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../data/services/account_service.dart';
 import '../../data/services/app_services.dart';
+import '../../data/services/posthog_setup.dart';
 import '../../data/services/pro_service.dart';
 import '../../data/services/sample_zines.dart';
 import '../../domain/core/config.dart';
@@ -169,22 +170,29 @@ class Library extends _$Library {
 
   Future<Refreshed> signInWithCode(String email, String code) async {
     final r = await _s.account.verifyCode(email, code);
+    captureEvent('user_signed_in', {'method': 'email_code'});
+    appLog('user signed in', attributes: {'method': 'email_code'});
     await _syncAccount();
     return r;
   }
 
   Future<Refreshed?> signInWithGoogle() async {
     final r = await _s.account.signInWithGoogle();
-    if (r != null) await _syncAccount();
+    if (r != null) {
+      captureEvent('user_signed_in', {'method': 'google'});
+      await _syncAccount();
+    }
     return r;
   }
 
   Future<void> signOut() async {
+    captureEvent('user_signed_out');
     await _s.account.signOut();
     await _syncAccount();
   }
 
   Future<void> deleteAccount() async {
+    captureEvent('account_deleted');
     await _s.account.deleteAccount();
     await _syncAccount();
   }
@@ -196,10 +204,15 @@ class Library extends _$Library {
   void _set(List<Zine> zines) => state = AsyncData(_now.copyWith(zines: _sorted(zines)));
 
   /// Stores a new zine. One of the user's own uses up a creation.
-  Future<void> add(Zine zine) async {
+  Future<void> add(Zine zine, {bool copy = false}) async {
     await _s.repo.put(zine);
     _set([..._now.zines, zine]);
     if (zine.sample != true) {
+      captureEvent(copy ? 'zine_duplicated' : 'zine_created', {
+        'format': zine.format.key,
+        'page_count': zine.pageCount,
+        'paper': zine.paper.key,
+      });
       final n = _now.zinesCreated + 1;
       await _s.repo.setMeta('zinesCreated', n);
       state = AsyncData(_now.copyWith(zinesCreated: n));
@@ -223,6 +236,7 @@ class Library extends _$Library {
   Future<void> setPrinted(String id, bool on) async {
     final next = {..._now.printed};
     on ? next.add(id) : next.remove(id);
+    if (on) captureEvent('zine_marked_printed');
     state = AsyncData(_now.copyWith(printed: next));
     await _s.repo.setMeta(_printedKey, next.toList());
   }
@@ -261,6 +275,7 @@ class Library extends _$Library {
       _s.previews.evict(img);
     }
     await _s.repo.delete(id);
+    captureEvent('zine_deleted');
     _set([for (final z in _now.zines) if (z.id != id) z]);
   }
 
@@ -276,7 +291,7 @@ class Library extends _$Library {
     // A copy is the user's own zine (not a sample) and uses a creation.
     final json = duplicateZine(zine, map, ModelDeps(newId: () => copyId)).toJson()..remove('sample');
     final copy = Zine.fromJson(json.cast<String, dynamic>());
-    await add(copy);
+    await add(copy, copy: true);
     return copy;
   }
 
@@ -298,7 +313,12 @@ class Library extends _$Library {
   /// Sends a friend Pro key; unlocks Pro here when it works.
   Future<RedeemOutcome> redeemKey(String key) async {
     final r = await _s.pro.redeem(key);
+    if (r is RedeemFailed) {
+      captureEvent('pro_key_redeem_failed');
+      appLog('pro key redeem failed', level: PostHogLogSeverity.warn);
+    }
     if (r is Redeemed) {
+      captureEvent('pro_key_redeemed', {'devices_used': r.devicesUsed, 'max_devices': r.maxDevices});
       state = AsyncData(_now.copyWith(pro: true));
       // Signed in already: link the new key to the account.
       if (await _s.account.load() != null) unawaited(_s.account.refresh().then<void>((_) {}, onError: (Object _) {}));
