@@ -41,3 +41,13 @@ Every push then builds automatically, and each branch gets its own preview URL.
 - Open the site, make a zine, reload: it should still be there (IndexedDB).
 - Check the headers: `curl -I https://<site>.pages.dev/` shows `content-security-policy`.
 - A custom domain waits for the name check (milestones M11).
+
+## Crash reports (Sentry)
+
+Off until a DSN is set. Put the privacy page live first, because it says what is sent.
+
+- **Web:** Cloudflare Pages → Settings → Environment variables → Production: `VITE_SENTRY_DSN` and `VITE_APP_VERSION` (for example `0.10.1`). Leave Preview empty. They are read at build time, so redeploy after setting them.
+- **Android:** GitHub secret `SENTRY_DSN_APP`. The next release build picks it up.
+- **In both Sentry projects:** Settings → Security & Privacy → turn on "Prevent Storing of IP Addresses".
+
+What a report may hold is decided in `web/src/core/monitoring.ts` and `app/lib/platform/monitoring/monitoring.dart`. Android reports cover Dart errors only: crashes in Android's own code skip our filter, so they are off.
