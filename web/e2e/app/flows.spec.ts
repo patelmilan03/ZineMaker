@@ -310,6 +310,9 @@ test('front page: a still picture without a graphics chip, then opens the app', 
   await expect(page.locator('.lp-lay.in img').first()).toBeVisible();
   // The samples wait until the app opens, so a first visit doesn't wait for them.
   await expect(page.locator('.boot')).toHaveCount(0);
+  const foot = page.locator('.lp-foot');
+  await expect(foot.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/privacy');
+  await expect(foot.getByRole('link', { name: 'Terms of use' })).toHaveAttribute('href', '/terms');
   await page.getByRole('button', { name: 'Privacy' }).click();
   await expect(page.locator('.sheet')).toContainText('never uploaded');
   await page.getByRole('button', { name: 'Close' }).click();

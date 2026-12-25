@@ -81,8 +81,9 @@ void openPrivacy(BuildContext context) => showZmSheet<void>(
       title: 'Privacy',
       builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final line in const [
-          'Your zines and photos are kept on this phone. Nothing is uploaded.',
-          'There is no account and no tracking. Making, printing and folding work in flight mode.',
+          'Your zines and photos are kept on this phone. We never receive them.',
+          'If your phone’s own backup is on, Android may include them in the backup in your Google account.',
+          'You don’t need an account, and there are no ads. Making, printing and folding work in flight mode.',
           'A file only leaves the phone when you print, save or share it.',
           'Deleting the app deletes your zines, so save the ones you want to keep.',
         ])
