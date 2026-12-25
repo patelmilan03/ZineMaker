@@ -175,7 +175,7 @@ void main() {
     });
   });
 
-  testWidgets('usage statistics are off until switched on under Privacy', (tester) async {
+  testWidgets('usage statistics are on until switched off under Privacy', (tester) async {
     const channel = MethodChannel('posthog_flutter');
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) async => null);
     postHogTokenForTest = 'phc_test';
@@ -184,18 +184,19 @@ void main() {
       usageStatsAllowed.value = false;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
     });
+    await tester.runAsync(() => loadUsageStatsChoice(env.repo));
     await start(tester, [_zine('Here')]);
     await tap(tester, find.byTooltip('Menu'));
     await tap(tester, find.text('Privacy'));
     bool on() => tester.widget<SwitchListTile>(find.byKey(const Key('usage-stats'))).value;
+    expect(on(), isTrue);
+    await tap(tester, find.text('Allow usage statistics'));
+    await settle(tester);
     expect(on(), isFalse);
+    expect(await tester.runAsync(() => env.repo.getMeta(usageStatsMetaKey)), isFalse);
     await tap(tester, find.text('Allow usage statistics'));
     await settle(tester);
     expect(on(), isTrue);
-    expect(await tester.runAsync(() => env.repo.getMeta(usageStatsMetaKey)), isTrue);
-    await tap(tester, find.text('Allow usage statistics'));
-    await settle(tester);
-    expect(on(), isFalse);
   });
 
   testWidgets('every menu line leads somewhere', (tester) async {

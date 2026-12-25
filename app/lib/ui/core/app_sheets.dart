@@ -97,7 +97,7 @@ void openPrivacy(BuildContext context, WidgetRef ref) => showZmSheet<void>(
       ]),
     );
 
-/// "Allow usage statistics": off until the person turns it on.
+/// "Allow usage statistics": on until the person turns it off.
 class _UsageStatsSwitch extends StatelessWidget {
   const _UsageStatsSwitch({required this.onChanged});
   final ValueChanged<bool> onChanged;

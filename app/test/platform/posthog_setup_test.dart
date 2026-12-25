@@ -42,8 +42,17 @@ void main() {
     expect(calls, isEmpty);
   });
 
-  test('nothing is sent until someone agrees', () async {
+  test('it is on at the first start', () async {
     postHogTokenForTest = 'phc_test';
+    await loadUsageStatsChoice(env.repo);
+    await useEverything();
+    expect(usageStatsAllowed.value, isTrue);
+    expect(calls, containsAllInOrder(['setup', 'enable', 'capture']));
+  });
+
+  test('a saved no is kept at the next start, and nothing is sent', () async {
+    postHogTokenForTest = 'phc_test';
+    await env.repo.setMeta(usageStatsMetaKey, false);
     await loadUsageStatsChoice(env.repo);
     await useEverything();
     expect(usageStatsAllowed.value, isFalse);

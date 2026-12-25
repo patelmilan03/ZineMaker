@@ -33,9 +33,9 @@ String get _token => (postHogTokenForTest ?? PosthogEnv.projectToken).trim();
 /// when it can.
 bool get usageStatsAvailable => _token.isNotEmpty;
 
-/// The person's own choice, off until they agree (the switch under Privacy).
-/// Until then PostHog is not even started, so no id is made and nothing is
-/// sent, error reports included.
+/// The person's own choice: on unless they turned it off (the switch under
+/// Privacy). False only until the saved choice is read at start-up. While it is
+/// off PostHog is not even started, so nothing is sent, error reports included.
 final ValueNotifier<bool> usageStatsAllowed = ValueNotifier(false);
 
 bool get usageStatsOn => usageStatsAllowed.value && usageStatsAvailable;
@@ -59,9 +59,9 @@ Future<void> _follow() => _pending = _pending.then((_) async {
       }
     });
 
-/// Reads the saved choice at start-up and starts PostHog only after a yes.
+/// Reads the saved choice at start-up and starts PostHog unless it is a no.
 Future<void> loadUsageStatsChoice(ZineRepository repo) async {
-  usageStatsAllowed.value = await repo.getMeta(usageStatsMetaKey) == true;
+  usageStatsAllowed.value = await repo.getMeta(usageStatsMetaKey) != false;
   await _follow();
 }
 
