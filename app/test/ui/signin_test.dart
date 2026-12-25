@@ -36,8 +36,9 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<TestEnv> _env({bool? email}) {
+Future<TestEnv> _env({bool? email, bool signedIn = false}) {
   final gateway = _Gateway();
+  if (signedIn) gateway.current = _Gateway._session;
   return TestEnv.create(
     account: (repo) => email == null
         ? AccountService(repo, ProService(repo), gateway: () async => gateway, post: (url, headers, body) async => (500, '{}'))
@@ -69,6 +70,26 @@ void main() {
     await _tap(tester, find.byTooltip('Menu'));
     await _tap(tester, find.byKey(const ValueKey('account-row')));
   }
+
+  testWidgets('someone still signed in can sign out, with no word of Pro', (tester) async {
+    env = (await tester.runAsync(() => _env(signedIn: true)))!;
+    await tester.runAsync(() => env!.repo.setMeta('account', {'userId': 'u1', 'email': 'a@example.test', 'pass': null, 'checkedAt': 0}));
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(env!.app());
+    await _settle(tester);
+    await _tap(tester, find.byTooltip('Menu'));
+    await _tap(tester, find.text('Account'));
+    expect(find.text('a@example.test'), findsOneWidget);
+    expect(find.textContaining('Pro'), findsNothing);
+    await _tap(tester, find.text('Sign out'));
+    await tester.pump(const Duration(seconds: 5));
+    await _tap(tester, find.byTooltip('Menu'));
+    expect(find.text('Replay the tips'), findsOneWidget);
+    expect(find.text('Account'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+  });
 
   // Sign-in is hidden from the menu while ZineMaker is fully free (2026-12-16);
   // the code stays, so these are skipped until the row comes back.
