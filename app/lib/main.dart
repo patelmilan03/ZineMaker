@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/services/app_services.dart';
 import 'domain/core/config.dart';
+import 'platform/monitoring/monitoring.dart';
 import 'ui/core/app_providers.dart';
 import 'ui/core/theme.dart';
 import 'ui/core/theme_controller.dart';
@@ -12,10 +13,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final services = await AppServices.open();
   await loadSavedTheme(services.repo);
-  runApp(ProviderScope(
-    overrides: [appServicesProvider.overrideWithValue(services)],
-    child: const ZineMakerApp(),
-  ));
+  await runWithMonitoring(() => runApp(ProviderScope(
+        overrides: [appServicesProvider.overrideWithValue(services)],
+        child: const ZineMakerApp(),
+      )));
 }
 
 class ZineMakerApp extends StatefulWidget {
