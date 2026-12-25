@@ -2,7 +2,11 @@
 // must match the frozen demo's: same sheets and sizes, page images placed
 // within ±0.05 mm, and rasters equal within the pixel tolerance.
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import pixelmatch from 'pixelmatch';
+import { decodePng } from './app/png-read.ts';
 import { goldenCases } from './golden/cases.ts';
 
 type Harness = 'zmDemo' | 'zmOurs';
@@ -62,5 +66,28 @@ for (const c of goldenCases().filter((g) => !g.newer)) {
     }
     expect(result.failures, summary).toEqual([]);
     expect(result.sheets).toBeGreaterThan(0);
+  });
+}
+
+// Newer than the demo and not on Android yet, so nothing else checks these:
+// our PDF against the reference images that `npm run goldens` writes.
+const REFERENCES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../shared/goldens');
+for (const c of goldenCases().filter((g) => g.webOnly)) {
+  test(`${c.name} matches its reference images`, async ({ page }, testInfo) => {
+    await open(page, '/e2e/ours.html', 'zmOurs');
+    const pdf = await build(page, 'zmOurs', c.name);
+    const sheets = await page.evaluate(
+      (b) => (window as unknown as { zmOurs: { sheets: (b: string) => Promise<Array<{ width: number; height: number; rgba: string }>> } }).zmOurs.sheets(b),
+      pdf,
+    );
+    const dir = path.join(REFERENCES, c.name);
+    expect(sheets.length).toBe(fs.readdirSync(dir).length);
+    sheets.forEach((s, i) => {
+      const ref = decodePng(fs.readFileSync(path.join(dir, `sheet-${i + 1}.png`)));
+      expect([s.width, s.height]).toEqual([ref.width, ref.height]);
+      const differing = pixelmatch(ref.data, new Uint8Array(Buffer.from(s.rgba, 'base64')), undefined, s.width, s.height, { threshold: 0.1 });
+      if (differing / (s.width * s.height) > 0.001) fs.writeFileSync(testInfo.outputPath('ours.pdf'), Buffer.from(pdf, 'base64'));
+      expect(differing / (s.width * s.height), `sheet ${i + 1}`).toBeLessThanOrEqual(0.001);
+    });
   });
 }
