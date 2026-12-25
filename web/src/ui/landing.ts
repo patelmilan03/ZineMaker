@@ -23,8 +23,8 @@ const STEPS = [
   { img: 'step3', title: 'Print and fold', text: 'The app shows every fold, and the one cut.', alt: 'The folding guide, showing the printed sheet part way through a fold' },
 ] as const;
 
-/** Screens per second when the page plays its own story: about 45 seconds in all, with time to read each caption. */
-const PLAY_SPEED = 0.32;
+/** How long the page takes to play its whole story, in seconds. */
+const PLAY_SECONDS = 25;
 
 /** Is there a graphics chip for the 3D desk? Drawn by the processor alone it takes a minute to appear and stutters. */
 function fastWebGL(): boolean {
@@ -245,7 +245,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
   const play = autoScroll({
     scroller: page,
     end: () => track.offsetHeight - page.clientHeight,
-    speed: PLAY_SPEED,
+    seconds: PLAY_SECONDS,
     hold: () => film.waiting(),
     button: watch,
   });

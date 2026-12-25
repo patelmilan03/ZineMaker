@@ -5,8 +5,8 @@ export interface AutoScrollOptions {
   scroller: HTMLElement;
   /** Where to stop, in pixels. Asked every frame, because the window can change size. */
   end: () => number;
-  /** Screens per second. */
-  speed: number;
+  /** How long it takes from the top to the end, not counting any wait. */
+  seconds: number;
   /** True while the page isn't ready to go on. */
   hold: () => boolean;
   /** The button that starts it. A press on it is left to its own click. */
@@ -48,7 +48,8 @@ export function autoScroll(o: AutoScrollOptions): AutoScroll {
     if (!o.hold()) {
       ran += dt;
       const end = o.end();
-      at = Math.min(end, at + Math.min(1, ran / EASE_IN) * o.speed * o.scroller.clientHeight * dt);
+      const speed = end / (o.seconds - EASE_IN / 2);
+      at = Math.min(end, at + Math.min(1, ran / EASE_IN) * speed * dt);
       o.scroller.scrollTop = at;
       if (at >= end) return stop();
     }
