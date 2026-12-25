@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
-import { siteUrl } from './site.ts';
+import { searchFiles, siteUrl } from './site.ts';
 
 // Repo root, for the e2e harness pages that read the frozen demo and the
 // shared test images through Vite's /@fs/ (dev server only).
@@ -26,7 +26,7 @@ function siteHeaders(): Record<string, string> {
 // Vite builds the web app (index.html) and the standalone fold tutorial the
 // Android app shows in a WebView (tutorial.html, D4c). Vitest reuses this config.
 export default defineConfig({
-  plugins: [siteUrl()],
+  plugins: [siteUrl(), searchFiles()],
   define: { __ZM_REPO__: JSON.stringify(repoRoot) },
   server: { fs: { allow: [repoRoot] } },
   preview: { headers: siteHeaders() },
