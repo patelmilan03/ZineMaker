@@ -8,6 +8,7 @@ import 'dart:io';
 
 import '../../domain/core/config.dart';
 import '../repositories/zine_repository.dart';
+import 'posthog_setup.dart';
 import 'pro_service.dart';
 
 class Session {
@@ -153,6 +154,7 @@ class AccountService {
     }
     if (session == null) {
       await _forget(); // revoked or expired for good
+      await resetPostHogUser();
       return const Refreshed(null);
     }
     RefreshNote? note;
@@ -187,6 +189,7 @@ class AccountService {
     final old = await _stored();
     final pass = old?['userId'] == session.userId ? old!['pass'] : null;
     await _store(session, pass is String ? pass : null, 0);
+    await identifyPostHogUser(session.userId, email: session.email);
     final r = await refresh();
     return Refreshed(r.account ?? AccountStatus(session.email, false), r.note);
   }
@@ -207,6 +210,7 @@ class AccountService {
   /// Zines and any friend-key Pro stay; only the account leaves this device.
   Future<void> signOut() async {
     await _forget();
+    await resetPostHogUser();
     try {
       await (await _gatewayOf()).signOut();
     } catch (_) {
