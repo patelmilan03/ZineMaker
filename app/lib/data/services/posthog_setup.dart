@@ -53,10 +53,15 @@ Future<void> setupPostHog({
   config.host = trimmedHost;
   config.debug = kDebugMode;
 
-  // Capture uncaught Flutter framework and platform dispatcher errors.
+  // Capture uncaught Flutter framework and platform dispatcher errors. These
+  // are sent unfiltered: a message can quote zine words or a photo's path, and
+  // the privacy page must say so.
   config.errorTrackingConfig.captureFlutterErrors = true;
   config.errorTrackingConfig.capturePlatformDispatcherErrors = true;
   config.errorTrackingConfig.inAppIncludes.add('package:zinemaker');
+
+  // No location worked out from the IP address.
+  config.disableGeoIp = true;
 
   // PostHog Logs: only lines emitted through appLog() below are exported.
   config.logsConfig.serviceName = 'zinemaker';

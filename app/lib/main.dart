@@ -51,7 +51,7 @@ class _ZineMakerAppState extends State<ZineMakerApp> with WidgetsBindingObserver
           title: app.name,
           debugShowCheckedModeBanner: false,
           theme: zmTheme(),
-          navigatorObservers: [PosthogObserver()],
+          navigatorObservers: [if (PosthogEnv.projectToken.trim().isNotEmpty) PosthogObserver()],
           home: const HomeScreen(),
         ),
       );
