@@ -39,6 +39,17 @@ enum TitleStyle {
   static TitleStyle parse(String? key) => values.firstWhere((v) => v.key == key, orElse: () => outline);
 }
 
+/// Colour of a cover title written straight on the photo (#249).
+enum TitleInk {
+  white('white'),
+  black('black');
+
+  const TitleInk(this.key);
+  final String key;
+
+  static TitleInk parse(String? key) => values.firstWhere((v) => v.key == key, orElse: () => white);
+}
+
 enum TextMode {
   caption('caption'),
   full('full'),
@@ -308,6 +319,8 @@ class Zine {
     this.sample,
     this.fullBleed,
     this.titleStyle,
+    this.titleInk,
+    this.titleInkFixed,
     this.swappedSpreads,
     this.spanSpreads,
   });
@@ -328,6 +341,8 @@ class Zine {
         sample: json['sample'] as bool?,
         fullBleed: json['fullBleed'] as bool?,
         titleStyle: json['titleStyle'] == null ? null : TitleStyle.parse(json['titleStyle'] as String),
+        titleInk: json['titleInk'] == null ? null : TitleInk.parse(json['titleInk'] as String),
+        titleInkFixed: json['titleInkFixed'] as bool?,
         swappedSpreads: (json['swappedSpreads'] as List?)?.cast<int>(),
         spanSpreads: (json['spanSpreads'] as List?)?.cast<int>(),
       );
@@ -346,11 +361,14 @@ class Zine {
   final bool? sample;
   final bool? fullBleed; // photos run edge to edge, no margins; null = false
   final TitleStyle? titleStyle; // cover title over a full-bleed photo; null = outline
+  final TitleInk? titleInk; // colour of an outline or white-style title; null = white
+  final bool? titleInkFixed; // the colour was picked by hand; null = it follows the cover photo
   final List<int>? swappedSpreads; // left page numbers of spreads with photo/text sides flipped
   final List<int>? spanSpreads; // left page numbers of spreads where one photo runs across both pages
 
   bool get isFullBleed => fullBleed == true;
   TitleStyle get titleStyleOrDefault => titleStyle ?? TitleStyle.outline;
+  TitleInk get titleInkOrDefault => titleInk ?? TitleInk.white;
 
   /// True when page [pageNumber]'s photo runs edge to edge: its own choice, else the zine's.
   bool pageFullBleed(int pageNumber) =>
@@ -379,6 +397,9 @@ class Zine {
     return copyWith(fullBleed: true, pages: [for (final p in cleared) _filled(p)]);
   }
 
+  /// The same zine with the cover title in [ink]. [fixed] keeps it when the photo changes.
+  Zine withTitleInk(TitleInk ink, {required bool fixed}) => copyWith(titleInk: ink, titleInkFixed: fixed);
+
   Zine copyWith({
     String? id,
     String? name,
@@ -395,6 +416,8 @@ class Zine {
     bool? fullBleed,
     TitleStyle? titleStyle,
     bool clearTitleStyle = false,
+    TitleInk? titleInk,
+    bool? titleInkFixed,
     bool clearFullBleed = false,
     List<int>? swappedSpreads,
     List<int>? spanSpreads,
@@ -415,6 +438,9 @@ class Zine {
         fullBleed: clearFullBleed ? null : (fullBleed ?? this.fullBleed),
         // A label is what new zines start with, so it is kept for the next full-page cover.
         titleStyle: clearTitleStyle || (clearFullBleed && this.titleStyle != TitleStyle.label) ? null : (titleStyle ?? this.titleStyle),
+        // White and automatic are what a zine without the fields has, so they are not stored.
+        titleInk: (titleInk ?? this.titleInk) == TitleInk.black ? TitleInk.black : null,
+        titleInkFixed: (titleInkFixed ?? this.titleInkFixed) == true ? true : null,
         // An empty list clears it.
         swappedSpreads: swappedSpreads == null ? this.swappedSpreads : (swappedSpreads.isEmpty ? null : swappedSpreads),
         spanSpreads: spanSpreads == null ? this.spanSpreads : (spanSpreads.isEmpty ? null : spanSpreads),
@@ -435,6 +461,8 @@ class Zine {
         if (sample != null) 'sample': sample,
         if (fullBleed != null) 'fullBleed': fullBleed,
         if (titleStyle != null) 'titleStyle': titleStyle!.key,
+        if (titleInk != null) 'titleInk': titleInk!.key,
+        if (titleInkFixed != null) 'titleInkFixed': titleInkFixed,
         if (swappedSpreads != null) 'swappedSpreads': swappedSpreads,
         if (spanSpreads != null) 'spanSpreads': spanSpreads,
       };
@@ -791,9 +819,11 @@ List<PageItem> companionsOf(Page page) {
 Zine setPhotoLayout(Zine zine, int pageNumber, PhotoLayout? layout, [ModelDeps deps = const ModelDeps()]) {
   if (pageNumber <= 1 || pageNumber >= zine.pageCount) return zine;
   final page = zine.pages[pageNumber - 1];
-  final now = companionsOf(page);
-  final mine = {for (final it in now) it.id};
-  final photos = [...now.where((it) => it.photo != null), ...page.items.where((it) => it.parked && it.photo != null)];
+  if (layout == null && page.photoLayout == null) return zine;
+  // Like the website: a photo box already standing in one of the places joins in.
+  const places = {ItemSlot.right, ItemSlot.bottom, ItemSlot.small, ItemSlot.topRight, ItemSlot.bottomLeft, ItemSlot.bottomRight};
+  bool mine(PageItem it) => it.kind == ItemKind.photo && (it.parked || places.contains(it.slot));
+  final photos = page.items.where((it) => mine(it) && it.photo != null).toList();
   // A page left with one place shows a photo it has, not an empty frame.
   final first = layout == null && page.photo == null && photos.isNotEmpty ? photos.removeAt(0).photo : page.photo;
   final size = zinePageSize(zine);
@@ -804,12 +834,12 @@ Zine setPhotoLayout(Zine zine, int pageNumber, PhotoLayout? layout, [ModelDeps d
       () {
         final f = slotFrac(slots[i], size.widthMm, size.heightMm);
         return i < photos.length
-            ? photos[i].copyWith(frac: f, slot: slots[i], rotation: 0, parked: false)
+            ? photos[i].copyWith(frac: f, slot: slots[i], rotation: 0, parked: false, unbound: false)
             : PageItem(id: deps.newId?.call() ?? uid('i'), kind: ItemKind.photo, x: f.x, y: f.y, w: f.w, h: f.h, slot: slots[i]);
       }(),
     for (final it in photos.skip(slots.length)) it.copyWith(clearSlot: true, parked: true),
     for (final it in page.items)
-      if (!mine.contains(it.id) && !it.parked) it,
+      if (!mine(it)) it,
   ];
   final pages = List<Page>.of(zine.pages);
   pages[pageNumber - 1] = page.copyWith(photo: first, photoLayout: layout, clearPhotoLayout: layout == null, items: items);
@@ -878,10 +908,6 @@ Zine setPageStyle(Zine zine, int pageNumber, PageStyle style, [ModelDeps deps = 
   if (style == PageStyle.across) return setSpanSpread(zine, pageNumber, true);
   var next = setSpanSpread(zine, pageNumber, false);
   next = setPageKind(next, pageNumber, style == PageStyle.words ? PageRole.text : PageRole.photo);
-  next = setPhotoLayout(next, pageNumber, style.layout, deps);
-  return switch (style) {
-    PageStyle.fullPage => next.withPageBleed(pageNumber, true),
-    PageStyle.framed => next.withPageBleed(pageNumber, false),
-    _ => next,
-  };
+  if (style != PageStyle.words) next = next.withPageBleed(pageNumber, style == PageStyle.fullPage);
+  return setPhotoLayout(next, pageNumber, style.layout, deps);
 }

@@ -15,7 +15,7 @@ import {
 } from './config.ts';
 import type { PageRole, PhotoTransform, PhotoLayout, BoxOptions } from './layout.ts';
 import type { TextStyle } from './richtext.ts';
-import { slotFrac, type PageItem, type ItemSlot } from './items.ts';
+import { slotFrac, LAYOUT_SLOTS, type PageItem, type ItemSlot } from './items.ts';
 import type { LookSettings } from './looks.ts';
 import type { Sticker, Stroke } from './decor.ts';
 
@@ -23,6 +23,8 @@ export type ZineLayout = 'photo-left' | 'text-left';
 export type TextMode = 'caption' | 'full' | 'blank';
 export type BackMode = 'blank' | 'text';
 export type TitleStyle = 'outline' | 'white' | 'none' | 'label';
+/** The colour of a cover title written straight on a full-page photo. */
+export type TitleInk = 'white' | 'black';
 export type PageBackground = 'inherit' | PatternKey;
 
 export interface Photo extends PhotoTransform, LookSettings {
@@ -51,7 +53,7 @@ export interface Page {
   items?: PageItem[]; // extra text and photos on top of the page (#93)
   bleed?: boolean; // photo runs edge to edge on this page (true) or keeps margins (false); missing = the zine's setting
   kind?: PageKind; // inner page chosen as photo or text; missing = as the layout says
-  photoLayout?: PhotoLayout; // two photos on this page; the second is a page item in the other half; missing = one photo
+  photoLayout?: PhotoLayout; // several photos on this page, the others as page items; missing = one photo
   stickers?: Sticker[]; // stickers, tape, stamps and letters, on top of the items (#230)
   drawing?: Stroke[]; // finger drawing, on top of everything (#230)
 }
@@ -67,6 +69,8 @@ export interface Zine {
   background?: Partial<BackgroundSettings>; // missing on zines made before backgrounds existed
   fullBleed?: boolean; // photos run edge to edge, no margins; missing = false
   titleStyle?: TitleStyle; // cover title over a full-bleed photo; missing = outline (zines from before 'label')
+  titleInk?: TitleInk; // colour of an outline or solid title; missing = white
+  titleInkFixed?: true; // the colour was picked by hand; missing = it follows the cover photo
   swappedSpreads?: number[]; // left page numbers of spreads with photo/text sides flipped
   spanSpreads?: number[]; // left page numbers of spreads where one photo runs across both pages
   pages: Page[];
@@ -257,7 +261,7 @@ export function pageImageIds(p: Page | undefined): string[] {
 export function pageHasContent(zine: Zine, pageNumber: number): boolean {
   const p = zine.pages[pageNumber - 1];
   if (!p) return false;
-  if (p.items?.some((it) => (it.kind === 'text' ? Boolean(it.text) : Boolean(it.photo)))) return true;
+  if (p.items?.some((it) => !it.parked && (it.kind === 'text' ? Boolean(it.text) : Boolean(it.photo)))) return true;
   if (p.stickers?.length || p.drawing?.length) return true;
   const role = pageRole(zine, pageNumber);
   if (role === 'cover') return Boolean(p.photo || p.title);
@@ -382,7 +386,7 @@ export function backgroundSummary(bg: BackgroundSettings | null | undefined): st
 }
 
 // ---------------------------------------------------------------------------
-// Two photos on a page, and one photo across two facing pages (free today, planned Pro).
+// Several photos on a page, and one photo across two facing pages (free today, planned Pro).
 // ---------------------------------------------------------------------------
 
 /** The left page number (even) of the inner spread holding a page; 0 for the covers. */
@@ -407,31 +411,57 @@ export function boxOptsOf(zine: Pick<Zine, 'pageCount' | 'spanSpreads' | 'pages'
   return o;
 }
 
-const companionSlot = (layout: PhotoLayout): ItemSlot => (layout === 'sideBySide' ? 'right' : 'bottom');
-const isCompanion = (it: PageItem): boolean => it.kind === 'photo' && (it.slot === 'right' || it.slot === 'bottom');
+const COMPANION_SLOTS: ReadonlySet<ItemSlot | undefined> = new Set(Object.values(LAYOUT_SLOTS).flat());
+const isCompanion = (it: PageItem): boolean => it.kind === 'photo' && (it.parked === true || COMPANION_SLOTS.has(it.slot));
 
-/** Set one photo, two side by side, or two stacked on a page. The second photo is an item in the other half. */
+/**
+ * Set how many photos an inner page holds. The page's own photo comes first and
+ * the others are items in the remaining places. A photo with no place left is
+ * parked, so picking a bigger layout again brings it back.
+ */
 export function setPhotoLayout(zine: Zine, pageNumber: number, layout: PhotoLayout | null): Zine {
   if (pageNumber <= 1 || pageNumber >= zine.pageCount) return zine;
   const pages = zine.pages.slice();
   const page: Page = { ...pages[pageNumber - 1]! };
-  const items = (page.items ?? []).slice();
-  const at = items.findIndex(isCompanion);
-  if (layout) {
-    page.photoLayout = layout;
-    const slot = companionSlot(layout);
-    const { widthMm: W, heightMm: H } = zinePageSize(zine);
-    const frac = slotFrac(slot, W, H);
-    if (at >= 0) items[at] = { ...items[at]!, ...frac, slot, rotation: 0 };
-    else items.push({ id: uid('i'), kind: 'photo', ...frac, rotation: 0, slot, photo: null });
-  } else {
-    delete page.photoLayout;
-    if (at >= 0 && !items[at]!.photo) items.splice(at, 1); // an empty second slot goes; a filled one stays as a free photo
-  }
+  if (!layout && !page.photoLayout) return zine;
+  const { widthMm: W, heightMm: H } = zinePageSize(zine);
+  const all = page.items ?? [];
+  const slots = layout ? LAYOUT_SLOTS[layout] : [];
+  let companions = all.filter(isCompanion);
+  // With fewer places than photos, an empty place must not push a photo out.
+  if (companions.length > slots.length) companions = companions.filter((it) => it.photo);
+  const placed = slots.map((slot, i): PageItem => {
+    const { parked: _parked, unbound: _unbound, ...it } = companions[i] ?? { id: uid('i'), kind: 'photo' as const, photo: null };
+    return { ...it, ...slotFrac(slot, W, H), rotation: 0, slot };
+  });
+  const parked = companions.slice(slots.length).map((it): PageItem => ({ ...it, parked: true }));
+  const items = [...placed, ...all.filter((it) => !isCompanion(it)), ...parked]; // added words stay on top of the photos
+  if (layout) page.photoLayout = layout;
+  else delete page.photoLayout;
   if (items.length) page.items = items;
   else delete page.items;
   pages[pageNumber - 1] = page;
   return { ...zine, pages };
+}
+
+/** The ready-made styles for an inner page, in the order the picker shows them. */
+export const PAGE_STYLES = ['fullPage', 'framed', 'stacked', 'sideBySide', 'bigSmall', 'four', 'across', 'words'] as const;
+export type PageStyle = (typeof PAGE_STYLES)[number];
+
+export function pageStyleOf(zine: Zine, pageNumber: number): PageStyle {
+  if (isSpanSpread(zine, pageNumber)) return 'across';
+  if (pageRole(zine, pageNumber) === 'text') return 'words';
+  return zine.pages[pageNumber - 1]?.photoLayout ?? (pageFullBleed(zine, pageNumber) ? 'fullPage' : 'framed');
+}
+
+/** Give an inner page one of the ready-made styles. No photo or word on it is thrown away. */
+export function setPageStyle(zine: Zine, pageNumber: number, style: PageStyle): Zine {
+  if (!spreadLeft(zine, pageNumber) || pageStyleOf(zine, pageNumber) === style) return zine;
+  if (style === 'across') return setSpanSpread(zine, pageNumber, true);
+  const next = setPageKind(setSpanSpread(zine, pageNumber, false), pageNumber, style === 'words' ? 'text' : 'photo');
+  if (style === 'words') return setPhotoLayout(next, pageNumber, null);
+  const layout = style === 'fullPage' || style === 'framed' ? null : style;
+  return setPhotoLayout(setPageBleed(next, pageNumber, style === 'fullPage'), pageNumber, layout);
 }
 
 /** Copy the spread photo between the two pages of every span spread, from the page being edited. */

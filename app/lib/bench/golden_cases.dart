@@ -179,13 +179,22 @@ List<GoldenCase> goldenCases() {
         bg: (b) => BackgroundOverrides(pattern: b.pattern, spacingMm: b.spacingMm, color: b.color, opacity: b.opacity, photoMat: PhotoMat.plain))),
   ));
   cases.add(GoldenCase('photo-across-booklet-8-letter', spanning(_filled('Field Notes 8', ZineFormat.booklet, 8, Paper.letter))));
-  // Two photos on a page, the second one turned and zoomed.
-  var pair = _filled('Two by Two', ZineFormat.booklet, 8, Paper.a4);
-  for (final (p, layout) in [(2, PhotoLayout.stacked), (4, PhotoLayout.sideBySide), (6, PhotoLayout.stacked)]) {
-    pair = setPhotoLayout(pair, p, layout);
-    pair = _setPage(pair, p, (pg) => pg.copyWith(items: [pg.items.single.copyWith(photo: _photo(p))]));
+  // Several photos on a page (#250): each layout, with Fit, turns and an empty place, which prints as paper.
+  Zine layouts(Zine z) {
+    for (final (i, layout) in [PhotoLayout.four, PhotoLayout.bigSmall, PhotoLayout.stacked, PhotoLayout.sideBySide].indexed) {
+      final p = i + 2;
+      z = setPhotoLayout(setPageKind(z, p, PageRole.photo), p, layout);
+      z = _setPage(
+        z,
+        p,
+        (pg) => pg.copyWith(photo: _photo(i), items: [for (final (n, it) in pg.items.indexed) n == 2 ? it : it.copyWith(photo: _photo(i + n + 1))]),
+      );
+    }
+    return z;
   }
-  cases.add(GoldenCase('two-photos-booklet-8-a4', pair));
+
+  cases.add(GoldenCase('photo-layouts-mini-a4', layouts(_filled('Night Walks', ZineFormat.mini, 8, Paper.a4))));
+  cases.add(GoldenCase('photo-layouts-booklet-8-letter', layouts(_filled('Field Notes 8', ZineFormat.booklet, 8, Paper.letter))));
   // Every photo look: on the cover, on pages and in an added box.
   Photo looking(int i, LookSettings look, [PhotoPatch extra = const PhotoPatch()]) => _photo(i, extra).copyWith(look: look);
   var looks = _filled('Four Looks', ZineFormat.booklet, 8, Paper.letter);
@@ -233,5 +242,10 @@ List<GoldenCase> goldenCases() {
     ]),
   );
   cases.add(GoldenCase('stickers-drawing-mini-a4', decor));
+  // Black lettering straight on a full-page cover photo (#249), solid and hollow.
+  Zine black(Zine z, TitleStyle style) =>
+      _setPage(z, 1, (pg) => pg.copyWith(bleed: true)).copyWith(titleStyle: style).withTitleInk(TitleInk.black, fixed: false);
+  cases.add(GoldenCase('black-title-mini-a4', black(_filled('Night Walks', ZineFormat.mini, 8, Paper.a4), TitleStyle.white)));
+  cases.add(GoldenCase('black-title-booklet-8-letter', black(_filled('Field Notes 8', ZineFormat.booklet, 8, Paper.letter), TitleStyle.outline)));
   return cases;
 }

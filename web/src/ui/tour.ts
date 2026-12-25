@@ -27,7 +27,7 @@ export const TOUR_STEPS: readonly Step[] = [
   { screen: 'editor', target: 'cover-title', title: 'The cover title', text: 'Type here to change the words on the cover.' },
   { screen: 'editor', target: 'spread', title: 'Tap to edit', text: 'Tap the photo, the title or a box on the page and its tools show up in the settings.' },
   { screen: 'editor', target: 'strip', title: 'Other pages', text: 'Pick a page in this strip to add photos and words to it.', page: 5 },
-  { screen: 'editor', target: 'page-kind', title: 'Photo or text', text: 'Any inside page can hold a photo or words. The back cover can take a photo too.', page: 5 },
+  { screen: 'editor', target: 'page-kind', title: 'Page styles', text: 'Any inside page can hold one photo, several, or words. Pick a style here. The back cover can take a photo too.', page: 5 },
   { screen: 'editor', target: 'full-bleed', title: 'Margins or full page', text: 'Choose for each page, or use one choice on every page.', page: 4 },
   { screen: 'editor', target: 'add-box', title: 'Add your own boxes', text: 'Put extra text or photo boxes on any page, and give text its own font and colour. While you drag a box, guide lines show the page centre.', page: 4 },
   { screen: 'editor', target: 'editor-preview', title: 'Preview it', text: 'Open the 3D preview to flip through your zine.', page: 4 },

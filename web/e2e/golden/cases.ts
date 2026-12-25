@@ -1,6 +1,6 @@
 // The golden zines for M3 (D14e). The same definitions feed the frozen demo
 // and our pipeline, so any difference in the PDFs comes from the code.
-import { createZine, newPhoto, setPageBleed, setPhotoLayout, setSpanSpread, swapLayout, type Page, type Photo, type Zine } from '../../src/core/model.ts';
+import { createZine, newPhoto, setPageBleed, setPageStyle, setSpanSpread, swapLayout, type Page, type Photo, type Zine } from '../../src/core/model.ts';
 import { STICKERS, type Sticker } from '../../src/core/decor.ts';
 import type { FontId, FormatKey, PaperKey, PatternKey, BackgroundSettings } from '../../src/core/config.ts';
 
@@ -11,10 +11,8 @@ export interface GoldenCase {
   name: string;
   zine: Zine;
   test: boolean; // fold test sheet instead of content
-  /** Not in the frozen demo: checked against the app only (shared/goldens). */
+  /** Not in the frozen demo: the web and the app are checked against shared/goldens. */
   newer?: boolean;
-  /** Not on Android yet: the web app is checked against its own reference in shared/goldens. */
-  webOnly?: boolean;
 }
 
 const NOW = 1764201600000;
@@ -134,14 +132,6 @@ export function goldenCases(): GoldenCase[] {
   };
   cases.push({ name: 'photo-across-mini-a4', zine: spanning(filled('Night Walks', 'mini', 8, 'a4', { background: 'dots', bg: { photoMat: 'plain' } })), test: false, newer: true });
   cases.push({ name: 'photo-across-booklet-8-letter', zine: spanning(filled('Field Notes 8', 'booklet', 8, 'letter')), test: false, newer: true });
-  // Two photos on a page, the second one turned and zoomed.
-  let pair = filled('Two by Two', 'booklet', 8, 'a4');
-  for (const [p, layout] of [[2, 'stacked'], [4, 'sideBySide'], [6, 'stacked']] as const) {
-    pair = setPhotoLayout(pair, p, layout);
-    const second = pair.pages[p - 1]!.items![0]!;
-    setPage(pair, p, { items: [{ ...second, id: `second-${p}`, photo: photo(p) }] });
-  }
-  cases.push({ name: 'two-photos-booklet-8-a4', zine: pair, test: false, newer: true });
   // Every photo look: on the cover, on pages and in an added box.
   const looks = filled('Four Looks', 'booklet', 8, 'letter');
   setPage(looks, 1, { photo: photo(0, { look: 'bw' }) });
@@ -177,6 +167,28 @@ export function goldenCases(): GoldenCase[] {
     ],
   });
   cases.push({ name: 'stickers-drawing-mini-a4', zine: decor, test: false, newer: true });
+  // Several photos on a page (#250): each layout, with Fit, turns and an empty place, which prints as paper.
+  const layouts = (z: Zine): Zine => {
+    (['four', 'bigSmall', 'stacked', 'sideBySide'] as const).forEach((style, i) => {
+      const p = i + 2;
+      z = setPageStyle(z, p, style);
+      setPage(z, p, { photo: photo(i) });
+      z.pages[p - 1]!.items = z.pages[p - 1]!.items!.map((it, n) => ({ ...it, id: `i${p}${n}`, photo: n === 2 ? null : photo(i + n + 1) }));
+    });
+    return z;
+  };
+  cases.push({ name: 'photo-layouts-mini-a4', zine: layouts(filled('Night Walks', 'mini', 8, 'a4')), test: false, newer: true });
+  cases.push({ name: 'photo-layouts-booklet-8-letter', zine: layouts(filled('Field Notes 8', 'booklet', 8, 'letter')), test: false, newer: true });
+  // Black lettering straight on a full-page cover photo (#249), hollow and solid.
+  const black = (z: Zine, titleStyle?: 'white'): Zine => {
+    z.pages[0]!.bleed = true;
+    z.titleInk = 'black';
+    if (titleStyle) z.titleStyle = titleStyle;
+    else delete z.titleStyle;
+    return z;
+  };
+  cases.push({ name: 'black-title-mini-a4', zine: black(filled('Night Walks', 'mini', 8, 'a4'), 'white'), test: false, newer: true });
+  cases.push({ name: 'black-title-booklet-8-letter', zine: black(filled('Field Notes 8', 'booklet', 8, 'letter')), test: false, newer: true });
   return cases;
 }
 

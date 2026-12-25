@@ -435,10 +435,12 @@ void _drawEmptySlot(ui.Canvas canvas, Box slot, double k, RenderTarget target) {
       ..lineTo(cx + s, cy + s * 0.55),
     glyph,
   );
-  if (target == RenderTarget.screen) {
+  final labelPx = math.max(11.0, s * 0.42);
+  // The words are about five times as wide as they are high; small places show the picture alone.
+  if (target == RenderTarget.screen && slot.w * k > labelPx * 6) {
     // Nunito arrives with the app screens (M6); until then the system sans-serif.
     _fillText(canvas, 'Add photo', cx, cy + s * 1.25,
-        sizePx: math.max(11, s * 0.42),
+        sizePx: labelPx,
         bold: true,
         color: hexColor('#5d5b6e'),
         family: 'Nunito',
@@ -597,7 +599,10 @@ DrawInfo drawPage(
     _drawTextLayout(canvas, t!, k, hexColor(inkColor));
   } else if (t != null && role == PageRole.cover && zine.pageFullBleed(pageNumber)) {
     final style = zine.titleStyleOrDefault;
-    if (style != TitleStyle.none) _drawTextLayout(canvas, t, k, hexColor('#ffffff'), outline: style == TitleStyle.outline);
+    if (style != TitleStyle.none) {
+      final ink = zine.titleInkOrDefault == TitleInk.black ? inkColor : '#ffffff';
+      _drawTextLayout(canvas, t, k, hexColor(ink), outline: style == TitleStyle.outline);
+    }
   } else if (t != null) {
     _drawTextLayout(canvas, t, k, hexColor(inkColor));
   } else if (target == RenderTarget.screen) {
@@ -606,7 +611,7 @@ DrawInfo drawPage(
       _drawHint(canvas, 'Caption…', boxes.caption!, k, valign: TextVAlign.bottom);
     }
     if (role == PageRole.text && page.textMode == TextMode.full) _drawHint(canvas, 'Your text…', boxes.full!, k);
-    if (role == PageRole.text && page.textMode == TextMode.blank && page.items.isEmpty) {
+    if (role == PageRole.text && page.textMode == TextMode.blank && page.items.every((it) => it.parked) && page.stickers.isEmpty && page.drawing.isEmpty) {
       _drawHint(canvas, 'Blank page', Box(x: 0, y: 0, w: W, h: H), k, align: TextAlign.center, valign: TextVAlign.middle);
     }
   }
@@ -623,6 +628,31 @@ DrawInfo drawPage(
 
   canvas.restore();
   return info;
+}
+
+/// The cover photo behind the title box as small RGBA pixels, so the title can
+/// be black or white to suit it (#249). Null when no photo is there.
+Future<Uint8List?> photoUnderTitle(Zine zine, GetImage getImage) async {
+  final size = zinePageSize(zine);
+  final boxes = pageBoxes(PageRole.cover, size.widthMm, size.heightMm, fullBleed: zine.pageFullBleed(1));
+  final slot = boxes.photo, title = boxes.title;
+  final photo = zine.pages.first.photo;
+  final src = photo == null ? null : getImage(photo.pictureKey);
+  if (photo == null || src == null || slot == null || title == null) return null;
+  final k = 48 / size.widthMm;
+  final w = math.max(1, (title.w * k).round()), h = math.max(1, (title.h * k).round());
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  // What shows through a transparent picture.
+  canvas.drawRect(ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), ui.Paint()..color = hexColor(paperColor.print));
+  canvas.translate(-title.x * k, -title.y * k);
+  _drawPhoto(canvas, slot, photo, src, k, null);
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(w, h);
+  picture.dispose();
+  final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  image.dispose();
+  return data?.buffer.asUint8List();
 }
 
 /// Draws a page into a new image [widthPx] wide (height from the page's

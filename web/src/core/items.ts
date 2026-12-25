@@ -6,12 +6,20 @@
 // content inside it (quarter turns, like the Instagram-story snap).
 
 import type { TextSize, BlockAlign, FontId } from './config.ts';
-import { pageMargin, type Box } from './layout.ts';
+import { pageMargin, BIG_HEIGHT, SMALL_WIDTH, type Box, type PhotoLayout } from './layout.ts';
 import type { LookSettings } from './looks.ts';
 
 export type ItemRotation = 0 | 90 | 180 | 270;
-export type ItemSlot = 'full' | 'top' | 'bottom' | 'left' | 'right';
+export type ItemSlot = 'full' | 'top' | 'bottom' | 'left' | 'right' | 'small' | 'topRight' | 'bottomLeft' | 'bottomRight';
+/** The places offered for any added box; the others belong to a photo layout. */
 export const ITEM_SLOTS: readonly ItemSlot[] = ['full', 'top', 'bottom', 'left', 'right'];
+/** Where the photos after the page's own go in each photo layout. */
+export const LAYOUT_SLOTS: Readonly<Record<PhotoLayout, readonly ItemSlot[]>> = {
+  sideBySide: ['right'],
+  stacked: ['bottom'],
+  bigSmall: ['small'],
+  four: ['topRight', 'bottomLeft', 'bottomRight'],
+};
 /** Smallest side of an item, as a fraction of the page side. */
 export const ITEM_MIN = 0.08;
 
@@ -55,6 +63,8 @@ export interface PageItem {
   /** True when the item may run past the page edge; missing = kept inside the page. */
   unbound?: true;
   photo?: ItemPhoto | null; // null or missing = empty photo slot
+  /** A photo the page's layout has no place for: kept but not shown, until a layout with more places is picked. */
+  parked?: true;
 }
 
 type Frac = Pick<PageItem, 'x' | 'y' | 'w' | 'h'>;
@@ -75,6 +85,10 @@ export function slotFrac(slot: ItemSlot, pageW: number, pageH: number): Frac {
     bottom: { x: m, y: m + halfH + gap, w: W, h: halfH },
     left: { x: m, y: m, w: halfW, h: H },
     right: { x: m + halfW + gap, y: m, w: halfW, h: H },
+    small: { x: m + W * (1 - SMALL_WIDTH), y: m + (H - gap) * BIG_HEIGHT + gap, w: W * SMALL_WIDTH, h: (H - gap) * (1 - BIG_HEIGHT) },
+    topRight: { x: m + halfW + gap, y: m, w: halfW, h: halfH },
+    bottomLeft: { x: m, y: m + halfH + gap, w: halfW, h: halfH },
+    bottomRight: { x: m + halfW + gap, y: m + halfH + gap, w: halfW, h: halfH },
   };
   const b = mm[slot];
   return { x: b.x / pageW, y: b.y / pageH, w: b.w / pageW, h: b.h / pageH };
@@ -149,7 +163,7 @@ export function itemAt(items: readonly PageItem[] | undefined, fx: number, fy: n
   if (!items) return null;
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]!;
-    if (fx >= it.x && fx <= it.x + it.w && fy >= it.y && fy <= it.y + it.h) return it;
+    if (!it.parked && fx >= it.x && fx <= it.x + it.w && fy >= it.y && fy <= it.y + it.h) return it;
   }
   return null;
 }

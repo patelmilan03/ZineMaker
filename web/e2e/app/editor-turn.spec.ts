@@ -28,14 +28,14 @@ const current = (page: Page) => page.locator('.thumb[aria-current=true]');
 
 test('swiping the stage turns to the next and previous spread', async ({ page }) => {
   await openEditor(page);
-  await expect(current(page)).toHaveAttribute('aria-label', /Cover sheet/);
+  await expect(current(page)).toHaveAttribute('aria-label', 'Front cover');
   await swipe(page, -200);
   await expect(current(page)).toHaveAttribute('aria-label', /Pages 2/);
   await expect(page.locator('.spread.flipping')).toHaveCount(0, { timeout: 2000 }); // the fold finishes and is removed
   await swipe(page, 200);
-  await expect(current(page)).toHaveAttribute('aria-label', /Cover sheet/);
+  await expect(current(page)).toHaveAttribute('aria-label', 'Front cover');
   await swipe(page, 200); // nothing before the cover
-  await expect(current(page)).toHaveAttribute('aria-label', /Cover sheet/);
+  await expect(current(page)).toHaveAttribute('aria-label', 'Front cover');
 });
 
 test('a phone held sideways puts the stage left of the panel', async ({ page }) => {

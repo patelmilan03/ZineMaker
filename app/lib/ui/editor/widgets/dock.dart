@@ -411,7 +411,7 @@ class _Tray extends ConsumerWidget {
               ),
           ]),
         ],
-      Tray.titleStyle => [_titleStyle()],
+      Tray.titleStyle => _titleStyle(),
       Tray.place => _place(it!),
       Tray.layout => _layout(),
       Tray.background => [_Background(controller: c)],
@@ -632,12 +632,26 @@ class _Tray extends ConsumerWidget {
     );
   }
 
-  Widget _titleStyle() => Segmented<TitleStyle>(
-        label: 'Title over the photo',
-        options: const [SegOption(TitleStyle.label, 'Label'), SegOption(TitleStyle.outline, 'Outline'), SegOption(TitleStyle.white, 'White'), SegOption(TitleStyle.none, 'Hidden')],
-        value: controller.zine.titleStyleOrDefault,
-        onChanged: controller.setTitleStyle,
-      );
+  List<Widget> _titleStyle() => [
+        Segmented<TitleStyle>(
+          label: 'Title over the photo',
+          options: const [SegOption(TitleStyle.label, 'Label'), SegOption(TitleStyle.outline, 'Outline'), SegOption(TitleStyle.white, 'Solid'), SegOption(TitleStyle.none, 'Hidden')],
+          value: controller.zine.titleStyleOrDefault,
+          onChanged: controller.setTitleStyle,
+        ),
+        if (controller.zine.titleStyleOrDefault case TitleStyle.outline || TitleStyle.white) ...[
+          _gap(),
+          Text('Title colour', style: zmLabel),
+          _gap(6),
+          Segmented<TitleInk?>(
+            key: const Key('title-ink'),
+            label: 'Title colour',
+            options: const [SegOption(null, 'Auto'), SegOption(TitleInk.black, 'Black'), SegOption(TitleInk.white, 'White')],
+            value: controller.zine.titleInkFixed == true ? controller.zine.titleInkOrDefault : null,
+            onChanged: controller.setTitleInk,
+          ),
+        ],
+      ];
 
   List<Widget> _place(PageItem it) => [
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -666,7 +680,7 @@ class _Tray extends ConsumerWidget {
         Text('Cover photo', style: zmLabel),
         _gap(6),
         _edges(),
-        if (c.zine.pageFullBleed(1)) ...[_gap(), Text('Title over the photo', style: zmLabel), _gap(6), _titleStyle()],
+        if (c.zine.pageFullBleed(1)) ...[_gap(), Text('Title over the photo', style: zmLabel), _gap(6), ..._titleStyle()],
       ];
     }
     if (p == c.zine.pageCount) {
