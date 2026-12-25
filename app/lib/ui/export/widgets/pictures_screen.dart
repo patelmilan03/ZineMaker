@@ -64,10 +64,13 @@ class _PicturesScreenState extends ConsumerState<PicturesScreen> {
     }
   }
 
+  void _count(Zine zine) => ref.read(appServicesProvider).analytics.zineExported(format: zine.format, file: 'jpeg');
+
   Future<void> _share(Zine zine) async {
     final files = await _make(zine);
     if (files == null) return;
     final r = await ref.read(appServicesProvider).saver.share(files);
+    if (r.ok) _count(zine);
     if (r.outcome == SaveOutcome.failed && mounted) toast(context, r.message!, error: true);
   }
 
@@ -83,6 +86,7 @@ class _PicturesScreenState extends ConsumerState<PicturesScreen> {
       r = many ? await saver.save(zipStore(files), '${safeFilename(zine.name)}-pictures.zip') : await saver.save(files.single.bytes, files.single.name);
       where = 'saved';
     }
+    if (r.ok) _count(zine);
     if (!mounted) return;
     if (r.ok) toast(context, many ? '${files.length} pictures are $where.' : 'The picture is $where.');
     if (r.outcome == SaveOutcome.failed) toast(context, r.message ?? 'Couldn’t save the pictures.', error: true);

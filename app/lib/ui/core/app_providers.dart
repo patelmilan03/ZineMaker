@@ -195,14 +195,16 @@ class Library extends _$Library {
 
   void _set(List<Zine> zines) => state = AsyncData(_now.copyWith(zines: _sorted(zines)));
 
-  /// Stores a new zine. One of the user's own uses up a creation.
-  Future<void> add(Zine zine) async {
+  /// Stores a new zine. One of the user's own uses up a creation. A copy is
+  /// not counted as a zine started.
+  Future<void> add(Zine zine, {bool copy = false}) async {
     await _s.repo.put(zine);
     _set([..._now.zines, zine]);
     if (zine.sample != true) {
       final n = _now.zinesCreated + 1;
       await _s.repo.setMeta('zinesCreated', n);
       state = AsyncData(_now.copyWith(zinesCreated: n));
+      if (!copy) _s.analytics.zineStarted();
     }
   }
 
@@ -276,7 +278,7 @@ class Library extends _$Library {
     // A copy is the user's own zine (not a sample) and uses a creation.
     final json = duplicateZine(zine, map, ModelDeps(newId: () => copyId)).toJson()..remove('sample');
     final copy = Zine.fromJson(json.cast<String, dynamic>());
-    await add(copy);
+    await add(copy, copy: true);
     return copy;
   }
 

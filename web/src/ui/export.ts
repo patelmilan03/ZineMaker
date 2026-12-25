@@ -7,6 +7,7 @@ import { suppliesFor } from '../core/imposition.ts';
 import { formatLabel, pageImageIds, type Zine } from '../core/model.ts';
 import { drawSide } from './sheetview.ts';
 import { peekPreview, preloadPreviews } from '../images/images.ts';
+import { count } from '../app/analytics.ts';
 import { pdfFilename, imagesFilename } from '../pdf/filename.ts';
 
 // pdf-lib is about 400 kB, so the PDF builder loads when this screen opens.
@@ -237,6 +238,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       running = false;
       save(pdf.saveFile);
       if (free) void tourExported();
+      else if (!test) count({ name: 'zine exported', format: zine.format, file: kind });
     } catch (err) {
       overlay.hidden = true;
       running = false;
