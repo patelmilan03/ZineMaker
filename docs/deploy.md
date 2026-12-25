@@ -42,6 +42,10 @@ Every push then builds automatically, and each branch gets its own preview URL.
 - Check the headers: `curl -I https://<site>.pages.dev/` shows `content-security-policy`.
 - A custom domain waits for the name check (milestones M11).
 
+## Changing the site's address
+
+For example to a custom domain: change `SITE_URL` in `web/site.ts`, which feeds the link preview tags. The Android app has its own copies in `app/lib/ui/core/app_sheets.dart` and `app/lib/domain/core/config.dart`. Zines are saved per web address, so visitors won't find their old zines at the new one.
+
 ## Anonymous counts on the website (PostHog)
 
 Off until a project key is set. The privacy page (`web/public/privacy.html`) says what is counted, so it must be live first.
