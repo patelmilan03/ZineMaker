@@ -504,22 +504,27 @@ class _Tray extends ConsumerWidget {
         onChanged: (t) => t != null ? set(tool: t) : c.pen = DrawingPen(tool: null, color: pen.color, width: pen.width),
       ),
       _gap(10),
-      if (pen.tool == null)
-        Text('Rub over a line to remove it.', style: zmNoteInk)
-      else ...[
-        LabeledSlider(
-          label: 'Thickness',
-          value: pen.width,
-          min: DrawingPen.minWidth,
-          max: DrawingPen.maxWidth,
-          step: 0.001,
-          format: (v) => '${(v * 1000).round()}',
-          onChanged: (v) => set(width: (v * 1000).round() / 1000),
+      // As high for the eraser, so the page under it stays where it is.
+      Stack(children: [
+        if (pen.tool == null) Text('Rub over a line to remove it.', style: zmNoteInk),
+        Visibility.maintain(
+          visible: pen.tool != null,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            LabeledSlider(
+              label: 'Thickness',
+              value: pen.width,
+              min: DrawingPen.minWidth,
+              max: DrawingPen.maxWidth,
+              step: 0.001,
+              format: (v) => '${(v * 1000).round()}',
+              onChanged: (v) => set(width: (v * 1000).round() / 1000),
+            ),
+            Wrap(spacing: 4, runSpacing: 4, children: [
+              for (final color in penColors) _swatch(color, pen.color, (v) => set(color: v)),
+            ]),
+          ]),
         ),
-        Wrap(spacing: 4, runSpacing: 4, children: [
-          for (final color in penColors) _swatch(color, pen.color, (v) => set(color: v)),
-        ]),
-      ],
+      ]),
     ];
   }
 

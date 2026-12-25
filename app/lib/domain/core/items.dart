@@ -161,6 +161,7 @@ class PageItem {
         if (kind == ItemKind.text && font != defaultFont) 'font': font.key,
         if (kind == ItemKind.text && color != ItemColor.ink) 'color': color.name,
         if (unbound) 'unbound': true,
+        if (parked) 'parked': true,
         if (kind == ItemKind.photo) 'photo': photo?.toJson(),
       };
 }

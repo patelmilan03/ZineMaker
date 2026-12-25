@@ -7,7 +7,9 @@ import 'package:zinemaker/data/db/app_database.dart';
 import 'package:zinemaker/data/repositories/image_files.dart';
 import 'package:zinemaker/data/repositories/zine_repository.dart';
 import 'package:zinemaker/domain/core/config.dart';
+import 'package:zinemaker/domain/core/decor.dart';
 import 'package:zinemaker/domain/core/layout.dart';
+import 'package:zinemaker/domain/core/looks.dart';
 import 'package:zinemaker/domain/core/model.dart';
 import 'package:zinemaker/domain/core/rich_text.dart';
 import 'package:zinemaker/platform/images/images.dart';
@@ -345,6 +347,97 @@ void main() {
       c.undo();
       await c.flush();
       expect((await repo.get('z1'))!.pages[2].caption, '');
+    });
+  });
+
+  group('styles, looks, stickers and drawing (#230)', () {
+    test('a page style points at the first empty place, whose photo moves inside it', () {
+      final c = make()..select(2);
+      c.setPhoto(2, 'a');
+      c.setStyle(PageStyle.stacked);
+      expect((c.inLayout, c.photo), (true, null));
+      final id = c.item!.id, box = c.item!.frac;
+      c.setItemPhoto(2, id, 'b');
+      c.editPhoto((p) => p.copyWith(panX: 9));
+      expect(c.photo!.panX, lessThan(9)); // kept inside its place
+      expect(c.item!.frac, box);
+      c.removePhoto();
+      expect((c.item!.id, c.photo), (id, null)); // the place stays
+      c.undo();
+      expect(c.item!.photo!.imageId, 'b');
+    });
+
+    test('a photo across both pages is one photo, whichever half is edited', () {
+      final c = make()..select(2);
+      c.setPhoto(2, 'a');
+      c.setStyle(PageStyle.across);
+      expect(c.photoCount, 1);
+      c.select(3);
+      c.editPhoto((p) => p.copyWith(zoom: 2));
+      c.setPageBleed(true);
+      expect((c.zine.pages[1].photo!.zoom, c.zine.pageFullBleed(2)), (2, true));
+    });
+
+    test('a new photo keeps the look, and one look for all is one step', () {
+      final c = make()..select(2);
+      c.setPhoto(2, 'a');
+      c.setPhoto(4, 'b');
+      c.select(2);
+      c.setLook(const LookSettings(look: PhotoLook.halftone, dot: 0.6));
+      c.setPhoto(2, 'c');
+      expect((c.photo!.look.look, c.photo!.look.dot), (PhotoLook.halftone, 0.6));
+      c.setLookEverywhere(const LookSettings(look: PhotoLook.bw));
+      expect([c.zine.pages[1].photo!.look.look, c.zine.pages[3].photo!.look.look], everyElement(PhotoLook.bw));
+      c.undo();
+      expect((c.zine.pages[1].photo!.look.look, c.zine.pages[3].photo!.look.look), (PhotoLook.halftone, null));
+    });
+
+    test('a sticker is added, copied, brought to the front and removed', () {
+      final c = make()..select(2);
+      c.openTray(Tray.stickers);
+      c.addSticker('star');
+      final star = c.sticker!.id;
+      expect(c.tray, Tray.stickers); // stays open for the next one
+      c.addSticker('heart');
+      c.selectSticker(2, star);
+      c.stickerToFront();
+      expect(c.page.stickers.last.id, star);
+      c.copySticker();
+      expect((c.page.stickers.length, c.sticker!.kind), (3, 'star'));
+      c.removeSticker();
+      expect((c.page.stickers.length, c.sticker), (2, null));
+    });
+
+    test('a drag of a sticker is one undo step, and back lets go of it', () {
+      final c = make()..select(2);
+      c.addSticker('star');
+      final x = c.sticker!.x;
+      c.updateSticker((s) => moveSticker(s, 0.1, 0), live: true);
+      c.updateSticker((s) => moveSticker(s, 0.1, 0), live: true);
+      c.endLive();
+      expect(c.sticker!.x, closeTo(x + 0.2, 1e-9));
+      c.undo();
+      expect(c.sticker!.x, x);
+      expect(c.closeOne(), isTrue);
+      expect(c.sticker, isNull);
+      expect(c.closeOne(), isFalse);
+    });
+
+    test('one rub of the eraser is one undo step, and drawing goes on over the next page', () {
+      final c = make()..select(2);
+      c.openTray(Tray.draw);
+      for (final y in [0.2, 0.5]) {
+        c.addStroke(2, Stroke(tool: StrokeTool.pen, color: '#141614', width: 0.01, points: [0.1, y, 0.9, y]));
+      }
+      expect(c.rubOut(2, 0.5, 0.35), isFalse);
+      expect(c.rubOut(2, 0.5, 0.2), isTrue);
+      expect(c.rubOut(2, 0.5, 0.5), isTrue);
+      c.endLive();
+      expect(c.page.drawing, isEmpty);
+      c.undo();
+      expect(c.page.drawing, hasLength(2));
+      c.goSpread(2);
+      expect(c.tray, Tray.draw);
     });
   });
 }
