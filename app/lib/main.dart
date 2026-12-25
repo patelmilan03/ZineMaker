@@ -5,6 +5,7 @@ import 'package:posthog_flutter/posthog_flutter.dart';
 import 'data/services/app_services.dart';
 import 'data/services/posthog_setup.dart';
 import 'domain/core/config.dart';
+import 'platform/monitoring/monitoring.dart';
 import 'ui/core/app_providers.dart';
 import 'ui/core/theme.dart';
 import 'ui/core/theme_controller.dart';
@@ -14,11 +15,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final services = await AppServices.open();
   await loadSavedTheme(services.repo);
-  await loadUsageStatsChoice(services.repo);
-  runApp(ProviderScope(
-    overrides: [appServicesProvider.overrideWithValue(services)],
-    child: const ZineMakerApp(),
-  ));
+  await runWithMonitoring(() async {
+    // Inside, so PostHog's error handler sits on top of Sentry's: switching
+    // usage statistics off then puts Sentry's back.
+    await loadUsageStatsChoice(services.repo);
+    runApp(ProviderScope(
+      overrides: [appServicesProvider.overrideWithValue(services)],
+      child: const ZineMakerApp(),
+    ));
+  });
 }
 
 class ZineMakerApp extends StatefulWidget {

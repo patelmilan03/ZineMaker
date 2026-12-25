@@ -80,6 +80,7 @@ repository secret**:
 | `KEYSTORE_PASSWORD` | the keystore password |
 | `KEY_PASSWORD` | the key password (same as above if you pressed Enter) |
 | `KEY_ALIAS` | `zinemaker` |
+| `SENTRY_DSN_APP` | the DSN of the Android Sentry project. Optional: without it crash reports are off (docs/deploy.md). |
 | `DISCORD_WEBHOOK_URL` | a Discord webhook URL (channel → Edit Channel → Integrations → Webhooks → New Webhook → Copy URL). Optional: without it the ping is skipped. |
 
 ### 3. Check it

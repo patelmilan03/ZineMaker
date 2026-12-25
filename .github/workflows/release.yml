@@ -92,13 +92,22 @@ jobs:
       # arm64 only + split-per-abi keeps the APK small; obfuscation strips Dart
       # symbols (kept in build/symbols for `flutter symbolize`). versionCode is
       # the run number so every build installs over the previous one.
+      # Without SENTRY_DSN_APP the APK is built with crash reports off, and without
+      # POSTHOG_PROJECT_TOKEN with no usage statistics and no switch for them.
       - name: Build release APK
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN_APP }}
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+          TAG: ${{ github.ref_name }}
         run: |
           flutter build apk --release \
             --target-platform android-arm64 \
             --split-per-abi \
             --obfuscate --split-debug-info=build/symbols \
-            --build-number=${{ github.run_number }}
+            --build-number=${{ github.run_number }} \
+            --dart-define=APP_VERSION="$TAG" \
+            --dart-define=SENTRY_DSN="$SENTRY_DSN" \
+            --dart-define=POSTHOG_PROJECT_TOKEN="$POSTHOG_PROJECT_TOKEN"
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/zinemaker-${{ github.ref_name }}.apk"
           ls -lh dist/
