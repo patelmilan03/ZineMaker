@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../data/services/posthog_setup.dart';
 import '../../data/services/pro_service.dart';
 import '../../domain/core/config.dart';
 import '../../domain/core/model.dart';
@@ -69,31 +70,60 @@ void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId
             mini == null ? openFoldSteps(context, mini: true) : openFoldHelp(context, mini);
           }),
         ),
-        ListItem(icon: 'lock', title: 'Privacy', onTap: () => go(() => openPrivacy(context))),
+        ListItem(icon: 'lock', title: 'Privacy', onTap: () => go(() => openPrivacy(context, ref))),
         ListItem(icon: 'book', title: 'About', note: 'Version $appVersion', onTap: () => go(() => openAbout(context))),
       ]);
     },
   );
 }
 
-void openPrivacy(BuildContext context) => showZmSheet<void>(
+void openPrivacy(BuildContext context, WidgetRef ref) => showZmSheet<void>(
       context,
       title: 'Privacy',
       builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final line in const [
-          'Your zines and photos are kept on this phone. We never receive them.',
+          'Your zines and photos are kept on this phone. We hold no copy of them.',
           'If your phone’s own backup is on, Android may include them in the backup in your Google account.',
           'You don’t need an account, and there are no ads. Making, printing and folding work in flight mode.',
           'A file only leaves the phone when you print, save or share it.',
           'Deleting the app deletes your zines, so save the ones you want to keep.',
         ])
           Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(line)),
+        if (usageStatsAvailable) _UsageStatsSwitch(onChanged: (on) => setUsageStatsAllowed(ref.read(appServicesProvider).repo, on)),
         Wrap(spacing: 16, children: [
           LinkButton(label: 'Privacy policy', color: Zm.ink, onPressed: () => _openSite('privacy')),
           LinkButton(label: 'Terms of use', color: Zm.ink, onPressed: () => _openSite('terms')),
         ]),
       ]),
     );
+
+/// "Allow usage statistics": on until the person turns it off.
+class _UsageStatsSwitch extends StatelessWidget {
+  const _UsageStatsSwitch({required this.onChanged});
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: usageStatsAllowed,
+        builder: (context, on, _) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: SwitchListTile(
+            key: const Key('usage-stats'),
+            contentPadding: EdgeInsets.zero,
+            title: Text('Allow usage statistics', style: zmLabel),
+            subtitle: Text(
+              'Sends which screens you open and what you make, plus error reports. These can quote words from a zine, but never hold your photos.',
+              style: zmNoteInk,
+            ),
+            thumbColor: WidgetStatePropertyAll(on ? Zm.onAction : Zm.text2),
+            trackColor: WidgetStatePropertyAll(on ? Zm.action : Zm.sunken),
+            trackOutlineColor: WidgetStatePropertyAll(on ? Zm.action : Zm.text2),
+            value: on,
+            onChanged: onChanged,
+          ),
+        ),
+      );
+}
 
 void openAbout(BuildContext context) => showZmSheet<void>(
       context,

@@ -5,6 +5,9 @@
         android:label="AmaaZine"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- PostHog is set up manually from Dart (lib/data/services/posthog_setup.dart),
+             so disable the SDK's native auto-init. -->
+        <meta-data android:name="com.posthog.posthog.AUTO_INIT" android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
