@@ -1,0 +1,11 @@
+/* The page for unknown addresses (404.html). No script, so it always wears the default mat. */
+@import '@fontsource-variable/anek-latin/wdth.css';
+@import './app.css';
+
+body { display: grid; align-items: center; overflow: auto; }
+main { width: 100%; max-width: 720px; margin: 0 auto; padding: 48px 24px; }
+h1 { margin: 0; font-size: clamp(50px, 9vw, 96px); font-stretch: 122%; line-height: 0.9; letter-spacing: -0.025em; }
+p { margin: 26px 0 0; max-width: 30em; font-size: 21px; color: var(--mat-pale); }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.links .btn { text-decoration: none; }
+.links .secondary { color: var(--on-mat); }
