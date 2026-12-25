@@ -277,6 +277,7 @@ Every decision Milan approves lands here: context, options, the decision and its
 **Options.** PostHog anonymous · Firebase / Google Analytics · Plausible (visits only).
 **Decision.** PostHog (EU hosting; changed to US by Milan on 2026-12-25, #258) on the website (cookieless, in-memory persistence) and in the app, configured never to identify a person: no user id, no person profiles. A short, fixed list of events (e.g. zine created, PDF exported, Pro prompt shown, Pro bought) defined in one place in each codebase.
 **Changed for Android** (Milan, 2026-12-25, #261). The app uses PostHog's SDK, which also sends screens, unfiltered error reports and, for someone signed in, their account id and email. All of it is off until the person turns on "Allow usage statistics" under Privacy.
+**Changed for the website** (Milan, 2026-12-25, #272). Each browser keeps a random id in localStorage and sends which screens are opened, so PostHog can show funnels, paths and stickiness. Still no cookies, account id, email or person profiles. On by default; "Allow usage statistics" turns it off and deletes the id.
 **Consequences.** Sentry and PostHog accounts are needed (created only with Milan's go-ahead). Both go on the privacy page.
 
 ---

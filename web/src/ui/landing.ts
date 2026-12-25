@@ -1,6 +1,7 @@
 // Front page. Every visitor to the site starts here: a sheet of paper on a
 // desk is folded into a zine as the page scrolls (desk/opening.ts), then what
 // the app does.
+import { usageStatsSwitch } from './usagestats.ts';
 import { inView, stagger } from 'motion';
 import { animate } from 'motion/mini';
 import { h, openSheet, reducedMotion } from './dom.ts';
@@ -39,6 +40,7 @@ export function openPrivacy(): void {
     body: [
       h('p', { text: 'Your zines and photos stay on this device. They are never uploaded, and print files are made here too.' }),
       h('p', { text: 'You don’t need an account, and there are no ads and nothing to buy. If you clear this browser’s data, your zines go with it, so export the ones you want to keep.' }),
+      usageStatsSwitch(),
       h('p', {}, h('a', { class: 'link-btn', href: '/privacy', target: '_blank', rel: 'noopener', text: 'Privacy policy' }), ' ', h('a', { class: 'link-btn', href: '/terms', target: '_blank', rel: 'noopener', text: 'Terms of use' })),
     ],
   });

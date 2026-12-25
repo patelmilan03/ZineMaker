@@ -42,7 +42,7 @@ Every push then builds automatically, and each branch gets its own preview URL.
 - Check the headers: `curl -I https://<site>.pages.dev/` shows `content-security-policy`.
 - A custom domain waits for the name check (milestones M11).
 
-## Anonymous counts on the website (PostHog)
+## Usage statistics on the website (PostHog)
 
 Off until a project key is set. The privacy page (`web/public/privacy.html`) says what is counted, so it must be live first.
 
@@ -50,7 +50,7 @@ Off until a project key is set. The privacy page (`web/public/privacy.html`) say
 - **Key:** Cloudflare Pages → Settings → Environment variables → Production: `VITE_POSTHOG_KEY`. Leave Preview empty, so previews aren't counted. It is read at build time, so redeploy after setting it.
 - **Android:** GitHub secret `POSTHOG_PROJECT_TOKEN`, the same project key. The next release build picks it up, and the app then shows the "Allow usage statistics" switch (off by default).
 
-What is sent is decided in `web/src/app/analytics.ts`: `visit`, `zine started`, and `zine exported` with the format and file type. Copies, test sheets, and the tour's own export are not counted. Every event gets a new random id, so PostHog shows totals and can't show unique or returning visitors on the website.
+What is sent is decided in `web/src/app/analytics.ts`: `visit`, `$screen` with a fixed screen name, `zine started`, and `zine exported` with the format and file type. Copies, test sheets, and the tour's own export are not counted. Each browser keeps one random id (`zm-stats-id` in localStorage), so PostHog can show funnels, paths and stickiness (#272). The "Allow usage statistics" switch in the menu and in the front page's Privacy sheet deletes the id and stops everything. It is on by default and shows only in builds with a key.
 
 ## Crash reports (Sentry)
 

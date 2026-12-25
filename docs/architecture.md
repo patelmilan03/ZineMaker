@@ -140,7 +140,7 @@ Planned changes:
 
 ## 9. Analytics and crashes (D8)
 - **Sentry** (Flutter and browser SDKs) for crashes and errors. Personal data, zine text and file paths are stripped before sending.
-- **PostHog** for cookieless website visits and anonymous app events: no identity and no person profiles. A short fixed list of events.
+- **PostHog** for usage statistics, on by default with a switch to turn them off. The website sends a short fixed list of events with a random id per browser, and never who is signed in. The Android app sends more (D8b).
 
 ## 10. Hosting, CI and tests (D9)
 - **Website:** Cloudflare Pages, with a preview per branch. It uses `*.pages.dev` until the name check, then the bought domain.
@@ -161,7 +161,7 @@ Planned changes:
 | RevenueCat, Google Play, Paddle/Stripe | Purchase and Firebase user id | Zine content |
 | AdMob / AdSense | Standard ad requests; personalised only with consent | Zine content, photos |
 | Sentry | Stack traces, device info, scrubbed messages | Zine text, photos, file names |
-| PostHog | Anonymous events, cookieless page views | Identity, zine content |
+| PostHog | Events and screen names with a random id per browser or phone. Android also sends error reports, and the account id and email of someone signed in | Photos, zine names. From the website also any identity or zine text |
 
 ## 12. Still open (see `open-questions.md`)
 
