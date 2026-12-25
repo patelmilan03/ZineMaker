@@ -22,6 +22,7 @@ export const ANALYTICS_HOST = 'https://us.i.posthog.com';
 
 const ID_KEY = 'zm-stats-id';
 const OFF_KEY = 'zm-stats-off';
+const TOLD_KEY = 'zm-stats-told';
 
 /** What the charts call each screen. Written out, so an address or a zine's id can't end up here. */
 const SCREENS: Record<Route['name'], string> = {
@@ -47,6 +48,7 @@ export const usageStatsAvailable = (): boolean => projectKey() !== '';
 // Where the browser won't save, both last until the page closes.
 let heldId: string | null = null;
 let heldOff = false;
+let heldTold = false;
 
 /** On until the person turns it off. Read every time, so a change in another tab counts here too. */
 export function usageStatsAllowed(): boolean {
@@ -69,6 +71,26 @@ export function setUsageStatsAllowed(on: boolean): void {
       localStorage.setItem(OFF_KEY, '1');
       heldOff = false; // saved, so the saved choice decides from here, in every tab
     }
+  } catch {
+    // not saved; applies until the page closes
+  }
+}
+
+/** Should the first-visit notice still show? Not once it is answered, or once statistics are off. */
+export function usageStatsUntold(): boolean {
+  if (!usageStatsAvailable() || !usageStatsAllowed() || heldTold) return false;
+  try {
+    return localStorage.getItem(TOLD_KEY) === null;
+  } catch {
+    return true;
+  }
+}
+
+/** The person has answered the notice, or found the switch without it. */
+export function setUsageStatsTold(): void {
+  heldTold = true;
+  try {
+    localStorage.setItem(TOLD_KEY, '1');
   } catch {
     // not saved; applies until the page closes
   }

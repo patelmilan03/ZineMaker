@@ -24,7 +24,7 @@ import { startTour, tourActive, tourWentTo } from '../ui/tour.ts';
 import { THEMES, applyMode, applyTheme, currentMode, currentTheme, type Mode, type Theme } from './theme.ts';
 import { applyToolbar, currentToolbar, type ToolbarStyle } from './toolbar.ts';
 import { count } from './analytics.ts';
-import { usageStatsSwitch } from '../ui/usagestats.ts';
+import { usageStatsNotice, usageStatsSwitch } from '../ui/usagestats.ts';
 
 export type ScreenName = Route['name'];
 
@@ -197,6 +197,7 @@ export const app = {
     }
     current = { name, host, api: null };
     if (prev?.name !== name) count({ name: 'screen', screen: name });
+    usageStatsNotice(name);
     if (name !== 'landing') await firstSamples();
     let api: ScreenApi | null = null;
     try {

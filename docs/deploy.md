@@ -56,7 +56,7 @@ Off until a project key is set. The privacy page (`web/public/privacy.html`) say
 - **Key:** Cloudflare Pages → Settings → Environment variables → Production: `VITE_POSTHOG_KEY`. Leave Preview empty, so previews aren't counted. It is read at build time, so redeploy after setting it.
 - **Android:** GitHub secret `POSTHOG_PROJECT_TOKEN`, the same project key. The next release build picks it up, and the app then shows the "Allow usage statistics" switch (on by default).
 
-What is sent is decided in `web/src/app/analytics.ts`: `visit`, `$screen` with a fixed screen name, `zine started`, and `zine exported` with the format and file type. Copies, test sheets, and the tour's own export are not counted. Each browser keeps one random id (`zm-stats-id` in localStorage), so PostHog can show funnels, paths and stickiness (#272). The "Allow usage statistics" switch in the menu and in the front page's Privacy sheet deletes the id and stops everything. It is on by default and shows only in builds with a key.
+What is sent is decided in `web/src/app/analytics.ts`: `visit`, `$screen` with a fixed screen name, `zine started`, and `zine exported` with the format and file type. Copies, test sheets, and the tour's own export are not counted. Each browser keeps one random id (`zm-stats-id` in localStorage), so PostHog can show funnels, paths and stickiness (#272). The "Allow usage statistics" switch in the menu and in the front page's Privacy sheet deletes the id and stops everything. It is on by default. The switch and the first-visit notice show only in builds with a key, so not in previews: run `npm run dev` with any made-up `VITE_POSTHOG_KEY` to see them.
 
 ## Crash reports (Sentry)
 

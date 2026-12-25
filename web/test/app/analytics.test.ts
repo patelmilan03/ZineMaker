@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { afterEach, expect, test, vi } from 'vitest';
-import { ANALYTICS_HOST, analyticsBody, count, setUsageStatsAllowed, usageStatsAllowed, usageStatsAvailable, type AnalyticsEvent } from '../../src/app/analytics.ts';
+import { ANALYTICS_HOST, analyticsBody, count, setUsageStatsAllowed, setUsageStatsTold, usageStatsAllowed, usageStatsAvailable, usageStatsUntold, type AnalyticsEvent } from '../../src/app/analytics.ts';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -87,6 +87,19 @@ test('a browser that will not save still counts, and off holds until the page cl
   count({ name: 'visit' });
   expect(fetch).toHaveBeenCalledTimes(2);
   setUsageStatsAllowed(true);
+});
+
+test('the notice shows until it is answered, and never without a key or once statistics are off', () => {
+  stubStorage();
+  vi.stubEnv('VITE_POSTHOG_KEY', '');
+  expect(usageStatsUntold()).toBe(false);
+  vi.stubEnv('VITE_POSTHOG_KEY', 'k');
+  expect(usageStatsUntold()).toBe(true);
+  setUsageStatsAllowed(false);
+  expect(usageStatsUntold()).toBe(false);
+  setUsageStatsAllowed(true);
+  setUsageStatsTold();
+  expect(usageStatsUntold()).toBe(false);
 });
 
 test('nothing is sent or saved without a key', () => {
