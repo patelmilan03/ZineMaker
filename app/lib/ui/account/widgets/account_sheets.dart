@@ -8,6 +8,10 @@ import '../../core/app_providers.dart';
 import '../../core/theme.dart';
 import '../../core/zm_widgets.dart';
 
+/// Whether the account sheet says if the account has Pro. Off while the app is
+/// fully free, like sign-in in the menu.
+const showProStatus = false;
+
 /// Opens sign-in, or the account when someone is signed in.
 Future<void> openAccount(BuildContext context, WidgetRef ref) async {
   final current = await ref.read(appServicesProvider).account.load();
@@ -252,15 +256,16 @@ class _AccountState extends ConsumerState<_Account> {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ListItem(icon: 'user', title: widget.status.email, sub: 'Signed in'),
-        ListItem(
-          icon: 'sparkle',
-          title: widget.status.pro || (ref.watch(libraryProvider).value?.pro ?? false) ? 'Pro is active' : 'No Pro yet',
-          sub: widget.status.pro
-              ? 'From this account'
-              : (ref.watch(libraryProvider).value?.pro ?? false)
-                  ? 'From the Pro key on this device'
-                  : 'This account doesn’t have Pro',
-        ),
+        if (showProStatus)
+          ListItem(
+            icon: 'sparkle',
+            title: widget.status.pro || (ref.watch(libraryProvider).value?.pro ?? false) ? 'Pro is active' : 'No Pro yet',
+            sub: widget.status.pro
+                ? 'From this account'
+                : (ref.watch(libraryProvider).value?.pro ?? false)
+                    ? 'From the Pro key on this device'
+                    : 'This account doesn’t have Pro',
+          ),
         const SizedBox(height: 8),
         Text('Signing out keeps your zines on this device.', style: zmNoteInk),
         const SizedBox(height: 12),
