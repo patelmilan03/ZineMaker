@@ -8,6 +8,7 @@ import 'package:zinemaker/domain/core/config.dart';
 import 'package:zinemaker/domain/core/imposition.dart';
 import 'package:zinemaker/domain/core/layout.dart';
 import 'package:zinemaker/domain/core/model.dart';
+import 'package:zinemaker/domain/core/title_ink.dart';
 import 'package:zinemaker/domain/core/rich_text.dart';
 import 'package:zinemaker/platform/images/images.dart';
 import 'package:zinemaker/platform/render/render.dart';
@@ -42,6 +43,22 @@ void main() {
 
   final zine = goldenCases().firstWhere((c) => c.name == 'booklet-8-a4').zine;
   const k = 150 / 25.4; // 150 DPI keeps the tests quick
+
+  test('the photo behind the title is what decides black or white (#249)', () async {
+    Future<ImageSource> photo(int bottom) async {
+      final rec = ui.PictureRecorder();
+      final c = ui.Canvas(rec);
+      c.drawRect(const ui.Rect.fromLTWH(0, 0, 100, 60), ui.Paint()..color = const ui.Color(0xFF808080));
+      c.drawRect(const ui.Rect.fromLTWH(0, 60, 100, 82), ui.Paint()..color = ui.Color(bottom));
+      return ImageSource(await rec.endRecording().toImage(100, 142), 100, 142);
+    }
+
+    final cover = zine.withPageBleed(1, true);
+    final snow = await photo(0xFFFFFFFF), night = await photo(0xFF000000);
+    expect(inkOn(meanLuminance((await photoUnderTitle(cover, (_) => snow))!)), TitleInk.black);
+    expect(inkOn(meanLuminance((await photoUnderTitle(cover, (_) => night))!)), TitleInk.white);
+    expect(await photoUnderTitle(cover, (_) => null), isNull);
+  });
 
   test('Courier Prime draws every character 1228/2048 em wide, as textfit assumes', () {
     const sample = 'The quick brown fox, ĀčĘ ŵ!';

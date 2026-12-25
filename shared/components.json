@@ -535,6 +535,21 @@
       ]
     },
     {
+      "name": "Help note",
+      "web": [
+        ".help-btn",
+        ".help-note"
+      ],
+      "flutter": []
+    },
+    {
+      "name": "Page style tile",
+      "web": [
+        ".page-styles"
+      ],
+      "flutter": []
+    },
+    {
       "name": "Sheet",
       "web": [
         ".sheet"

@@ -146,6 +146,72 @@ void main() {
     });
   });
 
+  group('title colour follows the cover photo (#249)', () {
+    late int shade; // grey level of the photo behind the title
+    late int checks;
+    EditorController cover() {
+      shade = 255;
+      checks = 0;
+      final z = _booklet().withFullBleed(true).copyWith(titleStyle: TitleStyle.white);
+      return EditorController(
+        zine: z,
+        repo: repo,
+        clock: () => now,
+        imageSize: (_) => (w: 1600.0, h: 1067.0),
+        pixelsUnderTitle: (_) async {
+          checks++;
+          return [shade, shade, shade, 255];
+        },
+      );
+    }
+
+    test('black on a light photo, white on a dark one, in one undo step', () async {
+      final c = cover();
+      c.setPhoto(1, 'light');
+      await pumpEventQueue();
+      expect(c.zine.titleInk, TitleInk.black);
+      shade = 0;
+      c.setPhoto(1, 'dark');
+      await pumpEventQueue();
+      expect(c.zine.titleInkOrDefault, TitleInk.white);
+      c.undo();
+      expect(c.zine.pages.first.photo!.imageId, 'light');
+      expect(c.zine.titleInk, TitleInk.black);
+      c.undo();
+      expect(c.zine.pages.first.photo, isNull);
+      expect(c.canUndo, isFalse);
+    });
+
+    test('a colour picked by hand stays until Auto is chosen again', () async {
+      final c = cover();
+      c.setTitleInk(TitleInk.white);
+      c.setPhoto(1, 'light');
+      await pumpEventQueue();
+      expect(c.zine.titleInkOrDefault, TitleInk.white);
+      expect(checks, 0);
+      c.setTitleInk(null);
+      await pumpEventQueue();
+      expect(c.zine.titleInk, TitleInk.black);
+      expect(c.zine.titleInkFixed, isNull);
+    });
+
+    test('typing or changing another page does not check again', () async {
+      final c = cover();
+      c.setText(TextField.title, 'Hello');
+      c.setPhoto(2, 'i2');
+      await pumpEventQueue();
+      expect(checks, 0);
+    });
+
+    test('a cover saved right away has its colour', () async {
+      final c = cover();
+      c.setPhoto(1, 'light');
+      await c.flush();
+      expect(c.zine.titleInk, TitleInk.black);
+      expect(c.status, SaveStatus.saved);
+    });
+  });
+
   group('photos', () {
     test('adding a photo is undoable; its file stays until the editor closes', () async {
       await repo.images.putImage(_img('i1'));

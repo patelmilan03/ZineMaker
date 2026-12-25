@@ -1,6 +1,6 @@
 // Short tips on the real screens, each shown once (Penpot page 16). They
 // replace the step-by-step tour: one card per screen, and a way to turn them
-// all off. "Show the tips again" in the menu starts over.
+// all off. "Replay the tips" in the menu starts over.
 
 import 'dart:async';
 

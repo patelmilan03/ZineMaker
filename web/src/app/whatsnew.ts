@@ -19,9 +19,9 @@ export const RELEASES: readonly Release[] = [
     items: [
       { icon: 'palette', title: 'A new look', text: 'Your zines now lie on a cutting mat. Choose from nine colour themes, day or night, in the Menu.' },
       { icon: 'pages', title: 'More ways to fold', text: 'Make an accordion, a single folio, or a mini-zine with a poster on the back.' },
-      { icon: 'image', title: 'One photo across two pages', text: 'In the editor, spread a photo over both facing pages.' },
+      { icon: 'layout', title: 'Page styles', text: 'Put up to four photos on a page, or spread one across both facing pages.' },
       { icon: 'fold', title: 'A clearer fold guide', text: 'One fold at a time, with your own pages on the sheet.' },
-      { icon: 'text', title: 'Cover titles on a label', text: 'Pick Label as the title style, and the title reads well on any photo.' },
+      { icon: 'text', title: 'Cover titles you can read', text: 'Put the title on a label, or let it turn black or white to suit the photo.' },
     ],
   },
 ];

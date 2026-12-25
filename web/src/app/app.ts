@@ -3,7 +3,7 @@
 import { h, icon, toast, openSheet, closeAllSheets, confirmDialog, promptDialog, reducedMotion, segmented } from '../ui/dom.ts';
 import * as store from './storage.ts';
 import { isAllowed, isProFeature, APP, FORMATS, TEXT_LIMITS, type FormatKey } from '../core/config.ts';
-import { changeFormat, duplicateZine, imageIdsOf, formatLabel, type Zine } from '../core/model.ts';
+import { canChangePages, changeFormat, duplicateZine, imageIdsOf, formatLabel, type Zine } from '../core/model.ts';
 import { printableOnly } from '../core/charset.ts';
 import { copyImage, removeImage, useImageStore } from '../images/images.ts';
 import { ensureFonts } from '../render/fonts.ts';
@@ -301,42 +301,13 @@ export const app = {
   },
 
   /**
-   * Asks for a new format and page count. When pages with content would not
-   * fit, names them and asks to confirm. Null when cancelled or unchanged.
+   * Asks how many pages a stapled booklet has; its format stays (#282). When pages with
+   * content would not fit, names them and asks to confirm. Null when cancelled or unchanged.
    */
-  pickFormat(zine: Zine): Promise<{ format: FormatKey; pageCount: number } | null> {
+  pickPageCount(zine: Zine): Promise<number | null> {
     return new Promise((resolve) => {
-      // A single folio is a booklet of four pages; people pick it by name.
-      let format: FormatKey = zine.format;
       let pageCount = zine.pageCount;
-      let picked: { format: FormatKey; pageCount: number } | null = null;
-      const isFolio = () => format === 'booklet' && pageCount === 4;
-      const card = (key: FormatKey | 'folio', ic: string, title: string, text: string) => {
-        const b = h(
-          'button',
-          { class: 'list-item', type: 'button', 'data-format': key },
-          h('span', { class: 'li-ic' }, icon(ic, 20)),
-          h('span', { class: 'li-copy' }, h('span', { class: 'li-title', text: title }), h('span', { class: 'li-sub', text })),
-        );
-        b.addEventListener('click', () => {
-          if (key === 'folio') {
-            format = 'booklet';
-            pageCount = 4;
-          } else {
-            if (key !== 'booklet' || isFolio()) pageCount = 8;
-            format = key;
-          }
-          sync();
-        });
-        return b;
-      };
-      const cards = [
-        card('mini', 'fold', 'Mini-zine', 'One sheet, 8 small pages. Fold it, make one cut, no staples.'),
-        card('booklet', 'book', 'Stapled booklet', 'Sheets folded in half and stapled on the fold. Pages come in fours.'),
-        card('folio', 'book', 'Single folio', 'One sheet folded in half: four pages, printed on both sides.'),
-        card('accordion', 'pages', 'Accordion', 'Eight tall panels in one long strip, folded back and forth.'),
-        card('poster', 'image', 'Poster zine', 'A mini-zine with a big poster of your cover photo on the back.'),
-      ];
+      let picked: number | null = null;
       const chips = FORMATS.booklet.pageCounts.filter((n) => n >= 8).map((n) => {
         const feature = `pages.${n}`;
         const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false' }, h('span', { text: `${n} pages` }));
@@ -348,34 +319,28 @@ export const app = {
         b.dataset.n = String(n);
         return b;
       });
-      const countRow = h('div', { class: 'group' }, h('p', { class: 'field-label', text: 'Pages' }), h('div', { class: 'chips wrap' }, chips));
-      const apply = h('button', { class: 'btn primary wide', type: 'button', 'data-testid': 'apply-format', text: 'Change format' });
+      const apply = h('button', { class: 'btn primary wide', type: 'button', 'data-testid': 'apply-pages', text: 'Change pages' });
       apply.addEventListener('click', () => {
-        picked = { format, pageCount };
+        picked = pageCount;
         sheet.close();
       });
       const sync = () => {
-        const chosen = isFolio() ? 'folio' : format;
-        cards.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.format === chosen)));
-        cards.forEach((c) => c.classList.toggle('selected', c.dataset.format === chosen));
-        countRow.hidden = chosen !== 'booklet';
         chips.forEach((c) => {
           c.setAttribute('aria-pressed', String(Number(c.dataset.n) === pageCount));
           c.classList.toggle('locked', !app.isAllowed(`pages.${c.dataset.n}`));
         });
-        apply.disabled = format === zine.format && pageCount === zine.pageCount;
+        apply.disabled = pageCount === zine.pageCount;
       };
       const sheet = openSheet({
-        title: 'Change format',
+        title: 'Number of pages',
         body: [
-          h('div', { class: 'list' }, cards),
-          countRow,
+          h('div', { class: 'chips wrap' }, chips),
           h('p', { class: 'note', text: 'The cover and back cover stay. Inner pages keep their order; extra pages are added blank before the back cover.' }),
           apply,
         ],
         onClose: async () => {
           if (!picked) return resolve(null);
-          const lost = changeFormat(zine, picked.format, picked.pageCount).lostPages;
+          const lost = changeFormat(zine, zine.format, picked).lostPages;
           if (lost.length) {
             const list = lost.length === 1 ? `Page ${lost[0]}` : `Pages ${lost.slice(0, -1).join(', ')} and ${lost[lost.length - 1]}`;
             const ok = await confirmDialog({
@@ -393,13 +358,13 @@ export const app = {
     });
   },
 
-  /** Change format from the library (not undoable; the sheet asks first). */
-  async changeFormatFlow(zine: Zine): Promise<void> {
-    const choice = await app.pickFormat(zine);
-    if (!choice) return;
-    const next = changeFormat(zine, choice.format, choice.pageCount).zine;
+  /** Change a booklet's page count from the library (not undoable; the sheet asks first). */
+  async changePagesFlow(zine: Zine): Promise<void> {
+    const count = await app.pickPageCount(zine);
+    if (!count) return;
+    const next = changeFormat(zine, zine.format, count).zine;
     await app.saveZine({ ...next, updatedAt: Date.now() });
-    toast(`Now ${formatName(next)}`);
+    toast(`Now ${count} pages`);
     current?.api?.refresh?.(zine.id);
   },
 
@@ -419,7 +384,7 @@ export const app = {
         item('edit', 'Edit pages', formatLabel(zine), () => app.go('editor', { id: zine.id })),
         item('book', 'Preview in 3D', null, () => app.go('preview', { id: zine.id, from: 'home' })),
         item('rename', 'Rename', null, () => app.renameFlow(zine)),
-        item('pages', 'Change format', `${formatLabel(zine).split(' · ')[0]} · ${zine.pageCount} pages`, () => app.changeFormatFlow(zine)),
+        canChangePages(zine) ? item('pages', 'Number of pages', `${zine.pageCount} pages`, () => app.changePagesFlow(zine)) : null,
         item('copy', 'Duplicate', 'Copies pages and photos', () => app.duplicateFlow(zine)),
         item('fold', 'How to fold', zine.format === 'mini' || zine.format === 'poster' ? 'Step by step in 3D' : 'Step by step', () => app.openFoldHelp(zine.format, zine)),
         item('trash', 'Delete', 'Removes the zine and its photos from this device', () => void app.deleteZineFlow(zine), 'danger'),
@@ -590,14 +555,6 @@ export type App = typeof app;
 function matSwatch(t: Theme): HTMLElement {
   const [mat, ...rest] = t.swatch;
   return h('span', { class: 'theme-sw', 'aria-hidden': 'true', style: { background: mat } }, rest.map((c) => h('i', { style: { background: c } })));
-}
-
-/** "a mini-zine", "an accordion", "a 12-page booklet" */
-function formatName(zine: Zine): string {
-  if (zine.format === 'mini') return 'a mini-zine';
-  if (zine.format === 'accordion') return 'an accordion';
-  if (zine.format === 'poster') return 'a poster zine';
-  return zine.pageCount === 4 ? 'a single folio' : `a ${zine.pageCount}-page booklet`;
 }
 
 function titleFor(name: ScreenName, p: Params): string {

@@ -22,6 +22,7 @@ const List<Release> releases = [
       (icon: 'imagePlus', title: 'A zine from your photos', text: 'Pick up to 8 photos and get a finished draft to change as you like.'),
       (icon: 'book', title: 'Pages that bend', text: 'In the preview, a page turns under your finger and stays where you hold it.'),
       (icon: 'print', title: 'Print or share', text: 'Print from the app, share the file, or save your pages as pictures.'),
+      (icon: 'text', title: 'Cover titles you can read', text: 'Put the title on a label, or let it turn black or white to suit the photo.'),
       (icon: 'fold', title: 'A clearer fold guide', text: 'One fold at a time, with your own pages on the sheet.'),
     ],
   ),

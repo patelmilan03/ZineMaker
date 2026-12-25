@@ -596,7 +596,10 @@ DrawInfo drawPage(
     _drawTextLayout(canvas, t!, k, hexColor(inkColor));
   } else if (t != null && role == PageRole.cover && zine.pageFullBleed(pageNumber)) {
     final style = zine.titleStyleOrDefault;
-    if (style != TitleStyle.none) _drawTextLayout(canvas, t, k, hexColor('#ffffff'), outline: style == TitleStyle.outline);
+    if (style != TitleStyle.none) {
+      final ink = zine.titleInkOrDefault == TitleInk.black ? inkColor : '#ffffff';
+      _drawTextLayout(canvas, t, k, hexColor(ink), outline: style == TitleStyle.outline);
+    }
   } else if (t != null) {
     _drawTextLayout(canvas, t, k, hexColor(inkColor));
   } else if (target == RenderTarget.screen) {
@@ -616,6 +619,31 @@ DrawInfo drawPage(
 
   canvas.restore();
   return info;
+}
+
+/// The cover photo behind the title box as small RGBA pixels, so the title can
+/// be black or white to suit it (#249). Null when no photo is there.
+Future<Uint8List?> photoUnderTitle(Zine zine, GetImage getImage) async {
+  final size = zinePageSize(zine);
+  final boxes = pageBoxes(PageRole.cover, size.widthMm, size.heightMm, fullBleed: zine.pageFullBleed(1));
+  final slot = boxes.photo, title = boxes.title;
+  final photo = zine.pages.first.photo;
+  final src = photo == null ? null : getImage(photo.imageId);
+  if (photo == null || src == null || slot == null || title == null) return null;
+  final k = 48 / size.widthMm;
+  final w = math.max(1, (title.w * k).round()), h = math.max(1, (title.h * k).round());
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  // What shows through a transparent picture.
+  canvas.drawRect(ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), ui.Paint()..color = hexColor(paperColor.print));
+  canvas.translate(-title.x * k, -title.y * k);
+  _drawPhoto(canvas, slot, photo, src, k, null);
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(w, h);
+  picture.dispose();
+  final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  image.dispose();
+  return data?.buffer.asUint8List();
 }
 
 /// Draws a page into a new image [widthPx] wide (height from the page's

@@ -196,16 +196,22 @@ Mobile boards are 390x844; Landing is 1440 wide. Flow "Make a zine" starts at La
 
 The web editor follows the desk site (`ZineMaker-desk-3d`). The bar holds the name, typed in place, the saved state, undo, redo, "3D preview" and "Export". The side panel has three tabs: Page, Background and Whole zine. Under Page, "On this page" lists the photo, words and boxes; the chosen one's tools follow, all together. On phones the last button in the tab row tucks the panel away.
 
+Tools never move while you work (#252, #253). Anything that explains a tool sits behind a "?" beside its name and opens over the panel on hover, keyboard focus or tap. The panel always keeps room for its scrollbar.
+
+A zine's format is chosen when it is made and only shown afterwards; a stapled booklet can still change its number of pages (#282).
+
+"Page style" shows eight small pictures for an inner page: full page, framed, two stacked, side by side, big and small, four, one photo across both pages, and words (#212, #250).
+
 The earlier floating toolbar and one-view-at-a-time panel stay as Menu > Editor tools > Floating toolbar. A new editing tool must be added to both.
 
 ## Editor: "Open book" (locked)
 
 - Web layout (window wider than 760px): spread 760px wide, each page 380px (A5, 148:210). Page tools drawer 350px on the right, 24px gap.
-- Floating toolbar, 1.25 x one page wide, two rows, draggable by a 34px dotted grip (pink on hover); double-click the grip to reset it above the book. Under the book: layout buttons, 9 spread dots, photo strip. Undo / Redo sit in the top bar beside Change format, 3D preview and Export (Export is lime).
-- 9 spreads: [16,1] cover sheet, [2,3] ... [14,15], then [16,1] again, shown at both ends with the tags "Page 16 - Back cover" and "Page 1 - Front cover".
+- Floating toolbar, 1.25 x one page wide, two rows, draggable by a 34px dotted grip (pink on hover); double-click the grip to reset it above the book. Under the book: layout buttons, 9 spread dots, photo strip. Undo / Redo sit in the top bar beside 3D preview and Export (Export is lime).
+- Spreads: the front cover alone, [2,3] ... [14,15], then the back cover alone, each at the size of an inside page (#251). The strip calls them "Cover" and "Back". This replaces the cover sheet that was shown at both ends.
 - Selected page: 6px pink outline inside the page and a pink "Editing page N" tab; the other page dims slightly. Clicking text or a photo selects that page first. Photo drag moves it, scroll zooms. Text is typed directly on the page.
 - Undo/redo snapshots pages and zine settings; quick slider drags merge into one step. Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y.
-- Phone (760px or narrower): still two pages side by side (needed for the two-page full-bleed photo layout). Spread = window width minus 24px. Turn back / Turn page buttons, spread scrubber ("Spread 3 of 9 - pages 4 and 5"), dots, swipe on the page margin. A sideways-scrolling action bar replaces the toolbar; page tools are a bottom sheet (collapsed 104px, open 42% of screen). Tabs: Photo, Text, Page, Zine, Photos. Tapping a page collapses the sheet; "Zoom in on page" shows the spread about 1.9x wide scrolled to the selected page. Top bar: back, title, undo, redo, Export, more (Change format, 3D preview). The mobile layout may still be rethought for small screens.
+- Phone (760px or narrower): still two pages side by side (needed for the two-page full-bleed photo layout). Spread = window width minus 24px. Turn back / Turn page buttons, spread scrubber ("Spread 3 of 9 - pages 4 and 5"), dots, swipe on the page margin. A sideways-scrolling action bar replaces the toolbar; page tools are a bottom sheet (collapsed 104px, open 42% of screen). Tabs: Photo, Text, Page, Zine, Photos. Tapping a page collapses the sheet; "Zoom in on page" shows the spread about 1.9x wide scrolled to the selected page. Top bar: back, title, undo, redo, Export, more (3D preview). The mobile layout may still be rethought for small screens.
 
 ## Adding or changing UI
 

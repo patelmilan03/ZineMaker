@@ -6,6 +6,7 @@ import { inView, stagger } from 'motion';
 import { animate } from 'motion/mini';
 import { h, openSheet, reducedMotion } from './dom.ts';
 import { brandLink } from './brand.ts';
+import { autoScroll } from './autoscroll.ts';
 import { FEATURES, WAYS } from './landingart.ts';
 import { artImage, dropArt, heroZine, readyArt, STARTERS, startWith } from '../art/zines.ts';
 import { createZine, type Zine } from '../core/model.ts';
@@ -22,6 +23,9 @@ const STEPS = [
   { img: 'step2', title: 'Flip through it', text: 'See it as a book before you use any paper.', alt: 'The 3D preview, with a page part way through a turn' },
   { img: 'step3', title: 'Print and fold', text: 'The app shows every fold, and the one cut.', alt: 'The folding guide, showing the printed sheet part way through a fold' },
 ] as const;
+
+/** How long the page takes to play its whole story, in seconds. */
+const PLAY_SECONDS = 25;
 
 /** Is there a graphics chip for the 3D desk? Drawn by the processor alone it takes a minute to appear and stutters. */
 function fastWebGL(): boolean {
@@ -94,6 +98,18 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
       ),
     ),
   );
+  // Plays the whole folding scene. Without the scene, or with less motion asked for, it goes to the steps instead.
+  const watch = h('button', {
+    class: 'btn primary big',
+    type: 'button',
+    text: 'See how a zine is made',
+    onClick: (e: MouseEvent) => {
+      if (e.detail > 1) return; // the second half of a double click
+      if (still || track.classList.contains('flat')) how.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+      else if (play.on) play.stop();
+      else play.start();
+    },
+  });
   const hero = h(
     'div',
     { class: 'lp-hero' },
@@ -102,9 +118,9 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
       { class: 'lp-copy wrap' },
       h('h1', { class: 'lp-h1' }, h('span', { class: 'w1', text: 'Make a zine ' }), h('span', { class: 'w2', text: 'out of one ' }), h('span', { class: 'w3', text: 'sheet of paper' })),
       h('p', { class: 'lp-lede', text: 'AmaaZine is a free web app that turns your photos and words into a little magazine. Flip through it on screen, then print it, fold it and hand it to someone.' }),
-      h('div', { class: 'lp-cta' }, open(), h('span', { text: 'Free, and no sign-up.' })),
+      h('div', { class: 'lp-cta' }, watch, h('span', { text: 'Free, and no sign-up.' })),
     ),
-    h('button', { class: 'lp-cue', type: 'button', onClick: () => page.scrollTo({ top: page.clientHeight, behavior: still ? 'auto' : 'smooth' }) }, h('span', { text: 'Scroll to watch one being made' }), h('i', { 'aria-hidden': 'true' })),
+    h('button', { class: 'lp-cue', type: 'button', onClick: () => page.scrollTo({ top: page.clientHeight, behavior: still ? 'auto' : 'smooth' }) }, h('span', { text: 'Or scroll at your own pace' }), h('i', { 'aria-hidden': 'true' })),
   );
   const mine = app.state.zines.slice().sort((a, b) => b.updatedAt - a.updatedAt);
   const own = mine.some((z) => !z.sample);
@@ -228,6 +244,13 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
 
   // ---------------------------------------------------------- pictures, once the page is up
   let dead = false;
+  const play = autoScroll({
+    scroller: page,
+    end: () => track.offsetHeight - page.clientHeight,
+    seconds: PLAY_SECONDS,
+    hold: () => film.waiting(),
+    button: watch,
+  });
   const theme = currentTheme();
   const fill = deep ? theme.night : theme.day;
   const film = startOpening({
@@ -245,7 +268,12 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
     open: (id) => void app.go('preview', { id, from: 'home' }),
     end,
     // No 3D here: keep the still picture and drop the long scroll.
-    onFlat: () => track.classList.add('flat'),
+    onFlat: () => {
+      const playing = play.on;
+      play.stop();
+      track.classList.add('flat');
+      if (playing) how.scrollIntoView({ block: 'start' });
+    },
   });
   const drawCovers = async () => {
     await ensureFonts();
@@ -279,6 +307,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
   return {
     destroy: () => {
       dead = true;
+      play.stop();
       stop();
       stopDrops.forEach((end) => end());
       seen.disconnect();

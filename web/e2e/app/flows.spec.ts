@@ -75,7 +75,7 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   await (await chooser).setFiles(photo);
   await expect(page.getByRole('button', { name: 'Replace photo' })).toBeVisible();
   await page.getByTestId('open-photo').click();
-  await expect(page.locator('.dpi-line')).toContainText('DPI');
+  await expect(page.locator('.dpi-line')).toContainText('Print quality');
 
   // ---------------------------------------------------------------- text
   await selectPage(page, 'Pages 2–3', 3);
@@ -96,7 +96,7 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   await expect(page.locator('#ctl-caption')).toHaveValue('Hello zine');
   await undo.click();
   await undo.click(); // removes the photo again
-  await selectPage(page, 'Cover sheet, back and front cover', 1);
+  await selectPage(page, 'Front cover', 1);
   await expect(page.getByRole('button', { name: 'Add photo' })).toBeVisible();
   await redo.click();
   await redo.click();
@@ -194,33 +194,38 @@ test('library: open a sample, rename it, duplicate it', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('change format: a booklet becomes a mini-zine, and back in the editor with undo', async ({ page }) => {
+test('a zine keeps its format; a booklet can change its number of pages, with undo (#282)', async ({ page }) => {
   const errors = watchErrors(page);
   await openHome(page);
-  // Samples keep their layout on the free tier, so change a copy of one.
-  // Night Walks is the booklet.
+  // Soft Geometry is a mini-zine: nothing to change.
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Rename/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Change format|Number of pages/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  // Night Walks is a booklet of twelve pages.
   await page.getByRole('button', { name: 'Previous zine' }).click();
   await expect(page.locator('#home-title')).toHaveText('Night Walks');
   await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('button', { name: /Duplicate/ }).click();
-  await expect(page.locator('#home-title')).toHaveText('Night Walks copy');
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('button', { name: /Change format/ }).click();
-  await page.locator('.sheet [data-format="mini"]').click();
-  await page.getByTestId('apply-format').click();
+  await page.getByRole('button', { name: /Number of pages/ }).click();
+  await expect(page.locator('.sheet [data-format]')).toHaveCount(0);
+  await page.locator('.sheet [data-n="8"]').click();
+  await page.getByTestId('apply-pages').click();
   // Twelve pages into eight: it asks before the extra ones go.
   await page.getByRole('button', { name: 'Remove and change' }).click();
-  await expect(page.locator('.home-meta')).toContainText('8 pages · Mini-zine · A4');
-  // Editor: back to a booklet from the format line, then undo.
+  await expect(page.locator('.home-meta')).toContainText('8 pages · Booklet · A4');
+  // Editor: the format is only shown; the page count changes and undoes.
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.locator('.save-status')).toHaveText('Saved');
   await page.getByTestId('open-zine').click();
-  await page.getByTestId('format-label').click();
-  await page.locator('.sheet [data-format="booklet"]').click();
-  await page.getByTestId('apply-format').click();
   await expect(page.getByTestId('format-label')).toHaveText('Booklet · A4');
+  await expect(page.locator('.panel button', { hasText: 'Format' })).toHaveCount(0);
+  await page.getByTestId('open-pages').click();
+  await page.locator('.sheet [data-n="16"]').click();
+  await page.getByTestId('apply-pages').click();
+  await expect(page.getByTestId('open-pages')).toContainText('16 pages');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(page.getByTestId('format-label')).toHaveText('Mini-zine · A4');
+  await expect(page.getByTestId('open-pages')).toContainText('8 pages');
   expect(errors).toEqual([]);
 });
 
@@ -342,6 +347,10 @@ test('front page: a still picture without a graphics chip, then opens the app', 
   await page.getByRole('button', { name: 'Privacy' }).click();
   await expect(page.locator('.sheet')).toContainText('never uploaded');
   await page.getByRole('button', { name: 'Close' }).click();
+  // With no scene to play, the hero's button goes to the steps.
+  await page.getByRole('button', { name: 'See how a zine is made' }).click();
+  await expect(page.getByRole('heading', { name: 'How it works' })).toBeInViewport();
+  await page.locator('.landing').evaluate((el) => el.scrollTo({ top: 0 }));
   await page.getByRole('button', { name: 'Open the app' }).first().click();
   await expect(page).toHaveURL(/\/library$/);
   await expect(page.locator('.zine3d')).toHaveCount(3, { timeout: 30_000 });
@@ -359,6 +368,45 @@ test('front page: the menu bar leaves on the way down and returns on the way up'
   await expect(bar).toHaveAttribute('data-state', 'paper');
   await scrollBy(-2000);
   await expect(bar).toHaveAttribute('data-state', 'top');
+});
+
+test('front page: the scene plays by itself until the visitor takes over', async ({ page }) => {
+  // Say there is a graphics chip, but keep the 3D scene from arriving: the page then waits for it.
+  await page.addInitScript(() => {
+    const canvas = HTMLCanvasElement.prototype;
+    const context = canvas.getContext as (this: HTMLCanvasElement, ...a: unknown[]) => unknown;
+    const gl = { getExtension: () => null, getParameter: () => 'Test GPU', RENDERER: 0 };
+    canvas.getContext = function (this: HTMLCanvasElement, type: string, o?: object) {
+      return type === 'webgl2' ? gl : context.call(this, type, o);
+    } as typeof canvas.getContext;
+  });
+  await page.route(/\/scene[^/]*\.(ts|js)/, () => {});
+  await page.goto('/');
+  await expect(page.locator('.lp-lay.in')).toHaveCount(1);
+  const top = () => page.locator('.landing').evaluate((el) => el.scrollTop);
+  const isStill = async () => {
+    const at = await top();
+    await page.waitForTimeout(300);
+    expect(await top()).toBe(at);
+  };
+  const watch = page.getByRole('button', { name: 'See how a zine is made' });
+  await isStill();
+  await watch.click();
+  await expect.poll(top).toBeGreaterThan(60);
+  await page.keyboard.press('Shift');
+  await isStill();
+  // From the keyboard, the same button starts it and stops it.
+  const before = await top();
+  await watch.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(top).toBeGreaterThan(before + 60);
+  await page.keyboard.press('Enter');
+  await isStill();
+  // It waits where the pictures end, rather than playing on without the scene.
+  await page.locator('.landing').evaluate((el) => el.scrollTo({ top: 3.3 * el.clientHeight }));
+  await watch.evaluate((el: HTMLElement) => el.click());
+  await expect(page.locator('.lp-desk.late')).toHaveCount(1, { timeout: 15_000 });
+  await isStill();
 });
 
 test('front page: the 3D desk loads', async ({ page }, info) => {

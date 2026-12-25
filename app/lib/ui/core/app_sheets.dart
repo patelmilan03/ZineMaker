@@ -46,7 +46,12 @@ void openMenu(BuildContext context, WidgetRef ref, {void Function(String focusId
         // in from before keeps their way out.
         if (library.value?.accountEmail != null)
           ListItem(icon: 'user', title: 'Account', note: 'Signed in', onTap: () => go(() => openAccount(context, ref))),
-        ListItem(icon: 'info', title: 'Show the tips again', onTap: () => go(() => showTipsAgain(ref.read(appServicesProvider).repo))),
+        ListItem(
+          icon: 'info',
+          title: 'Replay the tips',
+          sub: 'Each screen shows its short tip once more when you open it.',
+          onTap: () => go(() => showTipsAgain(ref.read(appServicesProvider).repo)),
+        ),
         ListItem(
           icon: 'undo',
           title: 'Bring back the samples',

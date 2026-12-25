@@ -209,7 +209,7 @@ void main() {
       await settle(tester);
     }
     await tap(tester, find.byTooltip('Menu'));
-    await tap(tester, find.text('Show the tips again'));
+    await tap(tester, find.text('Replay the tips'));
     await settle(tester, rounds: 24);
     expect(find.byKey(const Key('tip')), findsOneWidget);
     await tap(tester, find.text('Turn tips off'));

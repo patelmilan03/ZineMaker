@@ -154,7 +154,6 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
 .bar-title, .name-btn { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.2; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-sub { margin: 0; font-size: 15px; font-weight: 500; color: var(--mat-pale); display: flex; gap: 8px; white-space: nowrap; overflow: hidden; }
 .bar-sub .fmt { overflow: hidden; text-overflow: ellipsis; }
-.fmt-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
 .name-btn { position: relative; justify-self: start; max-width: 100%; background: none; border: 0; padding: 0; text-align: left; min-height: 28px; }
 .name-btn:hover { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
 .name-btn::after { content: ''; position: absolute; inset: -9px 0; }
@@ -375,6 +374,7 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
 .panel {
   grid-area: panel; background: var(--surface); color: var(--text);
   padding: 14px 16px 10px; height: 38vh; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-gutter: stable; scrollbar-width: thin; /* the tools keep their width whether or not they scroll (#253) */
   display: grid; gap: 16px; align-content: start; grid-auto-rows: max-content;
 }
 .panel-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
@@ -394,6 +394,24 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
 .panel-tab[aria-pressed=true] { background: var(--solid); color: var(--on-solid); }
 .panel .panel-tabs :focus-visible { outline-offset: -5px; }
 .titled { display: grid; gap: 8px; min-width: 0; }
+.titled[hidden], .label-row[hidden] { display: none; }
+.label-row { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.label-row > :first-child { margin: 0; }
+/* The notes sit behind a "?", so showing one never moves the tools (#252) */
+.help-btn { position: relative; flex: none; width: 28px; height: 28px; padding: 0; border: 1.5px solid var(--option-border); background: none; color: var(--text-2); font-size: 16px; font-weight: 700; line-height: 1; }
+.help-btn::after { content: ''; position: absolute; inset: -8px; } /* a finger-sized target */
+.help-btn:hover, .help-btn[aria-expanded=true] { background: var(--solid); color: var(--on-solid); border-color: var(--solid); }
+.help-note { position: fixed; z-index: 60; box-sizing: border-box; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 12px 14px; background: var(--solid); color: var(--on-solid); box-shadow: var(--lift); font-size: 15.5px; font-weight: 500; line-height: 1.4; }
+/* Ready-made page styles (#250) */
+.page-styles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; }
+.page-style { display: grid; align-content: start; justify-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--text); font-size: 14px; font-weight: 600; line-height: 1.15; text-align: center; }
+.ps-pic { display: grid; place-items: center; width: 100%; height: 66px; border: 1.5px solid var(--option-border); background: var(--surface-raised); }
+.ps-pic svg { display: block; height: 48px; max-width: calc(100% - 8px); }
+.page-style:hover .ps-pic { background: var(--sunken); }
+.page-style[aria-pressed=true] .ps-pic { background: var(--solid); border-color: var(--solid); }
+.ps-page { fill: var(--zine-paper); stroke: var(--print-ink); stroke-width: 2; }
+.ps-photo { fill: var(--action); stroke: var(--print-ink); stroke-width: 1.5; }
+.ps-line { fill: none; stroke: var(--print-ink); stroke-width: 2.5; }
 .titled > .field-label, .panel.tabbed .group > .field-label { margin: 0; }
 .titled .film-strip { display: flex; margin: 0; padding: 0 0 6px; }
 .font-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -407,7 +425,7 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
 .group { display: grid; gap: 10px; }
 .nav-rows { display: grid; }
 .nav-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 4px; border: 0; border-bottom: 1.5px solid var(--subtle); background: none; color: var(--text); text-align: left; }
-.nav-row:hover { background: var(--sunken); }
+.nav-row:not(.fixed):hover { background: var(--sunken); }
 .nav-label { font-weight: 700; font-size: 17px; margin-right: auto; }
 .nav-value { font-size: 15.5px; color: var(--text-2); }
 .tool-row { position: sticky; bottom: -10px; z-index: 1; display: flex; margin: 0 -16px -10px; border-top: 1.5px solid var(--border); background: var(--surface); }
@@ -487,7 +505,7 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
 @media (min-width: 760px) and (max-width: 959.98px) { .panel { height: 36vh; padding: 18px 24px 10px; } .tool-row { margin-inline: -24px; } }
 @media (min-width: 960px) {
   .editor-body {
-    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-columns: minmax(0, 1fr) 370px;
     grid-template-rows: minmax(0, 1fr) auto;
     grid-template-areas: 'stage panel' 'strip panel';
   }

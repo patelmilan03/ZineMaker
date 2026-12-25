@@ -669,6 +669,7 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - The front page opens on pictures of that desk (`public/lay`), so there is something to see at once (#233). `src/desk/opening.ts` places them with the scene's own camera (`camera.ts`), flies eight loose photos onto the sheet (`flight.ts`), then lets the 3D desk take over from the same view. For the other eight mats `pictures.ts` swaps the green in the browser. After a change to the desk's objects, light or first camera stops, run `node scripts/desk-pictures.mjs`.
 - The desk's scans are CC0 (Poly Haven, ambientCG). The eight loose photos are CC0 or public domain: [cat](https://stocksnap.io/photo/sleeping-cat-CYUELCXZ74), [kite](https://www.rawpixel.com/image/5901198/photo-image-background-public-domain-kids), [slippers](https://commons.wikimedia.org/wiki/File:White_flip_flops_with_Brazilian_flag.jpg), [umbrella](https://stocksnap.io/photo/red-umbrella-45JIYYO371), [auto](https://www.rawpixel.com/image/3283878/free-photo-image-india-rickshaw-alloy-wheel), [tea](https://commons.wikimedia.org/wiki/File:Green_tea_on_glass.jpg), [crow](https://commons.wikimedia.org/wiki/File:Crow_bird_and_beach_11.jpg), [sunset](https://www.flickr.com/photos/89918055@N05/51345497776).
 - Starters (`src/art/zines.ts`) are ordinary zines: their drawn pictures are stored like the visitor's photos and can be replaced.
+- The hero button plays the scene by scrolling the page (`ui/autoscroll.ts`, #248). Any input stops it, and it waits if the 3D desk is still loading. Without the scene, or with reduced motion, it goes to "How it works".
 - An accordion previews as a strip (`ui/strip3d.ts`), not as a book.
 - One Add photo button, in the panel. The phone scrubber went because the page strip does the same.
 - Delete is in the More menu.
@@ -726,3 +727,12 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - The lists are written by hand, one per platform, because the two get different things: `web/src/app/whatsnew.ts` and `app/lib/data/services/whats_new.dart`. Only changes people would notice go in. A new release with a new id at the top makes it open again.
 - The newest id someone was shown is kept on the device (`meta` key `whatsNewSeen`). Someone who missed several releases sees all of them; someone from before this existed sees only the latest.
 - One thing at a time: the statistics notice (web) and the first tip (Android) wait until it is closed. It does not open over the editor, preview or export.
+
+## D29. Single covers, page styles and the title's colour (#212, #249 to #253, #282)
+
+- The editor shows each cover on its own, at the same size as an inside page. The back-and-front sheet at both ends is gone. The print sheets are unchanged.
+- An inner page has one style out of eight. Two stacked, side by side, big and small, and four always keep the margins; full page is the full-bleed style. Web first; Android gets them separately.
+- A style with fewer places than the page has photos keeps the extra ones as `parked` items: not drawn, not printed, and back in place when a bigger style is picked. A version that doesn't know `parked` draws them where they were.
+- A title written on a full-page cover photo (outline or solid) is black or white. The brightness of the photo behind the title decides, by whichever has the higher WCAG contrast. It is checked after each change to the cover photo, not while typing, so an older cover keeps its colour. The result is stored (`titleInk`) so print and both platforms agree; `titleInkFixed` marks a colour picked by hand. The label is always dark on white and needs no check.
+- The new print goldens have no counterpart in the frozen demo. The page styles are `webOnly` until Android has them; the black titles are compared on both.
+- A zine keeps the format it was made with (Milan, #282). This replaces the format part of "Changing a zine's format or page count" (D19) on the web: the editor shows the format, and the library menu no longer offers to change it. A stapled booklet can still get more or fewer pages from both places. Android still has "Change format".
