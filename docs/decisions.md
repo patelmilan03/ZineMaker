@@ -719,7 +719,7 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - The label cases have print goldens but are not compared with the frozen demo, which has no label.
 - The samples are the same three names with new pages, one list per platform. A line of words under a photo is an added text box, because photo pages have no caption of their own.
 
-## D28. Single covers, page styles and the title's colour (#212, #249 to #253)
+## D29. Single covers, page styles and the title's colour (#212, #249 to #253)
 
 - The editor shows each cover on its own, at the same size as an inside page. The back-and-front sheet at both ends is gone. The print sheets are unchanged.
 - An inner page has one style out of eight. Two stacked, side by side, big and small, and four always keep the margins; full page is the full-bleed style. Web first; Android gets them separately.
