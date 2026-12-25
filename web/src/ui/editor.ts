@@ -23,6 +23,7 @@ import {
   setSpanSpread,
   syncSpanPhotos,
   isSpanSpread,
+  syncSpanFrame,
   spreadLeft,
   pageFullBleed,
   setPageBleed,
@@ -86,7 +87,15 @@ interface View {
 type Gesture =
   | { type: 'tap' | 'pan' | 'none'; x: number; y: number; canPan: boolean; panX: number; panY: number }
   | { type: 'pinch'; d0: number; z0: number }
-  | { type: 'item' | 'resize'; id: string; x: number; y: number; from: { x: number; y: number; w: number; h: number }; moved: boolean };
+  | { type: 'item' | 'resize'; p: number; id: string; x: number; y: number; from: { x: number; y: number; w: number; h: number }; moved: boolean };
+
+/** The fingers down on a page and what they are doing. */
+interface Touch {
+  pointers: Map<number, { x: number; y: number }>;
+  g: Gesture | null;
+}
+
+const newTouch = (): Touch => ({ pointers: new Map(), g: null });
 
 type PanelView = 'page' | 'photo' | 'text' | 'background' | 'zine';
 type TextField = 'title' | 'caption' | 'body' | 'backText';
@@ -105,6 +114,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   let selected = clamp(params.page || 1, 1, zine.pageCount);
   let spreadIdx = spreadFor(selected);
   let views: View[] = [];
+  let panelPage: Page | null = null; // the page the panel's tools change
   let selItem: string | null = null; // the added text/photo being edited
   /** What the panel is about (#122). A selected box (`selItem`) takes over from `view`. */
   let view: PanelView = 'page';
@@ -227,13 +237,15 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   /** A committed edit: one undo step (merged with the last if `key` matches), then autosave. */
   function commit(key?: string): void {
     // A photo that runs across two pages is kept the same on both.
-    const synced = syncSpanPhotos(zine, selected);
+    const synced = syncSpanPhotos(syncSpanFrame(zine, selected), selected);
     if (synced !== zine) {
       zine = synced;
       const left = spreadLeft(zine, selected);
       redraw(left);
       redraw(left + 1);
     }
+    // A drag can select the other page without rebuilding the panel, whose tools would then change the wrong page.
+    if (pageAt(selected) !== panelPage) buildPanel();
     history.record(zine, key);
     syncUndo();
     scheduleSave();
@@ -356,7 +368,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     spreadEl.textContent = '';
     const pages = spreads[spreadIdx]!;
     spreadEl.classList.toggle('single', pages.length === 1);
-    views = pages.map((p) => makeView(p));
+    // Fingers on the two halves of a photo across both pages make one gesture.
+    const shared = isSpanSpread(zine, pages[0]!) ? newTouch() : null;
+    views = pages.map((p) => makeView(p, shared ?? newTouch()));
     views.forEach((v) => spreadEl.appendChild(v.wrap));
     sizeSpread();
     stageHint.textContent = hintFor();
@@ -370,7 +384,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     return isCoverSheet(spreadIdx) ? 'Outer cover: back cover on the left, front cover on the right. One flat sheet; folded you only see one at a time.' : 'Tap a page to edit it';
   }
 
-  function makeView(p: number): View {
+  function makeView(p: number, touch: Touch): View {
     const canvas = h('canvas', { 'aria-hidden': 'true' });
     const badge = h('span', { class: 'dpi-badge', hidden: true });
     const busy = h('div', { class: 'pg-busy', hidden: true }, h('span', { class: 'spinner' }), h('span', { text: 'Adding photo…' }));
@@ -384,7 +398,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       h('span', { class: 'pg-tag', 'aria-hidden': 'true', text: `Editing ${pageLabel(p).toLowerCase()}` }),
     );
     const v: View = { p, wrap, canvas, badge, busy, cssW: 0 };
-    wireView(v);
+    wireView(v, touch);
     return v;
   }
 
@@ -466,6 +480,15 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     markThumb(p);
   }
 
+  /** After a change to page p's photo, also while dragging: the other half of a photo across two pages moves with it. */
+  function redrawPhoto(p = selected): void {
+    if (isSpanSpread(zine, p)) {
+      zine = syncSpanPhotos(zine, p);
+      redraw(partnerPage(zine, p));
+    }
+    redraw(p);
+  }
+
   // ------------------------------------------------------------ gestures
   function slotFor(p: number): Box {
     const { widthMm: W, heightMm: H } = size();
@@ -480,14 +503,11 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     photo.panY = r.panY;
   }
 
-  function wireView(v: View): void {
-    const pointers = new Map<number, { x: number; y: number }>();
-    let g: Gesture | null = null;
-
+  function wireView(v: View, touch: Touch): void {
     const photoOf = () => pageAt(v.p).photo;
     const boxFor = (photo: Photo) => (photo.mode === 'fit' ? fitInnerBox(slotFor(v.p)) : slotFor(v.p));
     const dist = () => {
-      const [a, b] = [...pointers.values()];
+      const [a, b] = [...touch.pointers.values()];
       return Math.hypot(a!.x - b!.x, a!.y - b!.y) || 1;
     };
 
@@ -498,15 +518,15 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       } catch {
         // ignore
       }
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pointers.size === 1) {
+      touch.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touch.pointers.size === 1) {
         const rect = v.wrap.getBoundingClientRect();
         const onHandle = (e.target as HTMLElement).classList.contains('item-handle');
         const hit = onHandle ? selectedItem(v.p) : itemAt(pageAt(v.p).items, (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
         if (hit) {
           e.preventDefault(); // dragging an item must not start selecting text on the page
           swipe.blocked = true;
-          g = { type: onHandle ? 'resize' : 'item', id: hit.id, x: e.clientX, y: e.clientY, from: { x: hit.x, y: hit.y, w: hit.w, h: hit.h }, moved: false };
+          touch.g = { type: onHandle ? 'resize' : 'item', p: v.p, id: hit.id, x: e.clientX, y: e.clientY, from: { x: hit.x, y: hit.y, w: hit.w, h: hit.h }, moved: false };
           return;
         }
         if (selItem) deselectItem();
@@ -514,17 +534,18 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       const photo = photoOf();
       const canPan = Boolean(photoCapable(v.p) && photo && peekPreview(photo.imageId));
       if (canPan) swipe.blocked = true; // this drag moves the photo, not the page
-      if (pointers.size === 1) {
-        g = { type: 'tap', x: e.clientX, y: e.clientY, canPan, panX: photo?.panX || 0, panY: photo?.panY || 0 };
-      } else if (pointers.size === 2 && canPan && photo) {
-        g = { type: 'pinch', d0: dist(), z0: photo.zoom };
+      if (touch.pointers.size === 1) {
+        touch.g = { type: 'tap', x: e.clientX, y: e.clientY, canPan, panX: photo?.panX || 0, panY: photo?.panY || 0 };
+      } else if (touch.pointers.size === 2 && canPan && photo) {
+        touch.g = { type: 'pinch', d0: dist(), z0: photo.zoom };
       }
     });
     v.wrap.addEventListener('pointermove', (e) => {
-      if (!pointers.has(e.pointerId) || !g) return;
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (g.type === 'item' || g.type === 'resize') {
-        const gi = g;
+      if (!touch.pointers.has(e.pointerId) || !touch.g) return;
+      touch.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touch.g.type === 'item' || touch.g.type === 'resize') {
+        const gi = touch.g;
+        if (gi.p !== v.p) return;
         const item = pageAt(v.p).items?.find((it) => it.id === gi.id);
         if (!item) return;
         const dx = e.clientX - gi.x;
@@ -548,57 +569,58 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         return;
       }
       const photo = photoOf();
-      if (g.type === 'pinch') {
-        if (pointers.size === 2 && photo) {
-          photo.zoom = clamp((g.z0 * dist()) / g.d0, PHOTO.zoomMin, PHOTO.zoomMax);
+      if (touch.g.type === 'pinch') {
+        if (touch.pointers.size === 2 && photo) {
+          photo.zoom = clamp((touch.g.z0 * dist()) / touch.g.d0, PHOTO.zoomMin, PHOTO.zoomMax);
           clampPhoto(v.p, photo);
           refs.zoom?.setValue(photo.zoom);
           refs.pos?.();
           if (v.p !== selected) select(v.p, false);
-          redraw(v.p);
+          redrawPhoto(v.p);
         }
         return;
       }
-      const dx = e.clientX - g.x;
-      const dy = e.clientY - g.y;
-      if (g.type === 'tap' && Math.hypot(dx, dy) > 5) g.type = g.canPan ? 'pan' : 'none';
-      if (g.type === 'pan' && photo) {
+      const dx = e.clientX - touch.g.x;
+      const dy = e.clientY - touch.g.y;
+      if (touch.g.type === 'tap' && Math.hypot(dx, dy) > 5) touch.g.type = touch.g.canPan ? 'pan' : 'none';
+      if (touch.g.type === 'pan' && photo) {
         e.preventDefault();
         const { widthMm: W } = size();
         const mmPerPx = W / v.cssW;
         const box = boxFor(photo);
-        photo.panX = g.panX + (dx * mmPerPx) / box.w;
-        photo.panY = g.panY + (dy * mmPerPx) / box.h;
+        photo.panX = touch.g.panX + (dx * mmPerPx) / box.w;
+        photo.panY = touch.g.panY + (dy * mmPerPx) / box.h;
         clampPhoto(v.p, photo);
         if (v.p !== selected) select(v.p, false);
         refs.pos?.();
-        redraw(v.p);
+        redrawPhoto(v.p);
       }
     });
     const end = (e: PointerEvent) => {
-      if (!pointers.has(e.pointerId)) return;
-      pointers.delete(e.pointerId);
-      if (!g) return;
-      if (g.type === 'item' || g.type === 'resize') {
-        const { id, moved, type } = g;
-        g = null;
+      if (!touch.pointers.has(e.pointerId)) return;
+      touch.pointers.delete(e.pointerId);
+      if (!touch.g) return;
+      if (touch.g.type === 'item' || touch.g.type === 'resize') {
+        const { id, moved, type } = touch.g;
+        if (touch.g.p !== v.p) return;
+        touch.g = null;
         showGuides(v, false, false);
         tapItem(v.p, id, !moved && type === 'item' && e.type === 'pointerup');
         if (moved) commit();
         return;
       }
-      if (g.type === 'tap' && pointers.size === 0) {
+      if (touch.g.type === 'tap' && touch.pointers.size === 0) {
         const r = v.wrap.getBoundingClientRect();
         tapPage(v.p, e.type === 'pointerup' ? { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height } : undefined);
       }
-      if ((g.type === 'pan' || g.type === 'pinch') && pointers.size === 0) {
+      if ((touch.g.type === 'pan' || touch.g.type === 'pinch') && touch.pointers.size === 0) {
         commit();
         showPhotoView();
       }
-      if (pointers.size === 0) g = null;
-      else if (g.type === 'pinch') {
+      if (touch.pointers.size === 0) touch.g = null;
+      else if (touch.g.type === 'pinch') {
         commit();
-        g = { type: 'none', x: 0, y: 0, canPan: false, panX: 0, panY: 0 };
+        touch.g = { type: 'none', x: 0, y: 0, canPan: false, panX: 0, panY: 0 };
       }
     };
     v.wrap.addEventListener('pointerup', end);
@@ -615,7 +637,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         if (v.p !== selected) select(v.p, false);
         refs.zoom?.setValue(photo.zoom);
         refs.pos?.();
-        redraw(v.p);
+        redrawPhoto(v.p);
         clearTimeout(v.wheelT);
         v.wheelT = setTimeout(() => commit(), 250);
       },
@@ -664,10 +686,11 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       else used = false;
       if (!used) return;
       e.preventDefault();
+      if (v.p !== selected) select(v.p, false);
       clampPhoto(v.p, photo);
       refs.zoom?.setValue(photo.zoom);
       refs.pos?.();
-      redraw(v.p);
+      redrawPhoto(v.p);
       commit(`nudge:${v.p}`);
     });
 
@@ -1286,6 +1309,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   function buildPanel(): void {
     panel.textContent = '';
+    panelPage = pageAt(selected);
     panel.appendChild(tabbed ? tabRow() : panelHandle);
     refs = {};
     const p = selected;
@@ -1551,7 +1575,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           if (!page.photo) return;
           page.photo.zoom = x;
           clampPhoto(selected, page.photo);
-          redraw(selected);
+          redrawPhoto(selected);
         },
         onChange: () => commit(),
       });
@@ -1563,7 +1587,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         if (!page.photo) return;
         page.photo.quarter = (page.photo.quarter + dir + 4) % 4;
         clampPhoto(selected, page.photo);
-        redraw(selected);
+        redrawPhoto(selected);
         commit();
       };
       fs.appendChild(
@@ -1584,7 +1608,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
             if (!page.photo) return;
             page.photo.fine = x;
             clampPhoto(selected, page.photo);
-            redraw(selected);
+            redrawPhoto(selected);
           },
           onChange: () => commit(),
         }),
@@ -1613,7 +1637,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
             if (axis === 'x') page.photo.panX = pan;
             else page.photo.panY = pan;
             clampPhoto(selected, page.photo);
-            redraw(selected);
+            redrawPhoto(selected);
           },
           onChange: () => commit(),
         });
@@ -1652,7 +1676,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
         zine = setPageBleed(zine, selected, val === 'bleed');
         buildSpread();
         buildPanel();
-        markThumb(selected);
+        views.forEach((v) => markThumb(v.p));
         commit();
         panel.querySelector<HTMLElement>(`.seg-opt[data-v="${val}"]`)?.focus();
       },
@@ -1676,14 +1700,14 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           text: 'The photo covers this whole page, edge to edge. For a clean print, use borderless printing or a print shop: most home printers leave a thin white edge.',
         }),
       );
-      const { widthMm: W, heightMm: H } = size();
-      const good = pixelsFor(W, H, PRINT.goodDpi);
-      const low = pixelsFor(W, H, PRINT.lowDpi);
+      const slot = slotFor(selected);
+      const good = pixelsFor(slot.w, slot.h, PRINT.goodDpi);
+      const low = pixelsFor(slot.w, slot.h, PRINT.lowDpi);
       wrap.appendChild(
         h('p', {
           class: 'note',
           'data-testid': 'bleed-resolution',
-          text: `Photo size for sharp prints: at least ${good.w} × ${good.h} pixels (${PRINT.goodDpi} DPI on this page). Below ${low.w} × ${low.h} pixels they will look noticeably soft.`,
+          text: `Photo size for sharp prints: at least ${good.w} × ${good.h} pixels (${PRINT.goodDpi} DPI ${isSpanSpread(zine, selected) ? 'across both pages' : 'on this page'}). Below ${low.w} × ${low.h} pixels they will look noticeably soft.`,
         }),
       );
       if (isCover) {
@@ -2189,7 +2213,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           if (!page.photo) return;
           page.photo.zoom = clamp(page.photo.zoom + d, PHOTO.zoomMin, PHOTO.zoomMax);
           clampPhoto(selected, page.photo);
-          redraw(selected);
+          redrawPhoto(selected);
           refs.zoom?.setValue(page.photo.zoom);
           commit();
         };
@@ -2197,7 +2221,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
           if (!page.photo) return;
           page.photo.quarter = (page.photo.quarter + dir + 4) % 4;
           clampPhoto(selected, page.photo);
-          redraw(selected);
+          redrawPhoto(selected);
           commit();
         };
         tbItems.append(

@@ -190,12 +190,15 @@ export const titleStyleOf = (zine: Pick<Zine, 'titleStyle'>): TitleStyle => zine
 export const pageFullBleed = (zine: Pick<Zine, 'fullBleed' | 'pages'>, pageNumber: number): boolean =>
   zine.pages?.[pageNumber - 1]?.bleed ?? zine.fullBleed === true;
 
-/** Choose edge to edge or margins for one page. Edge to edge always fills, so Fit goes back to Fill. */
+/** Choose edge to edge or margins for one page, or for both pages under a photo that runs across them. Edge to edge always fills, so Fit goes back to Fill. */
 export function setPageBleed(zine: Zine, pageNumber: number, on: boolean): Zine {
   const pages = zine.pages.slice();
-  const page: Page = { ...pages[pageNumber - 1]!, bleed: on };
-  if (on && page.photo?.mode === 'fit') page.photo = { ...page.photo, mode: 'fill', panX: 0, panY: 0 };
-  pages[pageNumber - 1] = page;
+  const left = spreadLeft(zine, pageNumber);
+  for (const p of isSpanSpread(zine, pageNumber) ? [left, left + 1] : [pageNumber]) {
+    const page: Page = { ...pages[p - 1]!, bleed: on };
+    if (on && page.photo?.mode === 'fit') page.photo = { ...page.photo, mode: 'fill', panX: 0, panY: 0 };
+    pages[p - 1] = page;
+  }
   return { ...zine, pages };
 }
 
@@ -445,6 +448,17 @@ export function syncSpanPhotos(zine: Zine, editedPage?: number): Zine {
   return pages === zine.pages ? zine : { ...zine, pages };
 }
 
+/**
+ * Give both pages of an edited span spread the same frame, taken from the page
+ * being edited: with margins on one side only, the halves are cut at different
+ * sizes and miss each other at the fold.
+ */
+export function syncSpanFrame(zine: Zine, editedPage: number): Zine {
+  if (!isSpanSpread(zine, editedPage)) return zine;
+  const on = pageFullBleed(zine, editedPage);
+  return pageFullBleed(zine, partnerPage(zine, editedPage)) === on ? zine : setPageBleed(zine, editedPage, on);
+}
+
 /** Turn "one photo across both pages" on or off for the spread holding a page. */
 export function setSpanSpread(zine: Zine, pageNumber: number, on: boolean): Zine {
   const left = spreadLeft(zine, pageNumber);
@@ -459,7 +473,8 @@ export function setSpanSpread(zine: Zine, pageNumber: number, on: boolean): Zine
     next.spanSpreads = [...had, left].sort((x, y) => x - y);
     const lp = next.pages[left - 1]!;
     // Start from whichever side already holds a photo.
-    return syncSpanPhotos(next, lp.photo ? left : left + 1);
+    const from = lp.photo ? left : left + 1;
+    return syncSpanPhotos(syncSpanFrame(next, from), from);
   }
   const rest = had.filter((n) => n !== left);
   if (rest.length) next.spanSpreads = rest;
