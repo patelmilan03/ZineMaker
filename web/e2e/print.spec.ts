@@ -69,10 +69,9 @@ for (const c of goldenCases().filter((g) => !g.newer)) {
   });
 }
 
-// Newer than the demo and not on Android yet, so nothing else checks these:
-// our PDF against the reference images that `npm run goldens` writes.
+// Newer than the demo, so it can't check these: our PDF against the reference images that `npm run goldens` writes.
 const REFERENCES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../shared/goldens');
-for (const c of goldenCases().filter((g) => g.webOnly)) {
+for (const c of goldenCases().filter((g) => g.newer)) {
   test(`${c.name} matches its reference images`, async ({ page }, testInfo) => {
     await open(page, '/e2e/ours.html', 'zmOurs');
     const pdf = await build(page, 'zmOurs', c.name);

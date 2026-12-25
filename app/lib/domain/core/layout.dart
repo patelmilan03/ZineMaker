@@ -44,6 +44,20 @@ enum PageRole {
   String toJson() => key;
 }
 
+/// Several photos on one page. The page's own photo has the first place; the
+/// others are photo items in the slots of [companionSlots] (items.dart).
+enum PhotoLayout {
+  stacked,
+  sideBySide,
+  bigSmall,
+  four;
+
+  static PhotoLayout? parse(String? key) => values.where((v) => v.name == key).firstOrNull;
+}
+
+/// Which half of a photo that runs across two facing pages a page shows.
+enum SpanSide { left, right }
+
 /// Boxes a page role can hold; absent ones are null (and left out of JSON).
 class PageBoxes {
   const PageBoxes({this.photo, this.title, this.full, this.caption, this.back});
@@ -68,11 +82,30 @@ double pageMargin(double pageWmm) => _clamp(pageWmm * 0.07, 4, 10);
 
 /// Boxes for every element a page role can hold, in mm from the page's
 /// top-left corner.
-PageBoxes pageBoxes(PageRole role, double pageWmm, double pageHmm, {bool fullBleed = false}) {
+PageBoxes pageBoxes(PageRole role, double pageWmm, double pageHmm, {bool fullBleed = false, PhotoLayout? layout, SpanSide? span}) {
   final W = pageWmm;
   final H = pageHmm;
   final m = pageMargin(W);
   final inset = m * 1.35;
+  if (role == PageRole.photo && span != null) {
+    // One photo across both pages: the box is two pages wide; this page shows its half.
+    final edge = fullBleed ? 0.0 : m;
+    return PageBoxes(photo: Box(x: span == SpanSide.left ? edge : edge - W, y: edge, w: 2 * W - 2 * edge, h: H - 2 * edge));
+  }
+  if (role == PageRole.photo && layout != null) {
+    final gap = m / 2;
+    final iw = W - 2 * m;
+    final ih = H - 2 * m;
+    final halfW = (iw - gap) / 2, halfH = (ih - gap) / 2;
+    return PageBoxes(
+      photo: switch (layout) {
+        PhotoLayout.stacked => Box(x: m, y: m, w: iw, h: halfH),
+        PhotoLayout.sideBySide => Box(x: m, y: m, w: halfW, h: ih),
+        PhotoLayout.bigSmall => Box(x: m, y: m, w: iw, h: ((ih - gap) * 5) / 7),
+        PhotoLayout.four => Box(x: m, y: m, w: halfW, h: halfH),
+      },
+    );
+  }
   if (fullBleed && (role == PageRole.cover || role == PageRole.photo)) {
     // Photo runs edge to edge. On the cover the title sits over its lower part.
     final photo = Box(x: 0, y: 0, w: W, h: H);

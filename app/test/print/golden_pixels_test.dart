@@ -23,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zinemaker/bench/golden_cases.dart';
 import 'package:zinemaker/domain/core/config.dart';
 import 'package:zinemaker/domain/core/imposition.dart';
+import 'package:zinemaker/domain/core/items.dart';
 import 'package:zinemaker/domain/core/layout.dart';
 import 'package:zinemaker/domain/core/model.dart';
 import 'package:zinemaker/platform/images/images.dart';
@@ -104,18 +105,26 @@ void main() {
       final rotation = {for (final s in plan.sides) for (final cell in s.cells) cell.page: cell.rotation};
       final pages = <int, ui.Image>{};
       for (var p = 1; p <= zine.pageCount; p++) {
-        final photo = c.test ? null : zine.pages[p - 1].photo;
-        ImageSource? src;
-        if (photo != null) {
+        final page = zine.pages[p - 1];
+        final wanted = c.test
+            ? const <(Box, Photo)>[]
+            : [
+                if (page.photo != null) (boxesOf(zine, p).photo!, page.photo!),
+                for (final it in page.items)
+                  if (it.photo != null) (contentBox(it, plan.pageWidthMm, plan.pageHeightMm), it.photo!),
+              ];
+        final sources = <String, ImageSource>{};
+        for (final (slot, photo) in wanted) {
           final info = (await images.imageInfo(photo.imageId))!;
-          final slot = pageBoxes(pageRole(zine, p), plan.pageWidthMm, plan.pageHeightMm).photo!;
           final r = resolvePhoto(slot, photo, info.w.toDouble(), info.h.toDouble());
-          src = await images.loadPrintSource(photo.imageId, info.w * r.scale * k, info.h * r.scale * k);
+          sources[photo.pictureKey] = (await images.loadPhoto(photo, info.w * r.scale * k, info.h * r.scale * k))!;
         }
         final rendered = await renderPageToImage(zine, p, plan.pageWidthMm * k,
-            target: RenderTarget.print, getImage: (_) => src, test: c.test, rotate180: rotation[p] == 180);
-        src?.img.dispose();
-        if (src != null) {
+            target: RenderTarget.print, getImage: (key) => sources[key], test: c.test, rotate180: rotation[p] == 180);
+        for (final src in sources.values) {
+          src.img.dispose();
+        }
+        if (sources.isNotEmpty) {
           // Same JPEG round trip as the PDF's photo pages.
           final jpeg = DartJpegEncoder.encodeSync(await _rgba(rendered.image), rendered.image.width, rendered.image.height, quality: 92);
           pages[p] = await _decode(jpeg.bytes);

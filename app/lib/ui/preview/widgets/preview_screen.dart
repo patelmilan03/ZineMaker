@@ -41,7 +41,7 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
       // Start where the editor was, if it was on an inner spread.
       if (widget.page > 1) _turned = math.min(n, widget.page ~/ 2);
       if (widget.page == zine.pageCount) _turned = n;
-      ref.read(appServicesProvider).previews.load(imageIdsOf(zine));
+      ref.read(appServicesProvider).previews.load(pictureKeysOf(zine));
     }
   }
 

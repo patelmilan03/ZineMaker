@@ -68,14 +68,17 @@ Future<Uint8List> pagePicture(
   Future<void> load(Photo? photo, Box slot) async {
     if (photo == null) return;
     // Decoded larger than the slot, so zooming in stays sharp.
-    final src = await images.loadPrintSource(photo.imageId, slot.w * k * photo.zoom, slot.h * k * photo.zoom);
-    if (src != null) sources[photo.imageId] = src;
+    final src = await images.loadPhoto(photo, slot.w * k * photo.zoom, slot.h * k * photo.zoom);
+    if (src == null) return;
+    sources[photo.pictureKey]?.img.dispose();
+    sources[photo.pictureKey] = src;
   }
 
   final content = zine.pages[page - 1];
-  await load(content.photo, Box(x: 0, y: 0, w: size.widthMm, h: size.heightMm));
+  // A photo across two pages is wider than the page.
+  await load(content.photo, boxesOf(zine, page).photo ?? Box(x: 0, y: 0, w: size.widthMm, h: size.heightMm));
   for (final it in content.items) {
-    await load(it.photo, itemBox(it, size.widthMm, size.heightMm));
+    if (!it.parked) await load(it.photo, itemBox(it, size.widthMm, size.heightMm));
   }
 
   final rec = ui.PictureRecorder();

@@ -34,6 +34,7 @@ import { contentBox, itemBox, itemColorHex, type PageItem } from '../core/items.
 import { fitRichText, layoutRichAt, lineRuns, type RichTextLayout } from '../core/textfit.ts';
 import { normalizeMarks, styledCharEm, fontOf, type Mark, type TextField } from '../core/richtext.ts';
 import { pageRole, zinePageSize, pageBackground, pageFullBleed, boxOptsOf, titleStyleOf, type Page, type Photo, type Zine } from '../core/model.ts';
+import { drawSticker, drawStroke, lookImage } from './decor.ts';
 import { FONT_STACK } from './fonts.ts';
 
 export type RenderTarget = 'screen' | 'thumb' | 'print';
@@ -307,7 +308,7 @@ function drawPhoto(
   const dh = src.h * r.scale * k;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(src.img, -dw / 2, -dh / 2, dw, dh);
+  ctx.drawImage(lookImage(src.img, photo), -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
   return r;
 }
@@ -493,10 +494,12 @@ export function drawPage(ctx: CanvasRenderingContext2D, zine: Zine, pageNumber: 
     if (role === 'cover') drawHint(ctx, 'Title', boxes.title!, k, 'left', 'middle');
     if (role === 'text' && page.textMode === 'caption') drawHint(ctx, 'Caption…', boxes.caption!, k, 'left', 'bottom');
     if (role === 'text' && page.textMode === 'full') drawHint(ctx, 'Your text…', boxes.full!, k, 'left', 'top');
-    if (role === 'text' && page.textMode === 'blank' && !page.items?.some((it) => !it.parked)) drawHint(ctx, 'Blank page', { x: 0, y: 0, w: W, h: H }, k, 'center', 'middle');
+    if (role === 'text' && page.textMode === 'blank' && !page.items?.some((it) => !it.parked) && !page.stickers?.length && !page.drawing?.length) drawHint(ctx, 'Blank page', { x: 0, y: 0, w: W, h: H }, k, 'center', 'middle');
   }
 
   for (const item of page.items ?? []) drawItem(ctx, item, W, H, k, opts);
+  for (const s of page.stickers ?? []) drawSticker(ctx, s, W, H, k);
+  for (const s of page.drawing ?? []) drawStroke(ctx, s, W, H, k);
 
   ctx.restore();
   return info;

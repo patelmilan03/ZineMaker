@@ -16,6 +16,7 @@ JSON files of expected core results, generated from the TypeScript core in `web/
 | `imposition.json` | imposition | Sheet and page sizes; `impose` for mini-zines and booklets of 4–40 pages on A4, Letter, A3, A5; invalid inputs; sheet count, reading spreads, leaves, print instructions |
 | `layout.json` | layout | Safe margins, page boxes per role and page size, font sizes |
 | `photo.json` | layout | `resolvePhoto` over modes, quarter turns, fine angles, zooms, pans and image shapes; `dpiStatus` |
+| `looks.json` | looks | Every photo look applied to a small picture, pixel by pixel |
 | `textfit.json` | textfit | Courier Prime measure, `wrapText`, `layoutAt`, `fitText` on real page boxes |
 | `model.json` | model | `createZine`, page roles, swap, duplicate, filled count, backgrounds, labels |
 | `web-only/foldmotion.json` | foldmotion | Fold poses at five points of every step. **Web-only:** the fold tutorial is never ported to Dart (D4c), so Dart tests must skip `web-only/`. It guards the three.js upgrade in M5 |

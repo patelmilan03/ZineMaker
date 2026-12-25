@@ -37,6 +37,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
   EditorController? _c;
   int? _busyPage;
   bool _zoom = false;
+  bool _drawing = false, _zoomBefore = false;
   // Keeps the drawer (and the focused text field in it) alive when the layout
   // changes around it as the keyboard opens; without it the field was rebuilt,
   // lost focus and the keyboard closed again (#63).
@@ -57,7 +58,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
       repo: services.repo,
       imageSize: services.previews.sizeOf,
       pixelsUnderTitle: (z) async {
-        await services.previews.load([z.pages.first.photo?.imageId]);
+        await services.previews.load([z.pages.first.photo?.pictureKey]);
         return photoUnderTitle(z, services.previews.peek);
       },
       initialPage: widget.initialPage,
@@ -65,7 +66,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
       memory: services.editMemory,
       onSaved: (z) => ref.read(libraryProvider.notifier).replaced(z),
     );
-    services.previews.load(imageIdsOf(zine));
+    services.previews.load(pictureKeysOf(zine));
   }
 
   @override
@@ -101,7 +102,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) => PopScope(
-        canPop: c.tray == null && c.item == null && !_zoom,
+        canPop: c.tray == null && c.item == null && c.sticker == null && !_zoom,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _back();
         },
@@ -129,6 +130,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
   }
 
   Widget _body(EditorController c, BoxConstraints box) {
+    // One page fills the screen while drawing on it.
+    if (_drawing != (c.tray == Tray.draw)) {
+      _drawing = !_drawing;
+      if (_drawing) _zoomBefore = _zoom;
+      _zoom = _drawing || _zoomBefore;
+    }
     // The Scaffold strips the keyboard inset from its body's MediaQuery, so
     // read it from above the Scaffold.
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -138,7 +145,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
       controller: c,
       busyPage: _busyPage,
       onPick: _pick,
-      pager: !typing && (c.tray == null || wide),
+      pager: !typing && (c.tray == null || c.tray == Tray.draw || wide),
       zoom: _zoom,
       onZoom: () => setState(() => _zoom = !_zoom),
     );

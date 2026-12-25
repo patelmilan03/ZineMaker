@@ -2,8 +2,13 @@
 // builds exactly the zines the web builds. Not part of the app: used by the
 // print tests and the on-device export check.
 
+import 'dart:math' as math;
+
 import '../domain/core/config.dart';
+import '../domain/core/decor.dart';
+import '../domain/core/items.dart';
 import '../domain/core/layout.dart';
+import '../domain/core/looks.dart';
 import '../domain/core/model.dart';
 import '../domain/core/rich_text.dart';
 
@@ -156,6 +161,87 @@ List<GoldenCase> goldenCases() {
     'label-title-booklet-8-letter',
     label(_filled('A Very Long Road Trip Through Three Countries', ZineFormat.booklet, 8, Paper.letter), FontId.condensed),
   ));
+  // One photo across two facing pages: Fit, Fill zoomed and turned, and edge to edge.
+  Zine spanning(Zine z) {
+    z = _setPage(z, 2, (pg) => pg.copyWith(photo: _photo(1, const PhotoPatch(mode: PhotoMode.fit))));
+    z = _setPage(z, 4, (pg) => pg.copyWith(photo: _photo(1, const PhotoPatch(mode: PhotoMode.fill, quarter: 2, fine: 6, zoom: 1.5, panX: 0.1, panY: -0.1))));
+    z = _setPage(z, 6, (pg) => pg.copyWith(photo: _photo(0, const PhotoPatch(mode: PhotoMode.fill))));
+    for (final p in [2, 4, 6]) {
+      z = setSpanSpread(z, p, true);
+    }
+    return z.withPageBleed(7, true);
+  }
+
+  cases.add(GoldenCase(
+    'photo-across-mini-a4',
+    spanning(_filled('Night Walks', ZineFormat.mini, 8, Paper.a4,
+        background: PatternKey.dots,
+        bg: (b) => BackgroundOverrides(pattern: b.pattern, spacingMm: b.spacingMm, color: b.color, opacity: b.opacity, photoMat: PhotoMat.plain))),
+  ));
+  cases.add(GoldenCase('photo-across-booklet-8-letter', spanning(_filled('Field Notes 8', ZineFormat.booklet, 8, Paper.letter))));
+  // Several photos on a page (#250): each layout, with Fit, turns and an empty place, which prints as paper.
+  Zine layouts(Zine z) {
+    for (final (i, layout) in [PhotoLayout.four, PhotoLayout.bigSmall, PhotoLayout.stacked, PhotoLayout.sideBySide].indexed) {
+      final p = i + 2;
+      z = setPhotoLayout(setPageKind(z, p, PageRole.photo), p, layout);
+      z = _setPage(
+        z,
+        p,
+        (pg) => pg.copyWith(photo: _photo(i), items: [for (final (n, it) in pg.items.indexed) n == 2 ? it : it.copyWith(photo: _photo(i + n + 1))]),
+      );
+    }
+    return z;
+  }
+
+  cases.add(GoldenCase('photo-layouts-mini-a4', layouts(_filled('Night Walks', ZineFormat.mini, 8, Paper.a4))));
+  cases.add(GoldenCase('photo-layouts-booklet-8-letter', layouts(_filled('Field Notes 8', ZineFormat.booklet, 8, Paper.letter))));
+  // Every photo look: on the cover, on pages and in an added box.
+  Photo looking(int i, LookSettings look, [PhotoPatch extra = const PhotoPatch()]) => _photo(i, extra).copyWith(look: look);
+  var looks = _filled('Four Looks', ZineFormat.booklet, 8, Paper.letter);
+  looks = _setPage(looks, 1, (pg) => pg.copyWith(photo: looking(0, const LookSettings(look: PhotoLook.bw))));
+  looks = _setPage(looks, 2, (pg) => pg.copyWith(photo: looking(1, const LookSettings(look: PhotoLook.halftone))));
+  looks = _setPage(looks, 4, (pg) => pg.copyWith(photo: looking(0, const LookSettings(look: PhotoLook.riso, dot: 0.7, inks: 1))));
+  looks = _setPage(looks, 6, (pg) => pg.copyWith(photo: looking(1, const LookSettings(look: PhotoLook.grain), const PhotoPatch(mode: PhotoMode.fill))));
+  looks = _setPage(
+    looks,
+    7,
+    (pg) => pg.copyWith(textMode: TextMode.blank, items: [
+      PageItem(id: 'box', kind: ItemKind.photo, x: 0.1, y: 0.2, w: 0.8, h: 0.5, photo: looking(0, const LookSettings(look: PhotoLook.riso, dot: 0))),
+    ]),
+  );
+  cases.add(GoldenCase('photo-looks-booklet-8-letter', looks));
+  // Every sticker, in its own colour and in another one, and every drawing tool.
+  List<Sticker> rows(List<String> kinds, int cols, double w, double h, [String? color]) => [
+        for (final (i, kind) in kinds.indexed)
+          Sticker(
+            id: kind,
+            kind: kind,
+            x: 0.05 + ((i % cols) * 0.9) / cols,
+            y: 0.05 + (i ~/ cols) * (h + 0.03),
+            w: w,
+            h: h,
+            rotation: (i * 17) % 40,
+            color: color,
+          ),
+      ];
+  List<double> wave(double dy) => [for (var i = 0; i < 24; i++) i.isOdd ? dy + 0.05 * math.sin(i / 2) : 0.1 + i * 0.035];
+  final signs = [...stickerKinds[StickerGroup.stamps]!, ...stickerKinds[StickerGroup.shapes]!];
+  var decor = _filled('Cut and Paste', ZineFormat.mini, 8, Paper.a4);
+  decor = _setPage(decor, 2, (pg) => pg.copyWith(stickers: rows(stickerKinds[StickerGroup.tape]!, 2, 0.4, 0.08)));
+  decor = _setPage(decor, 3, (pg) => pg.copyWith(textMode: TextMode.blank, stickers: rows(signs, 3, 0.26, 0.18)));
+  decor = _setPage(decor, 4, (pg) => pg.copyWith(stickers: rows([...signs, 'tape-pink'], 4, 0.2, 0.14, '#0b4a3e')));
+  decor = _setPage(decor, 5, (pg) => pg.copyWith(textMode: TextMode.blank, stickers: rows(stickerKinds[StickerGroup.letters]!, 6, 0.12, 0.09)));
+  decor = _setPage(
+    decor,
+    6,
+    (pg) => pg.copyWith(drawing: [
+      Stroke(tool: StrokeTool.marker, color: '#f7e65a', width: 0.05, points: wave(0.3)),
+      Stroke(tool: StrokeTool.pen, color: '#b3134f', width: 0.016, points: wave(0.45)),
+      Stroke(tool: StrokeTool.pencil, color: '#141614', width: 0.016, points: wave(0.6)),
+      const Stroke(tool: StrokeTool.pen, color: '#1f4fb8', width: 0.05, points: [0.5, 0.8]),
+    ]),
+  );
+  cases.add(GoldenCase('stickers-drawing-mini-a4', decor));
   // Black lettering straight on a full-page cover photo (#249), solid and hollow.
   Zine black(Zine z, TitleStyle style) =>
       _setPage(z, 1, (pg) => pg.copyWith(bleed: true)).copyWith(titleStyle: style).withTitleInk(TitleInk.black, fixed: false);

@@ -726,5 +726,14 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - An inner page has one style out of eight. Two stacked, side by side, big and small, and four always keep the margins; full page is the full-bleed style. Web first; Android gets them separately.
 - A style with fewer places than the page has photos keeps the extra ones as `parked` items: not drawn, not printed, and back in place when a bigger style is picked. A version that doesn't know `parked` draws them where they were.
 - A title written on a full-page cover photo (outline or solid) is black or white. The brightness of the photo behind the title decides, by whichever has the higher WCAG contrast. It is checked after each change to the cover photo, not while typing, so an older cover keeps its colour. The result is stored (`titleInk`) so print and both platforms agree; `titleInkFixed` marks a colour picked by hand. The label is always dark on white and needs no check.
-- The new print goldens have no counterpart in the frozen demo. The page styles are `webOnly` until Android has them; the black titles are compared on both.
+- The new print goldens have no counterpart in the frozen demo. They are compared on both platforms.
 - A zine keeps the format it was made with (Milan, #282). This replaces the format part of "Changing a zine's format or page count" (D19) on the web: the editor shows the format, and the library menu no longer offers to change it. A stapled booklet can still get more or fewer pages from both places. Android still has "Change format".
+
+## D30. Android: page styles, photo looks, stickers and drawing (#230)
+
+- Android has the eight page styles of D29, with the same stored fields. Choosing a style points at its first empty place. A photo in a style's place moves and zooms inside it; the place itself stays put.
+- Looks (black and white, halftone, two-ink riso, film grain) are stored on the photo as `look`, `dot` and `inks`. The picture is worked out from the original each time, so a look can always be taken off. Both platforms run the same steps on whole pixels, and `shared/fixtures/looks.json` checks that they give the same bytes. Small photos are enlarged to 1600 pixels first, or the dots would be blocks.
+- "One look" sets every photo in one undo step. It is not a setting of the zine: a photo added later starts plain.
+- Stickers are drawn by code, not pictures, so they print sharp at any size and add nothing to the app's size. They are stored on the page as `stickers`, and finger drawing as `drawing`: lists of points in fractions of the page. They lie on top of everything else, the drawing last.
+- The eraser takes whole lines, not parts of them.
+- The website opens, shows and prints all of this, but has no tools to make looks, stickers or drawings. Older versions of the app leave them out, and drop them when they save the zine.

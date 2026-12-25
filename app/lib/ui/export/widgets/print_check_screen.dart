@@ -31,7 +31,7 @@ class _PrintCheckScreenState extends ConsumerState<PrintCheckScreen> {
     super.initState();
     // Photo sizes are known once the photos are loaded.
     final zine = ref.read(libraryProvider).value?.byId(widget.zineId);
-    ref.read(appServicesProvider).previews.load(zine == null ? const [] : imageIdsOf(zine)).then((_) {
+    ref.read(appServicesProvider).previews.load(zine == null ? const [] : pictureKeysOf(zine)).then((_) {
       if (mounted) setState(() => _ready = true);
     });
   }

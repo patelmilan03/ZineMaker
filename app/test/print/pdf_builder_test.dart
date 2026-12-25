@@ -66,7 +66,8 @@ void main() {
           expect(p.h, closeTo(cell.heightMm * ptPerMm, _tolPt));
           final img = page.images[p.name]!;
           expect((img.width, img.height), pagePx);
-          final hasPhoto = !c.test && zine.pages[cell.page - 1].photo != null;
+          final onPage = zine.pages[cell.page - 1];
+          final hasPhoto = !c.test && (onPage.photo != null || onPage.items.any((it) => it.photo != null));
           expect(img.filter, hasPhoto ? '/DCTDecode' : '/FlateDecode', reason: 'page ${cell.page}');
         }
 

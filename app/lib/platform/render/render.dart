@@ -19,6 +19,7 @@ import '../../domain/core/layout.dart';
 import '../../domain/core/model.dart';
 import '../../domain/core/rich_text.dart';
 import '../../domain/core/textfit.dart';
+import 'decor.dart';
 
 enum RenderTarget { screen, thumb, print }
 
@@ -140,7 +141,7 @@ PageTextLayout? pageTextLayout(Zine zine, int pageNumber, [Page? page]) {
   final role = pageRole(zine, pageNumber);
   final size = zinePageSize(zine);
   final W = size.widthMm, H = size.heightMm;
-  final boxes = pageBoxes(role, W, H, fullBleed: zine.pageFullBleed(pageNumber));
+  final boxes = boxesOf(zine, pageNumber);
   final lh = typeSettings.lineHeight;
   switch (role) {
     case PageRole.cover:
@@ -230,7 +231,7 @@ ui.FontWeight _weight(int w) => switch (w) {
 
 /// Draws one run at a left x and alphabetic baseline y, glyph advances only
 /// (no kerning or ligatures), so it covers exactly the measured width.
-void _fillRun(ui.Canvas canvas, String text, double x, double y,
+void fillRun(ui.Canvas canvas, String text, double x, double y,
     {required double sizePx, required FontId font, required bool bold, required ui.Color color, double outlinePx = 0}) {
   if (text.trim().isEmpty || sizePx <= 0) return;
   final builder = ui.ParagraphBuilder(ui.ParagraphStyle(textDirection: ui.TextDirection.ltr, maxLines: 1))
@@ -281,10 +282,10 @@ void _drawTextLayout(ui.Canvas canvas, PageTextLayout t, double k, ui.Color colo
         canvas.save();
         canvas.translate(x, y);
         canvas.transform(Float64List.fromList([1, 0, 0, 0, -italicSkew, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
-        _fillRun(canvas, run.text, 0, 0, sizePx: t.sizeMm * k, font: t.font, bold: run.bold, color: color, outlinePx: outlinePx);
+        fillRun(canvas, run.text, 0, 0, sizePx: t.sizeMm * k, font: t.font, bold: run.bold, color: color, outlinePx: outlinePx);
         canvas.restore();
       } else {
-        _fillRun(canvas, run.text, x, y, sizePx: t.sizeMm * k, font: t.font, bold: run.bold, color: color, outlinePx: outlinePx);
+        fillRun(canvas, run.text, x, y, sizePx: t.sizeMm * k, font: t.font, bold: run.bold, color: color, outlinePx: outlinePx);
       }
       if (run.underline) {
         final th = math.max(underlineThicknessEm * t.sizeMm * k, 0.5);
@@ -434,10 +435,12 @@ void _drawEmptySlot(ui.Canvas canvas, Box slot, double k, RenderTarget target) {
       ..lineTo(cx + s, cy + s * 0.55),
     glyph,
   );
-  if (target == RenderTarget.screen) {
+  final labelPx = math.max(11.0, s * 0.42);
+  // The words are about five times as wide as they are high; small places show the picture alone.
+  if (target == RenderTarget.screen && slot.w * k > labelPx * 6) {
     // Nunito arrives with the app screens (M6); until then the system sans-serif.
     _fillText(canvas, 'Add photo', cx, cy + s * 1.25,
-        sizePx: math.max(11, s * 0.42),
+        sizePx: labelPx,
         bold: true,
         color: hexColor('#5d5b6e'),
         family: 'Nunito',
@@ -525,7 +528,7 @@ void _drawItem(ui.Canvas canvas, PageItem item, double W, double H, double k, Re
   canvas.rotate(item.rotation * math.pi / 180);
   if (item.kind == ItemKind.photo) {
     final photo = item.photo;
-    final src = photo == null ? null : getImage?.call(photo.imageId);
+    final src = photo == null ? null : getImage?.call(photo.pictureKey);
     if (photo != null && src != null) {
       _drawPhoto(canvas, box, photo, src, k, null);
     } else if (target != RenderTarget.print) {
@@ -555,7 +558,7 @@ DrawInfo drawPage(
   final W = size.widthMm, H = size.heightMm;
   final page = zine.pages[pageNumber - 1];
   final role = pageRole(zine, pageNumber);
-  final boxes = pageBoxes(role, W, H, fullBleed: zine.pageFullBleed(pageNumber));
+  final boxes = boxesOf(zine, pageNumber);
   final info = DrawInfo(role);
   final paper = hexColor(target == RenderTarget.print ? paperColor.print : paperColor.screen);
 
@@ -574,7 +577,7 @@ DrawInfo drawPage(
   final slot = boxes.photo;
   if (slot != null) {
     final photo = page.photo;
-    final src = photo == null ? null : getImage?.call(photo.imageId);
+    final src = photo == null ? null : getImage?.call(photo.pictureKey);
     if (photo != null && src != null) {
       final plainMat = photo.mode == PhotoMode.fit && bg.pattern != PatternKey.none && bg.photoMat == PhotoMat.plain;
       info.photo = _drawPhoto(canvas, slot, photo, src, k, plainMat ? paper : null);
@@ -608,13 +611,19 @@ DrawInfo drawPage(
       _drawHint(canvas, 'Caption…', boxes.caption!, k, valign: TextVAlign.bottom);
     }
     if (role == PageRole.text && page.textMode == TextMode.full) _drawHint(canvas, 'Your text…', boxes.full!, k);
-    if (role == PageRole.text && page.textMode == TextMode.blank && page.items.isEmpty) {
+    if (role == PageRole.text && page.textMode == TextMode.blank && page.items.every((it) => it.parked) && page.stickers.isEmpty && page.drawing.isEmpty) {
       _drawHint(canvas, 'Blank page', Box(x: 0, y: 0, w: W, h: H), k, align: TextAlign.center, valign: TextVAlign.middle);
     }
   }
 
   for (final item in page.items) {
-    _drawItem(canvas, item, W, H, k, target, getImage);
+    if (!item.parked) _drawItem(canvas, item, W, H, k, target, getImage);
+  }
+  for (final s in page.stickers) {
+    drawSticker(canvas, s, W, H, k);
+  }
+  for (final s in page.drawing) {
+    drawStroke(canvas, s, W, H, k);
   }
 
   canvas.restore();
@@ -628,7 +637,7 @@ Future<Uint8List?> photoUnderTitle(Zine zine, GetImage getImage) async {
   final boxes = pageBoxes(PageRole.cover, size.widthMm, size.heightMm, fullBleed: zine.pageFullBleed(1));
   final slot = boxes.photo, title = boxes.title;
   final photo = zine.pages.first.photo;
-  final src = photo == null ? null : getImage(photo.imageId);
+  final src = photo == null ? null : getImage(photo.pictureKey);
   if (photo == null || src == null || slot == null || title == null) return null;
   final k = 48 / size.widthMm;
   final w = math.max(1, (title.w * k).round()), h = math.max(1, (title.h * k).round());

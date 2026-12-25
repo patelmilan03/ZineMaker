@@ -8,8 +8,10 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import '../../domain/core/model.dart' show Photo;
 import '../../domain/print/print_units.dart';
 import '../render/render.dart';
+import 'look_image.dart';
 
 class ImageRecord {
   const ImageRecord({
@@ -90,6 +92,17 @@ class PrintImages {
       } catch (_) {
         return null;
       }
+    }
+  }
+
+  /// [loadPrintSource] with the photo's look on it.
+  Future<ImageSource?> loadPhoto(Photo photo, double drawW, double drawH) async {
+    final src = await loadPrintSource(photo.imageId, drawW, drawH);
+    if (src == null || photo.look.look == null) return src;
+    try {
+      return ImageSource(await lookImage(src.img, photo.look), src.w, src.h);
+    } finally {
+      src.img.dispose();
     }
   }
 }

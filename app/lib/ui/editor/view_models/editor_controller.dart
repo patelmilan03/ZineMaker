@@ -10,10 +10,12 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/zine_repository.dart';
 import '../../../domain/core/config.dart';
+import '../../../domain/core/decor.dart';
 import '../../../domain/core/items.dart';
 import '../../../domain/core/layout.dart';
+import '../../../domain/core/looks.dart';
 import '../../../domain/core/model.dart';
-import '../../../domain/core/model.dart' as core show swapLayout, swapSpread, changeFormat, setPageKind;
+import '../../../domain/core/model.dart' as core show swapLayout, swapSpread, changeFormat, setPageKind, setPageStyle;
 import '../../../domain/editing/history.dart';
 import '../../../domain/editing/page_order.dart';
 import '../../../domain/editing/text_rules.dart';
@@ -45,6 +47,7 @@ enum Tray {
   crop('Crop'),
   fit('Fill or fit'),
   straighten('Straighten'),
+  look('Look'),
   // text
   write('Write'),
   font('Font'),
@@ -57,10 +60,27 @@ enum Tray {
   // page and zine
   layout('Layout'),
   background('Background'),
-  paper('Paper size');
+  stickers('Stickers'),
+  draw('Draw'),
+  paper('Paper size'),
+  oneLook('One look for every photo'),
+  // a selected sticker
+  stickerColour('Colour'),
+  stickerTurn('Turn and size');
 
   const Tray(this.label);
   final String label;
+}
+
+/// What a finger does while the Draw tray is open; [tool] null rubs lines out.
+class DrawingPen {
+  const DrawingPen({this.tool = StrokeTool.pen, this.color = '#b3134f', this.width = 0.016});
+
+  final StrokeTool? tool;
+  final String color;
+  final double width; // fraction of the page width
+
+  static const minWidth = 0.004, maxWidth = 0.05;
 }
 
 typedef ImageSizeOf = ({double w, double h})? Function(String imageId);
@@ -137,7 +157,11 @@ class EditorController extends ChangeNotifier {
 
   /// One finger moves the photo of page [p] only after a tap on it, or while
   /// Crop is open. Otherwise a swipe turns the page.
-  bool photoMoves(int p) => p == _selected && item == null && photo != null && (_photoPicked || tray == Tray.crop);
+  bool photoMoves(int p) => editing(p) && item == null && sticker == null && photo != null && (_photoPicked || tray == Tray.crop);
+
+  /// Page [p] is being edited: the selected page, or the other half of a photo
+  /// that runs across it.
+  bool editing(int p) => p == _selected || (isSpanSpread(zine, p) && p == partnerPage(zine, _selected));
 
   /// The photo of the selected page was tapped.
   void pickPhoto() {
@@ -148,7 +172,8 @@ class EditorController extends ChangeNotifier {
   /// The open tray, or null while the tab shows its tiles. A tray closes by
   /// itself when what it was about is gone, for example after an undo.
   Tray? get tray => switch (_tray) {
-        Tray.crop || Tray.fit || Tray.straighten when photo == null => null,
+        Tray.crop || Tray.fit || Tray.straighten || Tray.look when photo == null => null,
+        Tray.stickerColour || Tray.stickerTurn when sticker == null => null,
         Tray.write || Tray.font || Tray.align when item?.kind != ItemKind.text && wordsField(_selected) == null => null,
         Tray.size when item?.kind != ItemKind.text && wordsField(_selected) != TextField.body => null,
         Tray.colour when item?.kind != ItemKind.text => null,
@@ -185,14 +210,19 @@ class EditorController extends ChangeNotifier {
     }
     _tab = tab;
     _tray = null;
+    _stickerId = null;
     _photoPicked = false;
     _history.breakCoalescing();
     notifyListeners();
   }
 
-  String? _firstBox(ItemKind kind) => page.items.where((it) => it.kind == kind).firstOrNull?.id;
+  String? _firstBox(ItemKind kind) => page.items.where((it) => it.kind == kind && !it.parked).firstOrNull?.id;
 
   void openTray(Tray? tray) {
+    if (tray == Tray.draw) {
+      _itemId = null;
+      _stickerId = null;
+    }
     _tray = tray;
     _history.breakCoalescing();
     notifyListeners();
@@ -200,15 +230,20 @@ class EditorController extends ChangeNotifier {
 
   /// Back closes one thing at a time. False when nothing was open.
   bool closeOne() {
-    if (tray == null && _itemId == null) return false;
-    tray != null ? openTray(null) : selectItem(_selected, null);
+    if (tray == null && _itemId == null && _stickerId == null) return false;
+    if (tray != null) {
+      openTray(null);
+    } else {
+      _stickerId != null ? selectSticker(_selected, null) : selectItem(_selected, null);
+    }
     return true;
   }
 
   void select(int p) {
     if (p == _selected) return;
     _itemId = null;
-    _tray = null;
+    _stickerId = null;
+    if (_tray != Tray.draw) _tray = null; // drawing goes on over the next page
     _photoPicked = false;
     _selected = p.clamp(1, zine.pageCount);
     _history.breakCoalescing();
@@ -225,7 +260,7 @@ class EditorController extends ChangeNotifier {
   Zine _withPage(Zine z, int p, Page page) {
     final pages = List<Page>.of(z.pages);
     pages[p - 1] = page;
-    return z.copyWith(pages: pages);
+    return syncSpan(z.copyWith(pages: pages), p);
   }
 
   void _commit(Zine next, {String? coalesceKey}) {
@@ -329,6 +364,21 @@ class EditorController extends ChangeNotifier {
     _commit(_withPage(zine, _selected, page.copyWith(textMode: mode)));
   }
 
+  PageStyle get style => pageStyleOf(zine, _selected);
+
+  /// Sets what the selected inner page holds, and points at its first empty
+  /// photo space.
+  void setStyle(PageStyle style) {
+    if (this.style == style) return;
+    _itemId = null;
+    _stickerId = null;
+    final next = core.setPageStyle(zine, _selected, style);
+    if (next.pages[_selected - 1].photo != null) {
+      _itemId = companionsOf(next.pages[_selected - 1]).where((it) => it.photo == null).firstOrNull?.id;
+    }
+    _commit(next);
+  }
+
   /// Make the selected page a photo page or a text page (back cover: photo or back).
   void setPageKind(PageRole kind) {
     if (role == kind) return;
@@ -355,10 +405,10 @@ class EditorController extends ChangeNotifier {
 
   // ------------------------------------------------------------ photos
 
-  /// Puts photo [imageId] on page [p], keeping the Fill/Fit choice.
+  /// Puts photo [imageId] on page [p], keeping the Fill/Fit choice and the look.
   void setPhoto(int p, String imageId) {
     final old = zine.pages[p - 1];
-    final photo = newPhoto(imageId).copyWith(mode: old.photo?.mode);
+    final photo = newPhoto(imageId).copyWith(mode: old.photo?.mode, look: old.photo?.look);
     _selected = p;
     _history.breakCoalescing();
     _commit(_withPage(zine, p, old.copyWith(photo: photo)));
@@ -366,6 +416,7 @@ class EditorController extends ChangeNotifier {
 
   /// Removes the photo. Its file stays until the editor closes (undo).
   void removePhoto() {
+    if (item != null) return updateItem((it) => it.copyWith(clearPhoto: true));
     if (page.photo == null) return;
     _commit(_withPage(zine, _selected, page.copyWith(clearPhoto: true)));
   }
@@ -373,8 +424,7 @@ class EditorController extends ChangeNotifier {
   Photo _clamped(int p, Photo photo) {
     final src = imageSize(photo.imageId);
     if (src == null) return photo;
-    final size = zinePageSize(zine);
-    final slot = pageBoxes(pageRole(zine, p), size.widthMm, size.heightMm, fullBleed: zine.pageFullBleed(p)).photo;
+    final slot = boxesOf(zine, p).photo;
     if (slot == null) return photo;
     final r = resolvePhoto(slot, photo, src.w, src.h);
     return photo.copyWith(panX: r.panX, panY: r.panY);
@@ -407,7 +457,7 @@ class EditorController extends ChangeNotifier {
     final size = zinePageSize(zine);
     final it = item;
     if (it != null) return contentBox(it, size.widthMm, size.heightMm);
-    return pageBoxes(role, size.widthMm, size.heightMm, fullBleed: zine.pageFullBleed(_selected)).photo;
+    return boxesOf(zine, _selected).photo;
   }
 
   /// Dots per inch [photo] prints at.
@@ -463,6 +513,122 @@ class EditorController extends ChangeNotifier {
   void editPhoto(Photo Function(Photo) f, {bool live = false}) =>
       item == null ? _photoEdit(f, live: live) : updateItem((it) => it.photo == null ? it : it.copyWith(photo: f(it.photo!)), live: live);
 
+  // ------------------------------------------------------------ photo looks
+
+  void setLook(LookSettings look, {bool live = false}) => editPhoto((p) => p.copyWith(look: look), live: live);
+
+  /// How many photos the zine shows; one across two pages counts once.
+  int get photoCount {
+    var n = 0;
+    for (var p = 1; p <= zine.pageCount; p++) {
+      final page = zine.pages[p - 1];
+      if (photoCapable(p) && page.photo != null && !(isSpanSpread(zine, p) && p.isOdd)) n++;
+      n += page.items.where((it) => it.photo != null && !it.parked).length;
+    }
+    return n;
+  }
+
+  /// One look on every photo in the zine, as one undo step.
+  void setLookEverywhere(LookSettings look) {
+    _history.breakCoalescing();
+    _commit(zine.copyWith(pages: [
+      for (final p in zine.pages)
+        p.copyWith(
+          photo: p.photo?.copyWith(look: look),
+          items: [for (final it in p.items) it.photo == null ? it : it.copyWith(photo: it.photo!.copyWith(look: look))],
+        ),
+    ]));
+  }
+
+  // ------------------------------------------------------------ stickers
+
+  String? _stickerId;
+
+  /// The sticker being moved, on the selected page.
+  Sticker? get sticker => page.stickers.where((s) => s.id == _stickerId).firstOrNull;
+
+  double get _aspect {
+    final size = zinePageSize(zine);
+    return size.widthMm / size.heightMm;
+  }
+
+  void selectSticker(int p, String? id) {
+    if (p == _selected && id == _stickerId) return;
+    select(p);
+    _stickerId = id;
+    _itemId = null;
+    _tray = null;
+    _photoPicked = false;
+    if (id != null) _tab = EditorTab.page;
+    _history.breakCoalescing();
+    notifyListeners();
+  }
+
+  /// Adds a sticker and selects it; the tray stays open for the next one.
+  void addSticker(String kind) => _addSticker(newSticker(kind, uid('s'), page.stickers.length, _aspect));
+
+  void copySticker() {
+    final s = sticker;
+    if (s != null) _addSticker(moveSticker(s.copyWith(id: uid('s')), 0.05, 0.04));
+  }
+
+  void _addSticker(Sticker s) {
+    _history.breakCoalescing();
+    _stickerId = s.id;
+    _itemId = null;
+    _commit(_withPage(zine, _selected, page.copyWith(stickers: [...page.stickers, s])));
+  }
+
+  void removeSticker() {
+    final id = _stickerId;
+    _stickerId = null;
+    _tray = null;
+    _commit(_withPage(zine, _selected, page.copyWith(stickers: [for (final s in page.stickers) if (s.id != id) s])));
+  }
+
+  /// Puts the selected sticker on top of the others.
+  void stickerToFront() {
+    final top = sticker;
+    if (top == null || page.stickers.last.id == top.id) return;
+    _commit(_withPage(zine, _selected, page.copyWith(stickers: [for (final s in page.stickers) if (s.id != top.id) s, top])));
+  }
+
+  /// Changes the selected sticker. [live] is a drag, pinch or slider move;
+  /// [endLive] makes it one undo step.
+  void updateSticker(Sticker Function(Sticker) f, {bool live = false}) {
+    final id = _stickerId;
+    final next = _withPage(zine, _selected, page.copyWith(stickers: [for (final s in page.stickers) s.id == id ? f(s) : s]));
+    if (!live) return _commit(next);
+    _history.replace(next);
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------ drawing
+
+  DrawingPen _pen = const DrawingPen();
+  DrawingPen get pen => _pen;
+  set pen(DrawingPen pen) {
+    _pen = pen;
+    notifyListeners();
+  }
+
+  /// A finished line on page [p].
+  void addStroke(int p, Stroke stroke) {
+    _history.breakCoalescing();
+    final pg = zine.pages[p - 1];
+    _commit(_withPage(zine, p, pg.copyWith(drawing: [...pg.drawing, stroke])));
+  }
+
+  /// Rubs out the lines under a point of page [p], live. True when one went.
+  bool rubOut(int p, double fx, double fy) {
+    final pg = zine.pages[p - 1];
+    final left = eraseAt(pg.drawing, fx, fy, _aspect);
+    if (identical(left, pg.drawing)) return false;
+    _history.replace(_withPage(zine, p, pg.copyWith(drawing: left)));
+    notifyListeners();
+    return true;
+  }
+
   double clampZoom(double z) => math.min(photoLimits.zoomMax, math.max(photoLimits.zoomMin, z));
 
   // ------------------------------------------------------------ added items
@@ -470,12 +636,18 @@ class EditorController extends ChangeNotifier {
   String? _itemId;
 
   /// The added text or photo being edited, on the selected page.
-  PageItem? get item => page.items.where((it) => it.id == _itemId).firstOrNull;
+  PageItem? get item => page.items.where((it) => it.id == _itemId && !it.parked).firstOrNull;
+
+  /// The selected box is one of the places of the page's photo layout: its
+  /// photo moves inside it, the box itself stays.
+  bool get inLayout => item != null && placeInLayout(_selected, item!);
+  bool placeInLayout(int p, PageItem it) => companionsOf(zine.pages[p - 1]).any((c) => c.id == it.id);
 
   void selectItem(int p, String? id) {
-    if (p == _selected && id == _itemId) return;
+    if (p == _selected && id == _itemId && _stickerId == null) return;
     select(p);
     _itemId = id;
+    _stickerId = null;
     _tray = null;
     _photoPicked = false;
     _followItem();
@@ -506,6 +678,7 @@ class EditorController extends ChangeNotifier {
     _history.breakCoalescing();
     _commit(_withPage(zine, _selected, page.copyWith(items: [...page.items, added])));
     _itemId = added.id;
+    _stickerId = null;
     _tray = null;
     _followItem();
     notifyListeners();
@@ -561,7 +734,7 @@ class EditorController extends ChangeNotifier {
   }
 
   void setItemPhoto(int p, String id, String imageId) =>
-      updateItem((it) => it.copyWith(photo: newPhoto(imageId).copyWith(mode: it.photo?.mode)), id: id, p: p);
+      updateItem((it) => it.copyWith(photo: newPhoto(imageId).copyWith(mode: it.photo?.mode, look: it.photo?.look)), id: id, p: p);
 
   // ------------------------------------------------------------ backgrounds
 
@@ -580,6 +753,7 @@ class EditorController extends ChangeNotifier {
     final next = movePage(zine, from, to);
     if (identical(next, zine)) return;
     _itemId = null;
+    _stickerId = null;
     _tray = null;
     _selected = to;
     _history.breakCoalescing();
@@ -600,10 +774,15 @@ class EditorController extends ChangeNotifier {
     _commit(next);
   }
 
+  /// The photo of the selected page can run to the edges; several photos on a
+  /// page always keep the margins.
+  bool get canBleed => photoCapable(_selected) && page.photoLayout == null;
+  bool get bleeds => canBleed && zine.pageFullBleed(_selected);
+
   /// Edge to edge or margins for the selected page only.
   void setPageBleed(bool on) {
     if (zine.pageFullBleed(_selected) == on) return;
-    _commit(zine.withPageBleed(_selected, on));
+    _commit(syncSpan(zine.withPageBleed(_selected, on), _selected));
   }
 
   /// The same frame on every page, dropping each page's own choice.

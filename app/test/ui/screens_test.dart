@@ -6,8 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zinemaker/data/services/posthog_setup.dart';
 import 'package:zinemaker/data/services/starters.dart' show artBytes;
 import 'package:zinemaker/domain/core/config.dart';
+import 'package:zinemaker/domain/core/decor.dart';
 import 'package:zinemaker/domain/core/items.dart';
 import 'package:zinemaker/domain/core/layout.dart' show PhotoMode;
+import 'package:zinemaker/domain/core/looks.dart';
 import 'package:zinemaker/domain/core/model.dart';
 import 'package:zinemaker/ui/core/tips.dart';
 import 'package:zinemaker/ui/core/zm_widgets.dart' show promptDialog;
@@ -557,6 +559,105 @@ void main() {
       await tap(tester, find.text('Dots'));
       z = await stored(tester);
       expect((z.paper, zineBackground(z).pattern), (Paper.letter, PatternKey.dots));
+    });
+
+    testWidgets('a page takes several photos, and one across both pages (#230)', (tester) async {
+      final photo = (await tester.runAsync(() => artBytes('art:soft.3')))!;
+      pickPhotoBytes = () async => photo;
+      await open(tester, _zine('Layouts'));
+      await tapKey(tester, 'next-spread', rounds: 20);
+      await tapKey(tester, 'tab-page');
+      await tapKey(tester, 'tool-layout');
+      await tapKey(tester, 'style-stacked');
+      await tapKey(tester, 'tray-done');
+      // The lower half asks for its own photo.
+      final r = tester.getRect(page(2));
+      await tester.tapAt(r.topLeft + Offset(r.width * 0.5, r.height * 0.75));
+      await settle(tester, rounds: 40);
+      var z = await stored(tester);
+      expect((z.pages[1].photo, companionsOf(z.pages[1]).single.photo != null), (null, true));
+      expect(find.byKey(const Key('tool-place')), findsNothing); // its place is the layout's
+      await tester.dragFrom(r.topLeft + Offset(r.width * 0.5, r.height * 0.75), const Offset(0, -40));
+      await settle(tester);
+      expect(companionsOf((await stored(tester)).pages[1]).single.photo!.panY, lessThan(0));
+      await tapKey(tester, 'tab-page');
+      await tapKey(tester, 'tool-layout');
+      await tapKey(tester, 'style-across');
+      expect(find.text('Editing pages 2 and 3'), findsOneWidget);
+      z = await stored(tester);
+      expect(z.pages[2].photo!.imageId, z.pages[1].photo!.imageId);
+    });
+
+    testWidgets('a photo gets a look, and all of them one look with undo (#230)', (tester) async {
+      final photo = (await tester.runAsync(() => artBytes('art:soft.3')))!;
+      pickPhotoBytes = () async => photo;
+      await open(tester, _zine('Looks'));
+      await tapKey(tester, 'tool-add-photo', rounds: 40);
+      await tapKey(tester, 'tool-look');
+      await tapKey(tester, 'look-riso');
+      await tapKey(tester, 'inks-2');
+      var look = (await stored(tester)).pages.first.photo!.look;
+      expect((look.look, look.inks), (PhotoLook.riso, 2));
+      await tapKey(tester, 'tray-done');
+      await tapKey(tester, 'tab-zine');
+      await tapKey(tester, 'tool-oneLook');
+      await tapKey(tester, 'look-bw');
+      await tapKey(tester, 'one-look-apply');
+      expect((await stored(tester)).pages.first.photo!.look.look, PhotoLook.bw);
+      await tap(tester, find.text('Undo'));
+      look = (await stored(tester)).pages.first.photo!.look;
+      expect(look.look, PhotoLook.riso);
+    });
+
+    testWidgets('a sticker is added, dragged and coloured, then let go (#230)', (tester) async {
+      await open(tester, _zine('Stickers'));
+      await tapKey(tester, 'tab-page');
+      await tapKey(tester, 'tool-stickers');
+      await tapKey(tester, 'sticker-tape-pink');
+      await tapKey(tester, 'tray-done');
+      final s = (await stored(tester)).pages.first.stickers.single;
+      final r = tester.getRect(page(1));
+      final on = r.topLeft + Offset((s.x + s.w / 2) * r.width, (s.y + s.h / 2) * r.height);
+      await tester.dragFrom(on, const Offset(-90, 60));
+      await settle(tester);
+      expect(page(1), findsOneWidget); // the page did not turn
+      await tapKey(tester, 'tool-stickerColour');
+      await tapKey(tester, 'color-0b4a3e');
+      final now = (await stored(tester)).pages.first.stickers.single;
+      expect((now.x < s.x, now.y > s.y, now.color), (true, true, '#0b4a3e'));
+      await tapKey(tester, 'tray-done');
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.byKey(const Key('sticker-frame')), findsNothing);
+      expect(find.byType(EditorScreen), findsOneWidget);
+    });
+
+    testWidgets('a finger draws on the page and the eraser rubs it out (#230)', (tester) async {
+      await open(tester, _zine('Drawing'));
+      await tapKey(tester, 'tab-page');
+      await tapKey(tester, 'tool-draw', rounds: 20);
+      await tester.tap(find.text('Marker'));
+      await settle(tester);
+      final r = tester.getRect(page(1));
+      Future<void> across() async {
+        final g = await tester.startGesture(r.center - const Offset(80, 0));
+        for (var i = 0; i < 8; i++) {
+          await g.moveBy(const Offset(20, 0));
+        }
+        await g.up();
+        await settle(tester);
+      }
+
+      await across();
+      final line = (await stored(tester)).pages.first.drawing.single;
+      expect((line.tool, line.points.length), (StrokeTool.marker, 18));
+      expect(page(1), findsOneWidget); // the page did not turn
+      await tester.tap(find.text('Eraser'));
+      await settle(tester);
+      await across();
+      expect((await stored(tester)).pages.first.drawing, isEmpty);
+      await tapKey(tester, 'undo');
+      expect((await stored(tester)).pages.first.drawing, hasLength(1));
     });
 
     testWidgets('pages change order in the grid, as one undo step', (tester) async {

@@ -1,12 +1,16 @@
 // The open book in the editor: two pages side by side, turned with a swipe or
 // the buttons below. A tap picks what is there; a drag moves the photo or box.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart' hide TextField;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../domain/core/decor.dart';
 import '../../../domain/core/items.dart';
 import '../../../domain/core/layout.dart';
 import '../../../domain/core/model.dart';
+import '../../../platform/render/decor.dart' show drawStroke;
 import '../../../platform/render/render.dart' show pageTextLayout;
 import '../../core/app_providers.dart';
 import '../../core/page_canvas.dart';
@@ -207,6 +211,15 @@ class _PageViewState extends ConsumerState<_PageView> {
   Offset? _start;
   Photo? _startPhoto;
   PageItem? _startItem;
+  Sticker? _startSticker;
+
+  /// The place of the photo layout whose photo is being moved.
+  PageItem? _startPlace;
+
+  /// The line being drawn, and the finger that draws it.
+  List<double>? _line;
+  int? _drawingFinger;
+  bool _rubbed = false;
   bool _resizing = false;
   bool _moved = false;
 
@@ -241,15 +254,83 @@ class _PageViewState extends ConsumerState<_PageView> {
 
   Box _boxFor(Photo photo) {
     final s = zinePageSize(c.zine);
-    final slot = pageBoxes(pageRole(c.zine, widget.page), s.widthMm, s.heightMm, fullBleed: c.zine.pageFullBleed(widget.page)).photo!;
+    final place = _startPlace;
+    final slot = place != null ? contentBox(place, s.widthMm, s.heightMm) : boxesOf(c.zine, widget.page).photo!;
     return photo.mode == PhotoMode.fit ? fitInnerBox(slot) : slot;
+  }
+
+  double get _aspect => widget.width / widget.height;
+
+  /// The sticker under [local].
+  Sticker? _stickerHit(Offset local) {
+    final f = _frac(local);
+    return stickerAt(c.zine.pages[widget.page - 1].stickers, f.dx, f.dy, _aspect, slop: 8 / widget.width);
+  }
+
+  /// The selected sticker, when a finger on [local] moves it.
+  Sticker? _pickedSticker(Offset local) {
+    final s = c.selected == widget.page ? c.sticker : null;
+    final f = _frac(local);
+    return s == null ? null : stickerAt([s], f.dx, f.dy, _aspect, slop: 14 / widget.width, solid: true);
+  }
+
+  // ---------------------------------------------------------------- drawing
+
+  bool get _drawing => c.tray == Tray.draw;
+
+  void _drawDown(PointerDownEvent d) {
+    if (_drawingFinger != null) return;
+    // The first touch on the other page only goes there.
+    if (c.selected != widget.page) return c.select(widget.page);
+    _drawingFinger = d.pointer;
+    _rubbed = false;
+    if (c.pen.tool == null) {
+      _rub(d.localPosition);
+    } else {
+      setState(() => _line = _point(d.localPosition));
+    }
+  }
+
+  List<double> _point(Offset local) {
+    final f = _frac(local);
+    double short(double v) => (v * 10000).roundToDouble() / 10000;
+    return [short(f.dx), short(f.dy)];
+  }
+
+  void _rub(Offset local) {
+    final f = _frac(local);
+    if (c.rubOut(widget.page, f.dx, f.dy)) _rubbed = true;
+  }
+
+  void _drawMove(PointerMoveEvent d) {
+    if (d.pointer != _drawingFinger) return;
+    final line = _line;
+    if (line == null) return _rub(d.localPosition);
+    final last = Offset(line[line.length - 2] * widget.width, line.last * widget.height);
+    if ((d.localPosition - last).distance < strokeStep * widget.width) return;
+    setState(() => _line = [...line, ..._point(d.localPosition)]);
+  }
+
+  void _drawUp(PointerEvent d) {
+    if (d.pointer != _drawingFinger) return;
+    _drawingFinger = null;
+    final line = _line, pen = c.pen;
+    if (line != null) {
+      setState(() => _line = null);
+      if (pen.tool != null) c.addStroke(widget.page, Stroke(tool: pen.tool!, color: pen.color, width: pen.width, points: line));
+    } else if (_rubbed) {
+      c.endLive();
+    }
   }
 
   /// A tap opens the tools of what is there: a box, the photo, the words or
   /// the page. An empty photo space asks for a photo; words tapped again open
   /// for writing.
   void _tap(Offset local) {
+    if (_drawing) return;
     final p = widget.page;
+    final sticker = _stickerHit(local);
+    if (sticker != null) return c.selectSticker(p, sticker.id);
     final hit = _hit(local);
     if (hit != null) {
       final again = p == c.selected && c.item?.id == hit.item.id;
@@ -273,7 +354,7 @@ class _PageViewState extends ConsumerState<_PageView> {
   EditorTab _region(Offset f) {
     final p = widget.page;
     final s = zinePageSize(c.zine);
-    final boxes = pageBoxes(pageRole(c.zine, p), s.widthMm, s.heightMm, fullBleed: c.zine.pageFullBleed(p));
+    final boxes = boxesOf(c.zine, p);
     bool inside(Box? b) {
       if (b == null) return false;
       final x = f.dx * s.widthMm, y = f.dy * s.heightMm;
@@ -298,6 +379,12 @@ class _PageViewState extends ConsumerState<_PageView> {
   Widget build(BuildContext context) {
     final previews = ref.read(appServicesProvider).previews;
     final selected = c.selected == widget.page;
+    final editing = c.editing(widget.page);
+    // A photo across both pages is edited as one: no frame along the fold.
+    final across = isSpanSpread(c.zine, widget.page);
+    final onLeft = widget.page.isEven;
+    final boxed = selected ? c.item : null;
+    final frame = BorderSide(color: Zm.action, width: 4);
     return Semantics(
       button: true,
       selected: selected,
@@ -306,20 +393,47 @@ class _PageViewState extends ConsumerState<_PageView> {
         // A finger on what was tapped before moves it; anywhere else a swipe
         // turns the page.
         onPointerDown: (d) {
-          if (c.photoMoves(widget.page) || _picked(_hit(d.localPosition)) != null) PageTurn.blockSwipe(context);
+          if (_drawing) {
+            PageTurn.blockSwipe(context);
+            return _drawDown(d);
+          }
+          if (c.photoMoves(widget.page) || _pickedSticker(d.localPosition) != null || _picked(_hit(d.localPosition)) != null) {
+            PageTurn.blockSwipe(context);
+          }
         },
+        onPointerMove: _drawMove,
+        onPointerUp: _drawUp,
+        onPointerCancel: _drawUp,
         child: GestureDetector(
         onTapUp: (d) => _tap(d.localPosition),
         onScaleStart: (d) {
+          _start = null;
+          if (_drawing) return;
           // Where the finger went down, before the drag slop.
-          final hit = _picked(_hit(d.localFocalPoint));
-          _startItem = hit?.item;
-          _resizing = hit?.resize ?? false;
+          final two = d.pointerCount >= 2;
+          final onSticker = _pickedSticker(d.localFocalPoint);
+          final hit = _hit(d.localFocalPoint);
+          final picked = _picked(hit);
+          // Two fingers rarely fit on a small sticker, so they needn't be on it.
+          _startSticker = onSticker ?? (two && selected ? c.sticker : null);
+          final inPlace = hit != null && c.placeInLayout(widget.page, hit.item);
+          _startPlace = inPlace && (picked != null || two) ? hit.item : null;
+          _startItem = _startSticker == null && !inPlace ? picked?.item : null;
+          _resizing = _startItem != null && picked!.resize;
           _start = d.focalPoint;
-          _startPhoto = _photo;
+          _startPhoto = inPlace ? _startPlace?.photo : _photo;
           _moved = false;
         },
         onScaleUpdate: (d) {
+          final sticker = _startSticker;
+          if (sticker != null && _start != null) {
+            final delta = d.focalPoint - _start!;
+            if (!_moved && delta.distance < 5 && d.pointerCount < 2) return;
+            _moved = true;
+            final pinched = d.pointerCount < 2 ? sticker : pinchSticker(sticker, d.scale, d.rotation * 180 / math.pi);
+            c.updateSticker((_) => moveSticker(pinched, delta.dx / widget.width, delta.dy / widget.height), live: true);
+            return;
+          }
           final item = _startItem;
           if (item != null && _start != null) {
             final delta = d.focalPoint - _start!;
@@ -337,26 +451,30 @@ class _PageViewState extends ConsumerState<_PageView> {
             return;
           }
           final start = _start, p0 = _startPhoto;
-          if (start == null || p0 == null || !_hasPhoto) return;
-          if (d.pointerCount < 2 && !c.photoMoves(widget.page)) return;
+          final place = _startPlace;
+          if (start == null || p0 == null || (place == null && !_hasPhoto)) return;
+          if (d.pointerCount < 2 && place == null && !c.photoMoves(widget.page)) return;
           if (!_moved && (d.focalPoint - start).distance < 5 && d.scale == 1) return;
           _moved = true;
           final mmPerPx = zinePageSize(c.zine).widthMm / widget.width;
           final box = _boxFor(p0);
           final dx = d.focalPoint.dx - start.dx;
           final dy = d.focalPoint.dy - start.dy;
-          c.livePhoto(
-            (_) => p0.copyWith(
-              panX: p0.panX + (dx * mmPerPx) / box.w,
-              panY: p0.panY + (dy * mmPerPx) / box.h,
-              zoom: c.clampZoom(p0.zoom * d.scale),
-            ),
-            page: widget.page,
+          final moved = p0.copyWith(
+            panX: p0.panX + (dx * mmPerPx) / box.w,
+            panY: p0.panY + (dy * mmPerPx) / box.h,
+            zoom: c.clampZoom(p0.zoom * d.scale),
           );
+          if (place != null) {
+            c.selectItem(widget.page, place.id);
+            c.updateItem((it) => it.copyWith(photo: moved), live: true);
+          } else {
+            c.livePhoto((_) => moved, page: widget.page);
+          }
         },
         onScaleEnd: (_) {
           if (_moved) c.endLive();
-          if (_moved && _startItem == null && c.tray != Tray.crop) {
+          if (_moved && _startItem == null && _startSticker == null && _startPlace == null && c.tray != Tray.crop) {
             c.setTab(EditorTab.photo);
             c.pickPhoto();
             c.openTray(Tray.crop);
@@ -364,6 +482,9 @@ class _PageViewState extends ConsumerState<_PageView> {
           _start = null;
           _startPhoto = null;
           _startItem = null;
+          _startSticker = null;
+          _startPlace = null;
+          _moved = false;
           if (_guides.vertical || _guides.horizontal) setState(() => _guides = (vertical: false, horizontal: false));
         },
         child: SizedBox(
@@ -378,12 +499,28 @@ class _PageViewState extends ConsumerState<_PageView> {
             if (widget.page > 1 && widget.page < c.zine.pageCount) IgnorePointer(child: PageFold(left: widget.page.isOdd)),
             if (_guides.vertical || _guides.horizontal)
               IgnorePointer(child: CustomPaint(key: const Key('snap-guides'), painter: _SnapGuides(_guides.vertical, _guides.horizontal))),
-            if (selected && c.item != null) IgnorePointer(child: CustomPaint(painter: _ItemFrame(c.item!))),
+            if (_line != null)
+              IgnorePointer(
+                child: ClipRect(child: CustomPaint(painter: _LinePainter(Stroke(tool: c.pen.tool ?? StrokeTool.pen, color: c.pen.color, width: c.pen.width, points: _line!)))),
+              ),
+            if (boxed != null) IgnorePointer(child: CustomPaint(painter: _ItemFrame(boxed, grip: !c.inLayout))),
+            if (selected && c.sticker != null) IgnorePointer(child: CustomPaint(key: const Key('sticker-frame'), painter: _StickerFrame(c.sticker!))),
             if (c.photoMoves(widget.page))
-              IgnorePointer(child: CustomPaint(key: const Key('photo-picked'), painter: _PhotoFrame(c.photoSlot!, zinePageSize(c.zine).widthMm))),
-            if (selected)
-              IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: Zm.action, width: 4)))),
-            if (selected)
+              IgnorePointer(child: CustomPaint(key: const Key('photo-picked'), painter: _PhotoFrame(boxesOf(c.zine, widget.page).photo!, zinePageSize(c.zine).widthMm, fold: !across ? null : (onLeft ? AxisDirection.right : AxisDirection.left)))),
+            if (editing)
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top: frame,
+                      bottom: frame,
+                      left: across && !onLeft ? BorderSide.none : frame,
+                      right: across && onLeft ? BorderSide.none : frame,
+                    ),
+                  ),
+                ),
+              ),
+            if (across ? editing && onLeft : selected)
               Positioned(
                 left: 0,
                 bottom: widget.height,
@@ -392,7 +529,9 @@ class _PageViewState extends ConsumerState<_PageView> {
                     color: Zm.action,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     child: Text(
-                      widget.page > 1 && widget.page < c.zine.pageCount ? 'Editing page ${widget.page}' : pageName(c.zine, widget.page),
+                      across
+                          ? 'Editing pages ${widget.page} and ${widget.page + 1}'
+                          : widget.page > 1 && widget.page < c.zine.pageCount ? 'Editing page ${widget.page}' : pageName(c.zine, widget.page),
                       textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
                       style: zmLabel.copyWith(fontSize: 14, color: Zm.onAction),
                     ),
@@ -438,10 +577,44 @@ class _SnapGuides extends CustomPainter {
   bool shouldRepaint(_SnapGuides old) => old.vertical != vertical || old.horizontal != horizontal;
 }
 
-/// The outline and resize handle around the selected item (never printed).
+/// The line under the finger, before it is on the page.
+class _LinePainter extends CustomPainter {
+  const _LinePainter(this.line);
+  final Stroke line;
+
+  @override
+  void paint(Canvas canvas, Size size) => drawStroke(canvas, line, size.width, size.height, 1);
+
+  @override
+  bool shouldRepaint(_LinePainter old) => true;
+}
+
+/// The outline around the selected sticker, turned with it (never printed).
+class _StickerFrame extends CustomPainter {
+  const _StickerFrame(this.sticker);
+  final Sticker sticker;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = sticker;
+    canvas.translate((s.x + s.w / 2) * size.width, (s.y + s.h / 2) * size.height);
+    canvas.rotate(s.rotation * math.pi / 180);
+    final rect = Rect.fromCenter(center: Offset.zero, width: s.w * size.width + 8, height: s.h * size.height + 8);
+    final stroke = Paint()..style = PaintingStyle.stroke;
+    canvas.drawRect(rect, stroke..strokeWidth = 4..color = Colors.white);
+    canvas.drawRect(rect, stroke..strokeWidth = 2..color = Zm.select);
+  }
+
+  @override
+  bool shouldRepaint(_StickerFrame old) => old.sticker != sticker;
+}
+
+/// The outline around the selected item, with its resize handle unless its
+/// place is fixed (never printed).
 class _ItemFrame extends CustomPainter {
-  const _ItemFrame(this.item);
+  const _ItemFrame(this.item, {this.grip = true});
   final PageItem item;
+  final bool grip;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -449,18 +622,22 @@ class _ItemFrame extends CustomPainter {
     final stroke = Paint()..style = PaintingStyle.stroke;
     canvas.drawRect(rect, stroke..strokeWidth = 4..color = Colors.white);
     canvas.drawRect(rect, stroke..strokeWidth = 2..color = Zm.select);
-    final grip = Rect.fromCenter(center: rect.bottomRight, width: 20, height: 20);
-    canvas.drawRect(grip, Paint()..color = Colors.white);
-    canvas.drawRect(grip.deflate(1.5), stroke..strokeWidth = 3..color = Zm.select);
+    if (!grip) return;
+    final handle = Rect.fromCenter(center: rect.bottomRight, width: 20, height: 20);
+    canvas.drawRect(handle, Paint()..color = Colors.white);
+    canvas.drawRect(handle.deflate(1.5), stroke..strokeWidth = 3..color = Zm.select);
   }
 
   @override
-  bool shouldRepaint(_ItemFrame old) => old.item != item;
+  bool shouldRepaint(_ItemFrame old) => old.item != item || old.grip != grip;
 }
 
 /// The outline around the photo while a finger moves it.
 class _PhotoFrame extends CustomPainter {
-  const _PhotoFrame(this.slot, this.pageWidthMm);
+  const _PhotoFrame(this.slot, this.pageWidthMm, {this.fold});
+
+  /// The side on which the photo goes on over the fold.
+  final AxisDirection? fold;
   final Box slot;
   final double pageWidthMm;
 
@@ -468,12 +645,18 @@ class _PhotoFrame extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final k = size.width / pageWidthMm;
     // Inside the frame of the selected page, also for a full page photo.
-    final rect = Rect.fromLTWH(slot.x * k, slot.y * k, slot.w * k, slot.h * k).intersect((Offset.zero & size).deflate(6));
+    final rect = Rect.fromLTWH(slot.x * k, slot.y * k, slot.w * k, slot.h * k).intersect(Rect.fromLTRB(
+      fold == AxisDirection.left ? -20 : 6,
+      6,
+      size.width + (fold == AxisDirection.right ? 20 : -6),
+      size.height - 6,
+    ));
+    canvas.clipRect(Offset.zero & size);
     final stroke = Paint()..style = PaintingStyle.stroke;
     canvas.drawRect(rect, stroke..strokeWidth = 4..color = Colors.white);
     canvas.drawRect(rect, stroke..strokeWidth = 2..color = Zm.select);
   }
 
   @override
-  bool shouldRepaint(_PhotoFrame old) => old.slot != slot || old.pageWidthMm != pageWidthMm;
+  bool shouldRepaint(_PhotoFrame old) => old.fold != fold || old.slot != slot || old.pageWidthMm != pageWidthMm;
 }

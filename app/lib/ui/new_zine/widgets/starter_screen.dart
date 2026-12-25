@@ -30,7 +30,7 @@ class _StarterScreenState extends ConsumerState<StarterScreen> {
   @override
   void initState() {
     super.initState();
-    ref.read(appServicesProvider).previews.load(imageIdsOf(_zine));
+    ref.read(appServicesProvider).previews.load(pictureKeysOf(_zine));
   }
 
   @override

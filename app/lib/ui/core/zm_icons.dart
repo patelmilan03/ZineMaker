@@ -64,6 +64,11 @@ const _p = <String, String>{
   'align': '<path d="M4 6h16M4 12h10M4 18h13"/>',
   'size': '<path d="M4 7V5h16v2M12 5v14M9 19h6"/>',
   'camera': '<path d="M4 8h4l1.500-3h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.500"/>',
+  'look': '<path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/>',
+  'star': '<path d="M12 3l2.6 5.8 6.4.6-4.8 4.3 1.4 6.3L12 16.7 6.400 20l1.400-6.300L3 9.400l6.400-.6z"/>',
+  'pen': '<path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/>',
+  'front': '<path d="M8 8h12v12H8zM4 14V4h10"/>',
+  'turn': '<path d="M19.4 13.500A7.500 7.500 0 1 1 17.200 7L20 9M20 4.500V9h-4.500"/>',
   // New in M6 (undo/redo, B5): same stroke style.
   'undo': '<path d="M8.5 5 4 9.5 8.5 14"/><path d="M4 9.5h10.5a5 5 0 0 1 0 10H11"/>',
   'redo': '<path d="M15.5 5 20 9.5 15.5 14"/><path d="M20 9.5H9.5a5 5 0 0 0 0 10H13"/>',
@@ -71,6 +76,34 @@ const _p = <String, String>{
 
 String zmIconSvg(String name) =>
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${_p[name] ?? ''}</svg>';
+
+/// Small pictures of what a page can hold, for the Layout tray (44 x 58).
+const _layouts = <String, String>{
+  'fullPage': '<path d="M2 2h40v54H2z"/>',
+  'framed': '<path d="M6 6h32v38H6z"/><path d="M6 50h20"/>',
+  'stacked': '<path d="M6 6h32v21H6zM6 31h32v21H6z"/>',
+  'sideBySide': '<path d="M6 6h14v46H6zM24 6h14v46H24z"/>',
+  'bigSmall': '<path d="M6 6h32v30H6zM20 40h18v12H20z"/>',
+  'four': '<path d="M6 6h14v21H6zM24 6h14v21H24zM6 31h14v21H6zM24 31h14v21H24z"/>',
+  'across': '<path d="M2 14h42v30H2z"/><path d="M34 22l7 7-7 7"/>',
+  'words': '<path d="M8 12h28M8 20h28M8 28h28M8 36h18"/>',
+};
+
+class LayoutIcon extends StatelessWidget {
+  const LayoutIcon(this.name, {super.key, required this.color});
+
+  final String name;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.string(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 58" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${_layouts[name]}</svg>',
+        width: 33,
+        height: 44,
+        theme: SvgTheme(currentColor: color),
+        excludeFromSemantics: true,
+      );
+}
 
 class ZmIcon extends StatelessWidget {
   const ZmIcon(this.name, {super.key, this.size = 22, this.color});

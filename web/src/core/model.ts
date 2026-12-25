@@ -16,6 +16,8 @@ import {
 import type { PageRole, PhotoTransform, PhotoLayout, BoxOptions } from './layout.ts';
 import type { TextStyle } from './richtext.ts';
 import { slotFrac, LAYOUT_SLOTS, type PageItem, type ItemSlot } from './items.ts';
+import type { LookSettings } from './looks.ts';
+import type { Sticker, Stroke } from './decor.ts';
 
 export type ZineLayout = 'photo-left' | 'text-left';
 export type TextMode = 'caption' | 'full' | 'blank';
@@ -25,7 +27,7 @@ export type TitleStyle = 'outline' | 'white' | 'none' | 'label';
 export type TitleInk = 'white' | 'black';
 export type PageBackground = 'inherit' | PatternKey;
 
-export interface Photo extends PhotoTransform {
+export interface Photo extends PhotoTransform, LookSettings {
   imageId: string;
   zoom: number;
   quarter: number;
@@ -52,6 +54,8 @@ export interface Page {
   bleed?: boolean; // photo runs edge to edge on this page (true) or keeps margins (false); missing = the zine's setting
   kind?: PageKind; // inner page chosen as photo or text; missing = as the layout says
   photoLayout?: PhotoLayout; // several photos on this page, the others as page items; missing = one photo
+  stickers?: Sticker[]; // stickers, tape, stamps and letters, on top of the items (#230)
+  drawing?: Stroke[]; // finger drawing, on top of everything (#230)
 }
 
 export interface Zine {
@@ -258,6 +262,7 @@ export function pageHasContent(zine: Zine, pageNumber: number): boolean {
   const p = zine.pages[pageNumber - 1];
   if (!p) return false;
   if (p.items?.some((it) => !it.parked && (it.kind === 'text' ? Boolean(it.text) : Boolean(it.photo)))) return true;
+  if (p.stickers?.length || p.drawing?.length) return true;
   const role = pageRole(zine, pageNumber);
   if (role === 'cover') return Boolean(p.photo || p.title);
   if (role === 'photo') return Boolean(p.photo);
