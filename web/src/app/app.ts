@@ -23,6 +23,8 @@ import * as exporter from '../ui/export.ts';
 import { startTour, tourActive, tourWentTo } from '../ui/tour.ts';
 import { THEMES, applyMode, applyTheme, currentMode, currentTheme, type Mode, type Theme } from './theme.ts';
 import { applyToolbar, currentToolbar, type ToolbarStyle } from './toolbar.ts';
+import { count } from './analytics.ts';
+import { usageStatsNotice, usageStatsSwitch } from '../ui/usagestats.ts';
 
 export type ScreenName = Route['name'];
 
@@ -194,6 +196,8 @@ export const app = {
       setTimeout(() => prev.host.remove(), reducedMotion() ? 100 : 260);
     }
     current = { name, host, api: null };
+    if (prev?.name !== name) count({ name: 'screen', screen: name });
+    usageStatsNotice(name);
     if (name !== 'landing') await firstSamples();
     let api: ScreenApi | null = null;
     try {
@@ -467,6 +471,7 @@ export const app = {
             memory ? h('p', { class: 'li-sub warn-text', text: 'This browser isn’t letting the app save, so your zines last only until you close this page.' }) : null,
           ),
         ),
+        usageStatsSwitch(),
         h(
           'p',
           { class: 'version' },

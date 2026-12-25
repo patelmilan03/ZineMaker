@@ -684,6 +684,18 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.error { background: var(--danger); color: var(--on-danger); }
 
+/* First-visit note about usage statistics: under sheets (50), and gone while the tour runs */
+.stats-notice {
+  position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+  width: 380px; max-width: calc(100vw - 24px); padding: 14px 16px;
+  background: var(--solid); color: var(--on-solid); font-size: 16px; line-height: 1.35; box-shadow: var(--lift);
+}
+.stats-notice p { margin: 0; }
+.stats-notice a { color: inherit; font-weight: 600; white-space: nowrap; }
+.stats-notice-row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+body:has(.tour-layer) .stats-notice { display: none; }
+@media (max-width: 480px) { .stats-notice { left: 12px; right: 12px; width: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); } }
+
 /* Theme picker: each tile is a small mat with a sheet and a button on it */
 .theme-block { display: grid; gap: 12px; }
 .theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
