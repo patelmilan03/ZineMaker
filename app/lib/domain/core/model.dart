@@ -37,6 +37,17 @@ enum TitleStyle {
   static TitleStyle parse(String? key) => values.firstWhere((v) => v.key == key, orElse: () => outline);
 }
 
+/// Colour of a cover title written straight on the photo (#249).
+enum TitleInk {
+  white('white'),
+  black('black');
+
+  const TitleInk(this.key);
+  final String key;
+
+  static TitleInk parse(String? key) => values.firstWhere((v) => v.key == key, orElse: () => white);
+}
+
 enum TextMode {
   caption('caption'),
   full('full'),
@@ -277,6 +288,8 @@ class Zine {
     this.sample,
     this.fullBleed,
     this.titleStyle,
+    this.titleInk,
+    this.titleInkFixed,
     this.swappedSpreads,
   });
 
@@ -296,6 +309,8 @@ class Zine {
         sample: json['sample'] as bool?,
         fullBleed: json['fullBleed'] as bool?,
         titleStyle: json['titleStyle'] == null ? null : TitleStyle.parse(json['titleStyle'] as String),
+        titleInk: json['titleInk'] == null ? null : TitleInk.parse(json['titleInk'] as String),
+        titleInkFixed: json['titleInkFixed'] as bool?,
         swappedSpreads: (json['swappedSpreads'] as List?)?.cast<int>(),
       );
 
@@ -313,10 +328,13 @@ class Zine {
   final bool? sample;
   final bool? fullBleed; // photos run edge to edge, no margins; null = false
   final TitleStyle? titleStyle; // cover title over a full-bleed photo; null = outline
+  final TitleInk? titleInk; // colour of an outline or white-style title; null = white
+  final bool? titleInkFixed; // the colour was picked by hand; null = it follows the cover photo
   final List<int>? swappedSpreads; // left page numbers of spreads with photo/text sides flipped
 
   bool get isFullBleed => fullBleed == true;
   TitleStyle get titleStyleOrDefault => titleStyle ?? TitleStyle.outline;
+  TitleInk get titleInkOrDefault => titleInk ?? TitleInk.white;
 
   /// True when page [pageNumber]'s photo runs edge to edge: its own choice, else the zine's.
   bool pageFullBleed(int pageNumber) =>
@@ -341,6 +359,9 @@ class Zine {
     return copyWith(fullBleed: true, pages: [for (final p in cleared) _filled(p)]);
   }
 
+  /// The same zine with the cover title in [ink]. [fixed] keeps it when the photo changes.
+  Zine withTitleInk(TitleInk ink, {required bool fixed}) => copyWith(titleInk: ink, titleInkFixed: fixed);
+
   Zine copyWith({
     String? id,
     String? name,
@@ -357,6 +378,8 @@ class Zine {
     bool? fullBleed,
     TitleStyle? titleStyle,
     bool clearTitleStyle = false,
+    TitleInk? titleInk,
+    bool? titleInkFixed,
     bool clearFullBleed = false,
     List<int>? swappedSpreads,
   }) =>
@@ -376,6 +399,9 @@ class Zine {
         fullBleed: clearFullBleed ? null : (fullBleed ?? this.fullBleed),
         // A label is what new zines start with, so it is kept for the next full-page cover.
         titleStyle: clearTitleStyle || (clearFullBleed && this.titleStyle != TitleStyle.label) ? null : (titleStyle ?? this.titleStyle),
+        // White and automatic are what a zine without the fields has, so they are not stored.
+        titleInk: (titleInk ?? this.titleInk) == TitleInk.black ? TitleInk.black : null,
+        titleInkFixed: (titleInkFixed ?? this.titleInkFixed) == true ? true : null,
         // An empty list clears it.
         swappedSpreads: swappedSpreads == null ? this.swappedSpreads : (swappedSpreads.isEmpty ? null : swappedSpreads),
       );
@@ -395,6 +421,8 @@ class Zine {
         if (sample != null) 'sample': sample,
         if (fullBleed != null) 'fullBleed': fullBleed,
         if (titleStyle != null) 'titleStyle': titleStyle!.key,
+        if (titleInk != null) 'titleInk': titleInk!.key,
+        if (titleInkFixed != null) 'titleInkFixed': titleInkFixed,
         if (swappedSpreads != null) 'swappedSpreads': swappedSpreads,
       };
 }

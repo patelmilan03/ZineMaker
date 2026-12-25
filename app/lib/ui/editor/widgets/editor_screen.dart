@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../domain/core/config.dart';
 import '../../../domain/core/model.dart';
 import '../../../platform/images/photo_import.dart';
+import '../../../platform/render/render.dart' show photoUnderTitle;
 import '../../../routing/routes.dart';
 import '../../core/app_providers.dart';
 import '../../core/theme.dart';
@@ -55,6 +56,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> with WidgetsBinding
       zine: zine,
       repo: services.repo,
       imageSize: services.previews.sizeOf,
+      pixelsUnderTitle: (z) async {
+        await services.previews.load([z.pages.first.photo?.imageId]);
+        return photoUnderTitle(z, services.previews.peek);
+      },
       initialPage: widget.initialPage,
       initialTab: widget.initialTab,
       memory: services.editMemory,

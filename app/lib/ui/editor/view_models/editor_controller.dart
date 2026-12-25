@@ -18,6 +18,7 @@ import '../../../domain/editing/history.dart';
 import '../../../domain/editing/page_order.dart';
 import '../../../domain/editing/text_rules.dart';
 import '../../../domain/core/rich_text.dart';
+import '../../../domain/core/title_ink.dart';
 import '../../../platform/render/render.dart' show pageTextLayout;
 import 'edit_memory.dart';
 
@@ -64,6 +65,9 @@ enum Tray {
 
 typedef ImageSizeOf = ({double w, double h})? Function(String imageId);
 
+/// The pixels of the cover photo behind the title; null when there is no photo.
+typedef PixelsUnderTitle = Future<List<int>?> Function(Zine zine);
+
 class EditorController extends ChangeNotifier {
   EditorController({
     required Zine zine,
@@ -72,6 +76,7 @@ class EditorController extends ChangeNotifier {
     Clock? clock,
     int initialPage = 1,
     EditorTab? initialTab,
+    this.pixelsUnderTitle,
     this.onSaved,
     this.memory,
   })  : _history = EditHistory<Zine>(zine, clock: clock),
@@ -84,6 +89,7 @@ class EditorController extends ChangeNotifier {
       _photosSeen.addAll(kept.photos);
     }
     _photosSeen.addAll(imageIdsOf(zine));
+    _inkSeen = _inkSource;
   }
 
   /// Where undo waits between visits; null forgets it on close.
@@ -91,6 +97,7 @@ class EditorController extends ChangeNotifier {
 
   final ZineRepository repo;
   final ImageSizeOf imageSize;
+  final PixelsUnderTitle? pixelsUnderTitle;
   final void Function(Zine zine)? onSaved;
   final Clock _clock;
   EditHistory<Zine> _history;
@@ -234,6 +241,7 @@ class EditorController extends ChangeNotifier {
     _status = SaveStatus.saving;
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: autosaveMs), flush);
+    _syncTitleInk();
     notifyListeners();
   }
 
@@ -611,6 +619,49 @@ class EditorController extends ChangeNotifier {
     _commit(zine.copyWith(titleStyle: style));
   }
 
+  /// Colour of a title written on the photo; null follows the photo again.
+  void setTitleInk(TitleInk? ink) {
+    if (ink != null) return _commit(zine.withTitleInk(ink, fixed: true));
+    _inkSeen = '';
+    _commit(zine.withTitleInk(zine.titleInkOrDefault, fixed: false));
+  }
+
+  /// What the automatic title colour depends on.
+  String get _inkSource => jsonEncode([zine.pages.first.photo?.toJson(), zine.pageFullBleed(1), zine.titleStyleOrDefault.key, zine.paper.key, zine.format.key]);
+
+  /// The source last looked at, so typing a title never recolours an older cover.
+  String _inkSeen = '';
+  Future<void>? _inkCheck;
+
+  /// After a change to the cover photo: black words on a light photo, white on a dark one (#249).
+  void _syncTitleInk() {
+    final source = _inkSource;
+    if (source == _inkSeen) return;
+    _inkSeen = source;
+    if (pixelsUnderTitle == null || zine.titleInkFixed == true || !zine.pageFullBleed(1)) return;
+    late final Future<void> check;
+    check = _matchTitleInk(source).whenComplete(() {
+      if (identical(_inkCheck, check)) _inkCheck = null;
+    });
+    _inkCheck = check;
+  }
+
+  Future<void> _matchTitleInk(String source) async {
+    final List<int>? pixels;
+    try {
+      pixels = await pixelsUnderTitle!(zine);
+    } catch (e) {
+      debugPrint('[editor] title colour check failed: $e');
+      return;
+    }
+    // A later change to the cover runs its own check.
+    if (pixels == null || _closed || source != _inkSource || zine.titleInkFixed == true) return;
+    final ink = inkOn(meanLuminance(pixels));
+    if (ink == zine.titleInkOrDefault) return;
+    _history.amend((z) => z.withTitleInk(ink, fixed: false));
+    _changed();
+  }
+
   /// Switch format or page count (see core changeFormat). Undoable; the
   /// selection follows (the back cover stays selected if it was).
   FormatChange changeFormat(ZineFormat format, int pageCount) {
@@ -638,6 +689,7 @@ class EditorController extends ChangeNotifier {
     move();
     final after = zine;
     if (identical(before, after)) return;
+    _inkSeen = _inkSource; // the step holds the colour it had
     if (before.pageCount != after.pageCount) {
       _selected = _mapPage(_selected, before.pageCount, after.pageCount);
       _changed();
@@ -661,6 +713,7 @@ class EditorController extends ChangeNotifier {
 
   Future<void> flush() async {
     _saveTimer?.cancel();
+    if (_inkCheck != null) await _inkCheck; // so a cover is saved with its colour
     if (!_dirty) return;
     _dirty = false;
     final z = zine;
