@@ -75,7 +75,7 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   await (await chooser).setFiles(photo);
   await expect(page.getByRole('button', { name: 'Replace photo' })).toBeVisible();
   await page.getByTestId('open-photo').click();
-  await expect(page.locator('.dpi-line')).toContainText('DPI');
+  await expect(page.locator('.dpi-line')).toContainText('Print quality');
 
   // ---------------------------------------------------------------- text
   await selectPage(page, 'Pages 2–3', 3);
@@ -96,7 +96,7 @@ test('create, add a photo, edit text, undo/redo, reload, preview, export', async
   await expect(page.locator('#ctl-caption')).toHaveValue('Hello zine');
   await undo.click();
   await undo.click(); // removes the photo again
-  await selectPage(page, 'Cover sheet, back and front cover', 1);
+  await selectPage(page, 'Front cover', 1);
   await expect(page.getByRole('button', { name: 'Add photo' })).toBeVisible();
   await redo.click();
   await redo.click();

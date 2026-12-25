@@ -16,7 +16,7 @@ async function openSpan(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'New zine', exact: true }).click();
   await page.getByRole('button', { name: 'Create mini-zine' }).click();
   await page.getByRole('button', { name: 'Pages 2–3', exact: true }).click();
-  await page.getByTestId('span-spread').click();
+  await page.getByTestId('style-across').click();
   const chooser = page.waitForEvent('filechooser');
   await half(page, 2).click();
   await (await chooser).setFiles(PHOTO);
@@ -96,7 +96,10 @@ test('Full page and margins apply to both halves', async ({ page }) => {
   await meets(page);
   await page.getByRole('radio', { name: 'Full page', exact: true }).click();
   await meets(page);
-  await expect(page.getByTestId('bleed-resolution')).toContainText('across both pages');
+  await page.getByRole('button', { name: 'Help: Photo reaches' }).click();
+  await expect(page.getByRole('tooltip')).toContainText('across both pages');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   await half(page, 3).click();
   await expect(page.getByRole('radio', { name: 'Full page', exact: true })).toBeChecked();
   await page.getByRole('radio', { name: 'With margins', exact: true }).click();

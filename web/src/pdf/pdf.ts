@@ -54,7 +54,7 @@ async function printSourcesFor(zine: Zine, pageNumber: number, k: number): Promi
   const wanted: Array<{ slot: Box; photo: PhotoTransform & { imageId: string } }> = [];
   const main = pageBoxes(pageRole(zine, pageNumber), W, H, pageFullBleed(zine, pageNumber), boxOptsOf(zine, pageNumber)).photo;
   if (main && page.photo) wanted.push({ slot: main, photo: page.photo });
-  for (const it of page.items ?? []) if (it.kind === 'photo' && it.photo) wanted.push({ slot: contentBox(it, W, H), photo: it.photo });
+  for (const it of page.items ?? []) if (it.kind === 'photo' && it.photo && !it.parked) wanted.push({ slot: contentBox(it, W, H), photo: it.photo });
   // One decode per image, at the largest size any use of it prints.
   const sizes = new Map<string, { w: number; h: number }>();
   for (const { slot, photo } of wanted) {

@@ -46,6 +46,75 @@ export function closestOf(target: EventTarget | null, selector: string): Element
   return target instanceof Element ? target.closest(selector) : null;
 }
 
+// ---------------------------------------------------------------- help
+/** The one open help note and the "?" it belongs to. It floats over the page, so opening it moves nothing. */
+let help: { el: HTMLDivElement; btn: HTMLButtonElement; pinned: boolean } | null = null;
+let helpTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function hideHelp(): void {
+  clearTimeout(helpTimer);
+  if (!help) return;
+  help.btn.setAttribute('aria-expanded', 'false');
+  help.btn.removeAttribute('aria-describedby');
+  help.el.remove();
+  help = null;
+  document.removeEventListener('keydown', onHelpKey, true);
+  document.removeEventListener('pointerdown', onHelpOutside, true);
+  document.removeEventListener('scroll', hideHelp, true);
+  window.removeEventListener('resize', hideHelp);
+}
+
+function onHelpKey(e: KeyboardEvent): void {
+  if (e.key !== 'Escape') return;
+  e.preventDefault(); // closes the note only
+  hideHelp();
+}
+
+function onHelpOutside(e: PointerEvent): void {
+  if (help && !help.el.contains(e.target as Node) && !help.btn.contains(e.target as Node)) hideHelp();
+}
+
+function showHelp(btn: HTMLButtonElement, text: string, pinned: boolean): void {
+  clearTimeout(helpTimer);
+  if (help?.btn === btn) return void (help.pinned ||= pinned);
+  hideHelp();
+  const el = h('div', { class: 'help-note', id: 'help-note', role: 'tooltip', text });
+  el.addEventListener('pointerenter', () => clearTimeout(helpTimer));
+  el.addEventListener('pointerleave', leaveHelp);
+  document.body.appendChild(el);
+  const b = btn.getBoundingClientRect();
+  const { offsetWidth: w, offsetHeight: tall } = el;
+  const above = b.top - tall - 6;
+  el.style.left = `${Math.max(8, Math.min(b.right - w, window.innerWidth - w - 8))}px`;
+  el.style.top = `${above >= 8 ? above : Math.min(b.bottom + 6, window.innerHeight - tall - 8)}px`;
+  btn.setAttribute('aria-expanded', 'true');
+  btn.setAttribute('aria-describedby', el.id);
+  help = { el, btn, pinned };
+  document.addEventListener('keydown', onHelpKey, true);
+  document.addEventListener('pointerdown', onHelpOutside, true);
+  document.addEventListener('scroll', hideHelp, true);
+  window.addEventListener('resize', hideHelp);
+}
+
+/** The pointer left: wait a moment, so it can move onto the note. */
+function leaveHelp(): void {
+  if (help?.pinned) return;
+  clearTimeout(helpTimer);
+  helpTimer = setTimeout(hideHelp, 160);
+}
+
+/** A "?" that shows a note on hover, keyboard focus or a tap. `text` may be worked out when it opens. */
+export function helpTip(about: string, text: string | (() => string)): HTMLButtonElement {
+  const btn = h('button', { class: 'help-btn', type: 'button', 'aria-label': `Help: ${about}`, 'aria-expanded': 'false', text: '?' });
+  const show = (pinned: boolean) => showHelp(btn, typeof text === 'string' ? text : text(), pinned);
+  btn.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && show(false));
+  btn.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && leaveHelp());
+  btn.addEventListener('focus', () => btn.matches(':focus-visible') && show(false));
+  btn.addEventListener('blur', () => help?.btn === btn && hideHelp());
+  btn.addEventListener('click', () => (help?.btn === btn && help.pinned ? hideHelp() : show(true)));
+  return btn;
+}
+
 // ---------------------------------------------------------------- toast
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 export function toast(message: string, kind: 'info' | 'error' = 'info'): void {
