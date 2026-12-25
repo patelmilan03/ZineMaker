@@ -5,6 +5,7 @@ import { miniCardDiagram, bookletCardDiagram, soonDiagram } from './diagrams.ts'
 import { FORMATS, ACCORDION, POSTER, PAPERS, DEFAULT_PAPER, TEXT_LIMITS, BACKGROUND, isProFeature, type FormatKey, type PaperKey, type PatternKey } from '../core/config.ts';
 import { patternSwatch, canUsePattern } from './background.ts';
 import { impose, pageSize, sheetSize, sheetCount } from '../core/imposition.ts';
+import { count } from '../app/analytics.ts';
 import { createZine, photoTemplate, type Zine } from '../core/model.ts';
 import { renderPageToCanvas } from '../render/render.ts';
 import { ensureFonts } from '../render/fonts.ts';
@@ -175,6 +176,7 @@ export async function mount(host: HTMLElement, _params: Params, app: App): Promi
       await readyArt(made.pages);
       const zine = await keepArt(made);
       await app.addZine(zine);
+      count({ name: 'zine started' });
       await app.go('editor', { id: zine.id }, { replace: true });
     } catch (e) {
       console.error(e);
