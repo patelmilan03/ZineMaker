@@ -44,9 +44,9 @@ Every push then builds automatically, and each branch gets its own preview URL.
 
 ## Anonymous counts on the website (PostHog)
 
-Off until a project key is set. Change the privacy page first, because it says what is counted.
+Off until a project key is set. The privacy page (`web/public/privacy.html`) says what is counted, so it must be live first.
 
-- **PostHog project:** 844136, US hosting, shared with the Android app. In Settings → Project → General, "IP data capture configuration" must be off.
+- **PostHog project:** 844136, US hosting, shared with the Android app. It stores IP addresses (Milan, 2026-12-25) and the privacy page says so, so change both together.
 - **Key:** Cloudflare Pages → Settings → Environment variables → Production: `VITE_POSTHOG_KEY`. Leave Preview empty, so previews aren't counted. It is read at build time, so redeploy after setting it.
 
 What is sent is decided in `web/src/app/analytics.ts`: `visit`, `zine started`, and `zine exported` with the format and file type. Copies, test sheets, and the tour's own export are not counted. Every event gets a new random id, so PostHog shows totals and can't show unique or returning visitors on the website.
