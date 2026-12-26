@@ -23,12 +23,16 @@ function siteHeaders(): Record<string, string> {
   return out;
 }
 
+/** The version the menu shows: the app's own, from app/pubspec.yaml, without the build number (D12). */
+const appVersion = /^version:\s*([^\s+]+)/m.exec(fs.readFileSync(here('../app/pubspec.yaml'), 'utf8'))?.[1];
+if (!appVersion) throw new Error('No version found in app/pubspec.yaml');
+
 // Vite builds the web app (index.html), the page for unknown addresses
 // (404.html, which Cloudflare Pages serves with status 404) and the standalone fold tutorial the
 // Android app shows in a WebView (tutorial.html, D4c). Vitest reuses this config.
 export default defineConfig({
   plugins: [siteUrl(), searchFiles()],
-  define: { __ZM_REPO__: JSON.stringify(repoRoot) },
+  define: { __ZM_REPO__: JSON.stringify(repoRoot), __APP_VERSION__: JSON.stringify(appVersion) },
   server: { fs: { allow: [repoRoot] } },
   preview: { headers: siteHeaders() },
   build: {

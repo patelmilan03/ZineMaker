@@ -403,7 +403,7 @@ ZineMaker/
 **Options.** SemVer pre-1.0 with one minor version per milestone · CalVer (year.month.n) · a bare build counter.
 **Decision.**
 - `MAJOR.MINOR.PATCH`, below 1.0 until launch. MINOR goes up once per finished milestone, PATCH for fixes. M1 is `0.1.0`.
-- Web and app stay in sync: `web/package.json` `version` and `APP.version` in `web/src/core/config.ts`; `app/pubspec.yaml` `version: 0.1.0+1` and `appInfo.version` in `app/lib/domain/app_info.dart`.
+- Web and app stay in sync (since 2026-12-26 the web menu reads `app/pubspec.yaml` when the site is built, so only that file and `app/lib/version.dart` are bumped): `web/package.json` `version` and `APP.version` in `web/src/core/config.ts`; `app/pubspec.yaml` `version: 0.1.0+1` and `appInfo.version` in `app/lib/domain/app_info.dart`.
 - The Flutter build number (after `+`) is Android's versionCode. It goes up by one for every Play upload, independent of the version name.
 
 **Consequences.** Each milestone's PR bumps both apps. 1.0.0 is the launch release.
@@ -700,6 +700,7 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - One number says how many leaves are turned; drags, taps, keys and single slider steps all move it (`app/lib/ui/preview/widgets/page_flip.dart`). A finger resting on a turning page stops it.
 - Page pictures are drawn with `toImageSync`, not `renderPageToImage` as the handoff suggested: the picture is there in the same frame, so no blank paper shows while turning or jumping. At most six are kept.
 - The editor keeps its own page turn, because dragging there also moves photos.
+- The website's Flip through does the same since 2026-12-26 (Milan, #290): `web/src/ui/pageflip.ts` draws it with WebGL 2, and `pagebend.ts` holds the curve and drag rules, a copy of the app's, so change both together. Without WebGL 2 the old book stays: it turns, but can't be dragged. An accordion keeps its strip.
 - In the editor a swipe turns the page. One finger moves a photo or a box only after a tap on it, or while Crop is open (#237). Undo of the last five zines is kept until the app closes.
 
 ## D25. Dark panels at night in every look (#238)

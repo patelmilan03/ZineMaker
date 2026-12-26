@@ -52,3 +52,24 @@ test('a phone held sideways puts the stage left of the panel', async ({ page }) 
   expect(stage!.x + stage!.width).toBeLessThanOrEqual(panel!.x + 1);
   expect(panel!.y).toBeLessThan(stage!.y + stage!.height / 2);
 });
+
+test('the covers turn like a page, both ways', async ({ page }) => {
+  await openEditor(page);
+  const leaf = page.locator('.spread.flipping .lf-leaf');
+  const settled = () => expect(page.locator('.spread.flipping')).toHaveCount(0, { timeout: 2000 });
+  await swipe(page, -200); // the front cover opens
+  await expect(leaf).toHaveCount(1);
+  await settled();
+  await swipe(page, 200); // and closes
+  await expect(leaf).toHaveCount(1);
+  await settled();
+  await expect(current(page)).toHaveAttribute('aria-label', 'Front cover');
+  for (let i = 0; i < 3; i++) await swipe(page, -200); // quick swipes: one leaf at a time
+  await expect(leaf).toHaveCount(1);
+  await settled();
+  await swipe(page, -200); // the back cover closes the book
+  await expect(leaf).toHaveCount(1);
+  await settled();
+  await expect(current(page)).toHaveAttribute('aria-label', 'Back cover');
+  await expect(page.locator('.pg')).toHaveCSS('opacity', '1');
+});

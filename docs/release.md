@@ -20,7 +20,7 @@ over the previous one; the `+N` in pubspec is only used for local builds.
 
 ## Cutting a release
 
-1. Bump `version:` in `app/pubspec.yaml` (and the web version) in a PR, merge it.
+1. Bump `version:` in `app/pubspec.yaml` and `app/lib/version.dart` in a PR (the website's menu picks it up by itself), merge it.
 2. On an up-to-date `main`:
    ```
    git tag v0.6.0

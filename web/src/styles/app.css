@@ -562,6 +562,11 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
   .preview-corners > * { pointer-events: auto; }
   .preview-nav { padding-bottom: 24px; }
 }
+/* Pages that follow the pointer (ui/pageflip.ts). The canvas lies behind the bars, because a lifted page rises above the stage */
+.preview { isolation: isolate; }
+.flip-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.book-stage.flips { cursor: grab; }
+.book-stage.dragging { cursor: grabbing; }
 /* An accordion opens into one long strip instead of turning like a book */
 .strip3d { position: absolute; left: 50%; top: 48%; width: 0; height: 0; transform-style: preserve-3d; }
 .st-panel { position: absolute; top: 0; left: 0; transform-style: preserve-3d; }

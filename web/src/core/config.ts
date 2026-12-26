@@ -5,7 +5,7 @@
 
 export const APP = {
   name: 'AmaaZine',
-  version: '0.5.0', // SemVer, kept in sync with app/pubspec.yaml (D12)
+  version: '0.5.0', // of the ported core, frozen for the shared fixtures; the version people see is __APP_VERSION__ (vite.config.ts)
 } as const;
 
 // ---------------------------------------------------------------------------

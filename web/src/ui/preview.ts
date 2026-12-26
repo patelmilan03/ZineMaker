@@ -1,12 +1,13 @@
-// 3D Preview: the folded zine as a book you can page through, or, for an
-// accordion, as the strip it really is (strip3d.ts).
-// Ported from the demo's ui/preview.js (CSS 3D, D4a).
+// 3D Preview: the folded zine as a book whose pages follow the pointer
+// (pageflip.ts), or, for an accordion, as the strip it really is (strip3d.ts).
+// Without WebGL the book is the demo's (ui/preview.js, CSS 3D, D4a): it turns, but can't be dragged.
 import { h, icon, fab, reducedMotion, closestOf } from './dom.ts';
 import { leaves } from '../core/imposition.ts';
 import { zinePageSize, pageImageIds } from '../core/model.ts';
 import { renderPageToCanvas } from '../render/render.ts';
 import { peekPreview, preloadPreviews } from '../images/images.ts';
 import { createStrip } from './strip3d.ts';
+import { createPageFlip } from './pageflip.ts';
 import type { App, Params, ScreenApi } from '../app/app.ts';
 
 const TURN_MS = 760;
@@ -59,6 +60,17 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     strip ? strip.el : tilt,
   );
 
+  const flip = strip
+    ? null
+    : createPageFlip(zine, stage, turned, (n) => {
+        turned = n;
+        syncLabel();
+      });
+  if (flip) {
+    tilt.remove();
+    stage.classList.add('flips');
+  }
+
   const prevBtn = fab('back', strip ? 'Fold it up' : 'Previous page', () => turn(-1));
   const nextBtn = fab('next', strip ? 'Open it out' : 'Next page', () => turn(1));
   const dots = h('div', { class: 'turn-dots', 'aria-hidden': 'true' });
@@ -73,7 +85,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     h('span', { text: 'Export PDF' }),
   );
   const corners = h('div', { class: 'preview-corners' }, foldBtn, exportBtn);
-  const screen = h('main', { class: 'screen preview' }, header, stage, nav, corners);
+  const screen = h('main', { class: 'screen preview' }, flip?.canvas ?? null, header, stage, nav, corners);
   host.appendChild(screen);
 
   function goBack(): void {
@@ -89,7 +101,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
   // ------------------------------------------------------------ build leaves
   await preloadPreviews(zine.pages.flatMap(pageImageIds));
-  const leafEls: LeafView[] = L.map((leaf, i) => {
+  const leafEls: LeafView[] = (flip ? [] : L).map((leaf, i) => {
     const front = h('div', { class: 'face front' }, h('canvas', { 'aria-hidden': 'true' }), h('div', { class: 'shade' }));
     const backFace = h('div', { class: 'face back' }, h('canvas', { 'aria-hidden': 'true' }), h('div', { class: 'shade' }));
     const el = h('div', { class: 'leaf' }, front, backFace);
@@ -102,6 +114,11 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   let ph = 0;
   let closedScale = 1;
   function layout(): void {
+    if (flip) {
+      flip.layout();
+      syncLabel();
+      return;
+    }
     const r = stage.getBoundingClientRect();
     if (strip) {
       strip.layout(r.width, r.height);
@@ -138,6 +155,10 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function apply(animate: boolean): void {
     if (strip) strip.show(turned, animate);
     else applyBook(animate);
+    syncLabel();
+  }
+
+  function syncLabel(): void {
     const total = zine!.pageCount;
     label.textContent = strip
       ? `${strip.label(turned)} · ${total} panels`
@@ -173,8 +194,15 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     }
   }
 
+  function jump(to: number): void {
+    if (flip) return flip.jump(to);
+    turned = to;
+    apply(true);
+  }
+
   let busyUntil = 0;
   function turn(dir: number): void {
+    if (flip) return flip.turn(dir);
     const next = Math.max(0, Math.min(N, turned + dir));
     if (next === turned) return;
     const now = performance.now();
@@ -200,6 +228,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   // ------------------------------------------------------------ input
   let start: { x: number; y: number; t: number } | null = null;
   stage.addEventListener('pointerdown', (e) => {
+    if (flip) return; // it listens for itself
     start = { x: e.clientX, y: e.clientY, t: performance.now() };
   });
   let dragX: number | null = null; // an accordion turns with the pointer
@@ -237,12 +266,10 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
       turn(-1);
     } else if (e.key === 'Home') {
       e.preventDefault();
-      turned = 0;
-      apply(true);
+      jump(0);
     } else if (e.key === 'End') {
       e.preventDefault();
-      turned = N;
-      apply(true);
+      jump(N);
     }
   };
   document.addEventListener('keydown', onKey);
@@ -255,6 +282,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
     destroy() {
       ro.disconnect();
       strip?.destroy();
+      flip?.destroy();
       document.removeEventListener('keydown', onKey);
     },
   };

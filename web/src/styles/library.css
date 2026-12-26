@@ -67,6 +67,12 @@
 .tick-mark b { position: absolute; left: -7px; top: 0; border: 7px solid transparent; border-top: 10px solid var(--pick); border-bottom: 0; }
 .shelf-privacy { justify-content: center; margin-top: 14px; }
 
+/* Short windows: less air, so the carousel still fits without scrolling */
+@media (min-width: 760px) and (max-height: 700px) {
+  .shelf-wrap { padding-bottom: 12px; }
+  .shelf-head { margin-bottom: 12px; }
+}
+
 @media (max-width: 759.98px) {
   .shelf-head { gap: 10px; margin-bottom: 16px; }
   .shelf-head .screen-title { flex: 1 1 auto; font-size: 34px; }

@@ -463,3 +463,17 @@ test('themes: a mat and night mode stay after a reload', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'tangerine');
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'night');
 });
+
+test('the library fits the window without scrolling, and the menu shows the app version', async ({ page }) => {
+  await page.goto('/library');
+  await expect(page.locator('#home-title')).toHaveText('Soft Geometry', { timeout: 30_000 });
+  const extra = () => page.locator('.scroll-area').evaluate((el) => el.scrollHeight - el.clientHeight);
+  await expect.poll(extra).toBe(0);
+  if (page.viewportSize()!.width > 1000) {
+    await page.setViewportSize({ width: 1366, height: 650 }); // a small laptop
+    await expect.poll(extra).toBe(0);
+  }
+  const version = /^version:\s*([^\s+]+)/m.exec(fs.readFileSync(path.join(repo, 'app', 'pubspec.yaml'), 'utf8'))![1]!;
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(page.locator('p.version').last()).toHaveText(`AmaaZine · ${version}`);
+});

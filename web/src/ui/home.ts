@@ -110,7 +110,8 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   const ruler = h('nav', { class: 'shelf-ruler', 'aria-label': 'Move through your zines' }, prevBtn, h('div', { class: 'tick-wrap' }, ticks, mark), nextBtn);
   const privacy = h('p', { class: 'privacy shelf-privacy' }, icon('shield', 18), h('span', { text: 'Your zines and photos stay on this device. Nothing is uploaded.' }));
 
-  const scroll = h('div', { class: 'scroll-area' }, h('div', { class: 'wrap shelf-wrap' }, head, shelf, nothing, now, ruler, privacy));
+  const wrap = h('div', { class: 'wrap shelf-wrap' }, head, shelf, nothing, now, ruler, privacy);
+  const scroll = h('div', { class: 'scroll-area' }, wrap);
   const screen = h('main', { class: 'screen home' }, topbar, scroll);
   host.appendChild(screen);
 
@@ -314,8 +315,9 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
 
     // Sizes: the carousel fills the height that is left, the grid fills the width.
     const top = shelf.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop;
-    const room = scroll.clientHeight - top - (small ? 210 : 236);
-    const coverH = clamp(room - 34, small ? 220 : 240, Math.min(560, W * (small ? 0.62 : 0.5) * A_RATIO));
+    const below = wrap.getBoundingClientRect().bottom - shelf.getBoundingClientRect().bottom; // title, buttons, ruler and margins
+    const room = Math.floor(scroll.clientHeight - top - below);
+    const coverH = clamp(room - 34, small ? 220 : 170, Math.min(560, W * (small ? 0.62 : 0.5) * A_RATIO));
     const coverW = coverH / A_RATIO;
     const cols = small ? 2 : Math.max(2, Math.floor((W + 44) / 250));
     const gap = small ? 20 : 44;

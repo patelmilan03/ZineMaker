@@ -363,6 +363,7 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   }
 
   function buildSpread(): void {
+    endFlip?.();
     spreadEl.textContent = '';
     const pages = spreads[spreadIdx]!;
     spreadEl.classList.toggle('single', pages.length === 1);
@@ -1184,30 +1185,57 @@ export async function mount(host: HTMLElement, params: Params, app: App): Promis
   function turnTo(i: number): void {
     if (i < 0 || i >= spreads.length || i === spreadIdx) return;
     const dir = i > spreadIdx ? 1 : -1;
-    const old = reducedMotion() || views.length !== 2 ? null : views.map((v) => copyCanvas(v.canvas));
+    // Zoomed in, a cover stands somewhere else than the pages it opens to, so only two full spreads turn.
+    const turns = !reducedMotion() && (!zoomed || (views.length === 2 && spreads[i]!.length === 2));
+    const old = turns ? views.map((v) => ({ p: v.p, canvas: copyCanvas(v.canvas) })) : null;
     goSpread(i);
-    if (old && views.length === 2) flipLeaf(old, dir);
+    if (old) flipLeaf(old, dir);
   }
 
-  /** The leaf turns about the spine in 0.8s (Penpot: page-turn animation). */
-  function flipLeaf(old: HTMLCanvasElement[], dir: number): void {
-    const [left, right] = views as [View, View];
+  const onLeft = (v: { p: number }): boolean => v.p % 2 === 0; // the front cover is a right page, the back cover a left one
+  let endFlip: (() => void) | null = null;
+
+  /** The leaf turns about the spine in 0.8s (Penpot: page-turn animation). A cover opens and closes the book, which stays centred. */
+  function flipLeaf(old: { p: number; canvas: HTMLCanvasElement }[], dir: number): void {
+    endFlip?.();
     const fwd = dir > 0;
-    const box = (pg: HTMLElement) => `left:${pg.offsetLeft}px;top:${pg.offsetTop}px;width:${pg.offsetWidth}px;height:${pg.offsetHeight}px;`;
+    const spread = views;
+    const lifted = old.find((v) => onLeft(v) !== fwd); // the old page on the leaf's front
+    const landing = spread.find((v) => onLeft(v) === fwd); // the new page on its back
+    if (!lifted || !landing) return;
+    const resting = old.find((v) => onLeft(v) === fwd); // covered when the leaf lands
+    const pw = landing.wrap.offsetWidth;
+    const { offsetTop: top, offsetHeight: ph } = landing.wrap;
+    const spine = landing.wrap.offsetLeft + (fwd ? pw : 0);
+    const box = (left: boolean) => `left:${spine - (left ? pw : 0)}px;top:${top}px;width:${pw}px;height:${ph}px;`;
     const face = (c: HTMLCanvasElement, cls: string) => h('div', { class: `lf-face ${cls}` }, c);
-    const stay = h('div', { class: 'lf-stay', style: box(fwd ? left.wrap : right.wrap) }, face(old[fwd ? 0 : 1]!, 'st'));
-    const backCanvas = copyCanvas((fwd ? left : right).canvas);
-    const leaf = h('div', { class: 'lf-leaf', style: `${box(fwd ? right.wrap : left.wrap)}transform-origin:${fwd ? 'left' : 'right'} center;` }, face(old[fwd ? 1 : 0]!, 'front'), face(backCanvas, 'back'));
+    const backCanvas = copyCanvas(landing.canvas);
+    const leaf = h('div', { class: 'lf-leaf', style: `${box(!fwd)}transform-origin:${fwd ? 'left' : 'right'} center;` }, face(lifted.canvas, 'front'), face(backCanvas, 'back'));
+    const stay = resting ? h('div', { class: 'lf-stay', style: box(fwd) }, face(resting.canvas, 'st')) : null;
+    if (!stay) landing.wrap.style.opacity = '0'; // nothing lies there until the leaf lands
     spreadEl.classList.add('flipping');
-    spreadEl.append(stay, leaf);
+    spreadEl.style.perspectiveOrigin = `${spine}px 50%`;
+    spreadEl.append(...(stay ? [stay] : []), leaf);
+    // How far the middle of what is shown lies from the spine; the book slides from the old place to the new one.
+    const middle = (shown: { p: number }[]): number => (shown.length === 2 ? 0 : onLeft(shown[0]!) ? -pw / 2 : pw / 2);
+    const shift = middle(spread) - middle(old);
+    const slide = shift ? spreadEl.animate([{ transform: `translateX(${shift}px)` }, { transform: 'none' }], { duration: 800, easing: 'cubic-bezier(0.45, 0.05, 0.25, 1)' }) : null;
     // Pixels of the new page may land a moment after the build; refresh the back face mid-turn.
-    setTimeout(() => backCanvas.getContext('2d')?.drawImage((fwd ? left : right).canvas, 0, 0), 300);
+    const refresh = setTimeout(() => backCanvas.getContext('2d')?.drawImage(landing.canvas, 0, 0), 300);
     requestAnimationFrame(() => requestAnimationFrame(() => (leaf.style.transform = `rotateY(${fwd ? -180 : 180}deg)`)));
-    setTimeout(() => stay.remove(), 360);
-    setTimeout(() => {
+    const end = (): void => {
+      clearTimeout(refresh);
+      clearTimeout(done);
+      slide?.cancel();
+      stay?.remove();
       leaf.remove();
+      landing.wrap.style.opacity = '';
       spreadEl.classList.remove('flipping');
-    }, 820);
+      spreadEl.style.perspectiveOrigin = '';
+      endFlip = null;
+    };
+    const done = setTimeout(end, 840);
+    endFlip = end;
   }
 
   function goSpread(i: number): void {
