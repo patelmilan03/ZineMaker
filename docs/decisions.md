@@ -700,6 +700,7 @@ Android: `cryptography` (Apache-2.0) for Ed25519 checks, and the INTERNET permis
 - One number says how many leaves are turned; drags, taps, keys and single slider steps all move it (`app/lib/ui/preview/widgets/page_flip.dart`). A finger resting on a turning page stops it.
 - Page pictures are drawn with `toImageSync`, not `renderPageToImage` as the handoff suggested: the picture is there in the same frame, so no blank paper shows while turning or jumping. At most six are kept.
 - The editor keeps its own page turn, because dragging there also moves photos.
+- The website's Flip through does the same since 2026-12-26 (Milan, #290): `web/src/ui/pageflip.ts` draws it with WebGL 2, and `pagebend.ts` holds the curve and drag rules, a copy of the app's, so change both together. Without WebGL 2 the old book stays: it turns, but can't be dragged. An accordion keeps its strip.
 - In the editor a swipe turns the page. One finger moves a photo or a box only after a tap on it, or while Crop is open (#237). Undo of the last five zines is kept until the app closes.
 
 ## D25. Dark panels at night in every look (#238)
