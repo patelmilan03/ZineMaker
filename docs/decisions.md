@@ -403,7 +403,7 @@ ZineMaker/
 **Options.** SemVer pre-1.0 with one minor version per milestone · CalVer (year.month.n) · a bare build counter.
 **Decision.**
 - `MAJOR.MINOR.PATCH`, below 1.0 until launch. MINOR goes up once per finished milestone, PATCH for fixes. M1 is `0.1.0`.
-- Web and app stay in sync: `web/package.json` `version` and `APP.version` in `web/src/core/config.ts`; `app/pubspec.yaml` `version: 0.1.0+1` and `appInfo.version` in `app/lib/domain/app_info.dart`.
+- Web and app stay in sync (since 2026-12-26 the web menu reads `app/pubspec.yaml` when the site is built, so only that file and `app/lib/version.dart` are bumped): `web/package.json` `version` and `APP.version` in `web/src/core/config.ts`; `app/pubspec.yaml` `version: 0.1.0+1` and `appInfo.version` in `app/lib/domain/app_info.dart`.
 - The Flutter build number (after `+`) is Android's versionCode. It goes up by one for every Play upload, independent of the version name.
 
 **Consequences.** Each milestone's PR bumps both apps. 1.0.0 is the launch release.

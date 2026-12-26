@@ -494,7 +494,7 @@ export const app = {
           ' · ',
           h('a', { href: '/terms', target: '_blank', rel: 'noopener', text: 'Terms of use' }),
         ),
-        h('p', { class: 'version', text: `${APP.name} · ${APP.version}` }),
+        h('p', { class: 'version', text: `${APP.name} · ${__APP_VERSION__}` }),
       ],
     });
     restore.addEventListener('click', async () => {
